@@ -95,6 +95,9 @@ npm run dev          # 监听编译（panorama + vscripts）
 npm run build        # 一键编译（含把 DebugSDK 拷进 game/）
 ```
 
+- **给 AI 助手 / 接手者的完整上下文**（设计决策、环境事实、代码地图、当前数值、工作流程、踩坑记录、路线图）见 [AGENTS.md](AGENTS.md)。
+- 进度与历史见 [STATUS.md](STATUS.md)。
+
 - 本地 `game/`、`content/` 是指向 Dota 安装目录的 junction（首次 `npm install` 时由 `scripts/install.js` 建立）。
 - 如使用 Dota2_Workshop_MCP：`dota_doctor` / `addon_build` / `addon_launch_custom_game` / `dota_lua_eval` / `dota_screenshot` / `dota_read_console_log` 等工具可以直接驱动本工程。
 - 调试 SDK：`src/vscripts/addon_game_mode.ts` 顶部有 `pcall(require, "mcp_debug")`。注意需要 `declare function require(this: void, module: string): unknown;`，否则 tstl 会把它编译成 `require(nil, "mcp_debug")` 报错。
