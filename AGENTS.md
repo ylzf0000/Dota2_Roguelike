@@ -118,7 +118,10 @@
      - 注意 Lua 用冒号：`GameRules:State_Get()`（不是 `GameRules.State_Get()`）。
    - 日志：`dota_read_console_log {grep:"roguelike"}`（服务端 `print` 以 `[roguelike]` 前缀出现）。
    - 截图：`dota_screenshot {method:"window"}`（真屏幕像素）；偶发 `Maximum call stack size exceeded` 时改用 PowerShell `CopyFromScreen` 截窗口区域（窗口 rect 一般 `(959,435)` 大小 `1922x1256`）存 PNG 再用 read_image 看。
-6. 提交：`git add -A; git commit -m "..."; git push`（remote `origin` = <https://github.com/ylzf0000/Dota2_Roguelike.git>，main 已绑定；凭据在 Windows 凭据管理器，git 直接可用）。每次大改动后更新 `STATUS.md`（必要时本文件）。
+6. 提交：`git add -A; git commit -m "..."; git push`（remote `origin` = <https://github.com/ylzf0000/Dota2_Roguelike.git>，main 已绑定；凭据在 Windows 凭据管理器）。
+   - **网络提示（2026-12-18 实测）**：本机直连 `github.com:443` 不通（Connect Timeout）；用本地代理端口 7897 可以：
+     `git -c http.proxy=http://127.0.0.1:7897 push`（`ls-remote` 同理）。`api.github.com` 走 Node fetch（`NODE_TLS_REJECT_UNAUTHORIZED=0`）可用。若代理没开就换端口/让用户开代理。
+   - 每次大改动后更新 `STATUS.md`（必要时本文件）。
 
 ### 窗口焦点 / 点击（本机坑）
 - DSH 的 Harness GUI 是全屏在前时，MCP 的 `dota_focus_window`/`dota_click`/`dota_screenshot` 可能拍到/点到 GUI；Dota 窗口还可能被引擎隐藏（`IsWindowVisible=false`，style 缺 `WS_VISIBLE`）。
