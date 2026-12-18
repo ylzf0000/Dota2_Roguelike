@@ -1,0 +1,280 @@
+.RogueRoot {
+    width: 100%;
+    height: 100%;
+}
+
+.Hidden {
+    visibility: collapse;
+}
+
+/* ------------------------------------------------------------------ */
+/* Top info bar                                                        */
+/* ------------------------------------------------------------------ */
+
+.TopInfo {
+    horizontal-align: center;
+    margin-top: 12px;
+    flow-children: right;
+    background-color: rgba(8, 11, 18, 0.84);
+    border: 1px solid rgba(220, 180, 90, 0.55);
+    border-radius: 6px;
+    padding: 8px 18px 8px 18px;
+    box-shadow: 0px 2px 10px 3px rgba(0, 0, 0, 0.55);
+}
+
+.StatBox {
+    flow-children: down;
+    margin-right: 20px;
+    width: 64px;
+}
+
+.StatCaption {
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: #b9a26a;
+    horizontal-align: center;
+}
+
+.StatValue {
+    font-size: 24px;
+    font-weight: bold;
+    color: #ffffff;
+    horizontal-align: center;
+}
+
+.XpBar {
+    width: 220px;
+    height: 20px;
+    margin-top: 14px;
+    margin-right: 16px;
+    background-color: rgba(0, 0, 0, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 4px;
+}
+
+.XpFill {
+    width: 0%;
+    height: 100%;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#ffe07a), to(#e08a1e));
+    transition-property: width;
+    transition-duration: 0.18s;
+    transition-timing-function: linear;
+}
+
+.XpLabel {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 13px;
+    font-weight: bold;
+    color: #ffffff;
+    text-shadow: 0px 1px 2px #000000;
+}
+
+.TimeLabel {
+    font-size: 22px;
+    color: #d8d8d8;
+    margin-top: 12px;
+    margin-left: 4px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Wave / boss banner                                                  */
+/* ------------------------------------------------------------------ */
+
+.BannerLabel {
+    horizontal-align: center;
+    margin-top: 110px;
+    font-size: 44px;
+    font-weight: bold;
+    color: #ffd76a;
+    text-shadow: 0px 2px 10px #000000, 0px 0px 22px #000000;
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.35s;
+    transition-timing-function: ease-in-out;
+    visibility: collapse;
+}
+
+.BannerLabel.Show {
+    visibility: visible;
+    opacity: 1;
+}
+
+.BannerLabel.Red {
+    color: #ff6b5e;
+}
+
+/* ------------------------------------------------------------------ */
+/* Level-up offer                                                      */
+/* ------------------------------------------------------------------ */
+
+.Overlay {
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.55);
+}
+
+.OfferFrame {
+    horizontal-align: center;
+    vertical-align: center;
+    flow-children: down;
+}
+
+.OfferTitle {
+    horizontal-align: center;
+    font-size: 34px;
+    font-weight: bold;
+    color: #ffe08a;
+    text-shadow: 0px 2px 8px #000000;
+    margin-bottom: 20px;
+}
+
+.OfferCards {
+    flow-children: right;
+    horizontal-align: center;
+}
+
+.OfferCard {
+    width: 250px;
+    height: 330px;
+    margin: 0px 12px 0px 12px;
+    padding: 18px;
+    flow-children: down;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#1c2433), to(#0d1118));
+    border: 2px solid #5a6a85;
+    border-radius: 8px;
+    box-shadow: 0px 4px 16px 6px rgba(0, 0, 0, 0.7);
+    transition-property: transform, border-color;
+    transition-duration: 0.12s;
+    transition-timing-function: ease-in-out;
+}
+
+.OfferCard:hover {
+    transform: scale3d(1.05, 1.05, 1);
+    border-color: #ffd76a;
+}
+
+.OfferCard.Rarity0 {
+    border-color: #8a9bb5;
+}
+
+.OfferCard.Rarity1 {
+    border-color: #4fa3ff;
+}
+
+.OfferCard.Rarity2 {
+    border-color: #c66bff;
+}
+
+.OfferCard.Rarity0:hover {
+    border-color: #cfdcef;
+}
+
+.OfferCard.Rarity1:hover {
+    border-color: #8fc9ff;
+}
+
+.OfferCard.Rarity2:hover {
+    border-color: #e2b0ff;
+}
+
+.OfferCard.Evolved {
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#2a2412), to(#141008));
+    border-color: #ffd76a;
+}
+
+.CardRarity {
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: #9fb4cf;
+}
+
+.OfferCard.Rarity1 .CardRarity {
+    color: #7fc0ff;
+}
+
+.OfferCard.Rarity2 .CardRarity {
+    color: #dca2ff;
+}
+
+.CardName {
+    font-size: 28px;
+    font-weight: bold;
+    color: #ffffff;
+    horizontal-align: center;
+    margin-top: 8px;
+}
+
+.CardLevel {
+    font-size: 15px;
+    color: #ffd76a;
+    horizontal-align: center;
+    margin-top: 4px;
+}
+
+.CardDesc {
+    font-size: 16px;
+    color: #c9d3e0;
+    margin-top: 14px;
+    line-height: 140%;
+}
+
+.CardEvolve {
+    font-size: 15px;
+    font-weight: bold;
+    color: #7dffa8;
+    margin-top: 10px;
+    horizontal-align: center;
+}
+
+/* ------------------------------------------------------------------ */
+/* Game over                                                           */
+/* ------------------------------------------------------------------ */
+
+.GameOverFrame {
+    horizontal-align: center;
+    vertical-align: center;
+    flow-children: down;
+    background-color: rgba(10, 12, 18, 0.94);
+    border: 2px solid rgba(220, 80, 80, 0.7);
+    border-radius: 10px;
+    padding: 36px 64px 36px 64px;
+    box-shadow: 0px 6px 24px 8px rgba(0, 0, 0, 0.8);
+}
+
+.GameOverTitle {
+    font-size: 48px;
+    font-weight: bold;
+    color: #ff6b6b;
+    horizontal-align: center;
+    text-shadow: 0px 2px 8px #000000;
+}
+
+.GoStats {
+    font-size: 22px;
+    color: #e8e8e8;
+    margin-top: 18px;
+    horizontal-align: center;
+}
+
+.RestartButton {
+    margin-top: 28px;
+    horizontal-align: center;
+    width: 220px;
+    height: 56px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#ffcf5c), to(#d98400));
+    border-radius: 6px;
+    border: 2px solid #fff2c0;
+}
+
+.RestartButton:hover {
+    transform: scale3d(1.05, 1.05, 1);
+}
+
+.RestartButton Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 22px;
+    font-weight: bold;
+    color: #1b1206;
+}

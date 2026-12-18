@@ -1,0 +1,125 @@
+/**
+ * Roguelike upgrade definitions.
+ *
+ * Each upgrade maps 1:1 to a persistent modifier (see modifiers/rogue_modifiers.ts)
+ * whose stack count is the upgrade level. Descriptions are sent to the client in
+ * the offer event, so they live here only.
+ */
+
+export interface UpgradeDef {
+    id: string;
+    name: string;
+    desc: string;
+    maxLevel: number;
+    /** 0 = common, 1 = rare, 2 = epic. */
+    rarity: number;
+    modifier: string;
+}
+
+export const MAX_UPGRADE_LEVEL = 5;
+
+export const UPGRADES: UpgradeDef[] = [
+    {
+        id: "damage",
+        name: "巨力",
+        desc: "攻击力 +12/级。满级进化：再 +30 攻击力。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 0,
+        modifier: "modifier_rogue_damage",
+    },
+    {
+        id: "attackspeed",
+        name: "迅捷",
+        desc: "攻击速度 +20/级。满级进化：再 +40 攻击速度。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 0,
+        modifier: "modifier_rogue_attackspeed",
+    },
+    {
+        id: "movespeed",
+        name: "疾风",
+        desc: "移动速度 +20/级。满级进化：再 +40 移动速度。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 0,
+        modifier: "modifier_rogue_movespeed",
+    },
+    {
+        id: "health",
+        name: "体魄",
+        desc: "最大生命 +120/级。满级进化：额外获得 +8 生命回复/秒。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 0,
+        modifier: "modifier_rogue_health",
+    },
+    {
+        id: "regen",
+        name: "再生",
+        desc: "生命回复 +4/秒/级。满级进化：再 +5 生命回复/秒。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 1,
+        modifier: "modifier_rogue_regen",
+    },
+    {
+        id: "armor",
+        name: "铁甲",
+        desc: "护甲 +3/级。满级进化：再 +10 护甲与 +15% 魔法抗性。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 1,
+        modifier: "modifier_rogue_armor",
+    },
+    {
+        id: "range",
+        name: "鹰眼",
+        desc: "攻击距离 +80/级。满级进化：再 +150 攻击距离。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 1,
+        modifier: "modifier_rogue_range",
+    },
+    {
+        id: "crit",
+        name: "致命",
+        desc: "暴击率 +8%/级（暴击 200% 伤害）。满级进化：暴击伤害提升至 300%。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 1,
+        modifier: "modifier_rogue_crit",
+    },
+    {
+        id: "lifesteal",
+        name: "嗜血",
+        desc: "攻击吸血 +5%/级。满级进化：再 +5% 吸血，每次攻击额外回复 1% 最大生命。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 2,
+        modifier: "modifier_rogue_lifesteal",
+    },
+    {
+        id: "splash",
+        name: "分裂",
+        desc: "攻击对目标周围造成 25% 溅射伤害（范围 250）/级。满级进化：范围 400，溅射 +15%。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 2,
+        modifier: "modifier_rogue_splash",
+    },
+    {
+        id: "chain",
+        name: "连锁闪电",
+        desc: "每 4 次攻击向 2 个敌人释放闪电（伤害 60+35/级）。满级进化：4 个目标、伤害 +50%。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 2,
+        modifier: "modifier_rogue_chain",
+    },
+    {
+        id: "burn",
+        name: "灼烧",
+        desc: "攻击点燃目标 3 秒，每秒 16 魔法伤害/级。满级进化：持续 5 秒、伤害 +50%。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 2,
+        modifier: "modifier_rogue_burn",
+    },
+];
+
+export function findUpgrade(id: string): UpgradeDef | undefined {
+    for (const def of UPGRADES) {
+        if (def.id === id) return def;
+    }
+    return undefined;
+}

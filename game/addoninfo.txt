@@ -1,0 +1,9 @@
+"AddonInfo"
+{
+	"maps"                                      "rogue_arena"
+	"IsPlayable"                                "1"
+	"rogue_arena"
+	{
+		"MaxPlayers"                                "10"
+	}
+}

@@ -1,0 +1,316 @@
+import { BaseModifier, registerModifier } from "../lib/dota_ts_adapter";
+
+/** Reach this stack count (upgrade level) to trigger the evolved effect. */
+const MAX_LEVEL = 5;
+
+// ---------------------------------------------------------------------------
+// Stat modifiers (stack count = upgrade level). Hidden so the buff bar stays clean.
+// ---------------------------------------------------------------------------
+
+@registerModifier()
+export class modifier_rogue_damage extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.PREATTACK_BONUS_DAMAGE]; }
+    GetModifierPreAttack_BonusDamage(): number {
+        const lvl = this.GetStackCount();
+        return lvl * 12 + (lvl >= MAX_LEVEL ? 30 : 0);
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_attackspeed extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ATTACKSPEED_BONUS_CONSTANT]; }
+    GetModifierAttackSpeedBonus_Constant(): number {
+        const lvl = this.GetStackCount();
+        return lvl * 20 + (lvl >= MAX_LEVEL ? 40 : 0);
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_movespeed extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.MOVESPEED_BONUS_CONSTANT]; }
+    GetModifierMoveSpeedBonus_Constant(): number {
+        const lvl = this.GetStackCount();
+        return lvl * 20 + (lvl >= MAX_LEVEL ? 40 : 0);
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_health extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [ModifierFunction.HEALTH_BONUS, ModifierFunction.HEALTH_REGEN_CONSTANT];
+    }
+    GetModifierHealthBonus(): number {
+        return this.GetStackCount() * 120;
+    }
+    GetModifierHealthRegenConstant(): number {
+        return this.GetStackCount() >= MAX_LEVEL ? 8 : 0;
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_regen extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.HEALTH_REGEN_CONSTANT]; }
+    GetModifierHealthRegenConstant(): number {
+        const lvl = this.GetStackCount();
+        return lvl * 4 + (lvl >= MAX_LEVEL ? 5 : 0);
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_armor extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [ModifierFunction.PHYSICAL_ARMOR_BONUS, ModifierFunction.MAGICAL_RESISTANCE_BONUS];
+    }
+    GetModifierPhysicalArmorBonus(): number {
+        const lvl = this.GetStackCount();
+        return lvl * 3 + (lvl >= MAX_LEVEL ? 10 : 0);
+    }
+    GetModifierMagicalResistanceBonus(): number {
+        return this.GetStackCount() >= MAX_LEVEL ? 15 : 0;
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_range extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ATTACK_RANGE_BONUS]; }
+    GetModifierAttackRangeBonus(): number {
+        const lvl = this.GetStackCount();
+        return lvl * 80 + (lvl >= MAX_LEVEL ? 150 : 0);
+    }
+}
+
+// Starting buff on the hero: a little extra punch, armor and regen so the first
+// waves are playable before any upgrades are picked.
+@registerModifier()
+export class modifier_rogue_base extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [
+            ModifierFunction.PREATTACK_BONUS_DAMAGE,
+            ModifierFunction.PHYSICAL_ARMOR_BONUS,
+            ModifierFunction.HEALTH_REGEN_CONSTANT,
+        ];
+    }
+    GetModifierPreAttack_BonusDamage(): number { return 15; }
+    GetModifierPhysicalArmorBonus(): number { return 2; }
+    GetModifierHealthRegenConstant(): number { return 3; }
+}
+
+// ---------------------------------------------------------------------------
+// Crit: procedural 8%/level, 200% (300% at max level).
+// ---------------------------------------------------------------------------
+
+@registerModifier()
+export class modifier_rogue_crit extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.PREATTACK_CRITICALSTRIKE]; }
+    GetModifierPreAttack_CriticalStrike(event: ModifierAttackEvent): number {
+        if (!IsServer()) return 0;
+        if (event.attacker !== this.GetParent()) return 0;
+        const lvl = this.GetStackCount();
+        if (lvl <= 0) return 0;
+        if (RandomInt(1, 100) <= lvl * 8) {
+            return lvl >= MAX_LEVEL ? 3 : 2;
+        }
+        return 0;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// On-attack proc modifiers.
+// ---------------------------------------------------------------------------
+
+@registerModifier()
+export class modifier_rogue_lifesteal extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ON_ATTACK_LANDED]; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return;
+        const target = event.target;
+        if (!target || target.IsNull()) return;
+        const lvl = this.GetStackCount();
+        let heal = event.damage * (lvl * 0.05 + (lvl >= MAX_LEVEL ? 0.05 : 0));
+        if (lvl >= MAX_LEVEL) heal += parent.GetMaxHealth() * 0.01;
+        if (heal > 0 && parent.IsAlive()) parent.Heal(heal, undefined);
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_splash extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ON_ATTACK_LANDED]; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return;
+        const target = event.target;
+        if (!target || target.IsNull() || target === parent) return;
+        const lvl = this.GetStackCount();
+        const radius = lvl >= MAX_LEVEL ? 400 : 250;
+        const frac = lvl * 0.25 + (lvl >= MAX_LEVEL ? 0.15 : 0);
+        const enemies = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            target.GetAbsOrigin(),
+            undefined,
+            radius,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.ANY,
+            false,
+        );
+        for (const enemy of enemies) {
+            if (enemy === target) continue;
+            if (!enemy.IsAlive()) continue;
+            ApplyDamage({
+                victim: enemy,
+                attacker: parent,
+                damage: event.damage * frac,
+                damage_type: DamageTypes.PHYSICAL,
+            });
+        }
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_chain extends BaseModifier {
+    private attacks = 0;
+
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ON_ATTACK_LANDED]; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return;
+        this.attacks += 1;
+        if (this.attacks % 4 !== 0) return;
+        const target = event.target;
+        if (!target || target.IsNull() || !target.IsAlive()) return;
+
+        const lvl = this.GetStackCount();
+        const evolved = lvl >= MAX_LEVEL;
+        const jumps = evolved ? 4 : 2;
+        const dmg = (60 + 35 * lvl) * (evolved ? 1.5 : 1);
+
+        const enemies = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            target.GetAbsOrigin(),
+            undefined,
+            600,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.CLOSEST,
+            false,
+        );
+        let hits = 0;
+        for (const enemy of enemies) {
+            if (enemy === target) continue;
+            if (hits >= jumps) break;
+            if (!enemy.IsAlive()) continue;
+            hits += 1;
+            const fx = ParticleManager.CreateParticle(
+                "particles/units/heroes/hero_zuus/zuus_arc_lightning.vpcf",
+                ParticleAttachment.ABSORIGIN_FOLLOW,
+                enemy,
+            );
+            Timers.CreateTimer(0.35, () => {
+                ParticleManager.DestroyParticle(fx, true);
+                ParticleManager.ReleaseParticleIndex(fx);
+            });
+            ApplyDamage({
+                victim: enemy,
+                attacker: parent,
+                damage: dmg,
+                damage_type: DamageTypes.MAGICAL,
+            });
+        }
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_burn extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ON_ATTACK_LANDED]; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return;
+        const target = event.target;
+        if (!target || target.IsNull() || !target.IsAlive() || target === parent) return;
+        const lvl = this.GetStackCount();
+        const duration = lvl >= MAX_LEVEL ? 5 : 3;
+        const existing = target.FindModifierByName("modifier_rogue_burn_dot");
+        if (existing) {
+            existing.SetDuration(duration, true);
+            existing.SetStackCount(lvl);
+        } else {
+            const dot = target.AddNewModifier(parent, undefined, "modifier_rogue_burn_dot", { duration });
+            if (dot !== undefined) dot.SetStackCount(lvl);
+        }
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_burn_dot extends BaseModifier {
+    IsDebuff(): boolean { return true; }
+    IsHidden(): boolean { return true; }
+    OnCreated(): void {
+        if (IsServer()) this.StartIntervalThink(0.5);
+    }
+    OnIntervalThink(): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (!parent || parent.IsNull() || !parent.IsAlive()) return;
+        const lvl = this.GetStackCount();
+        const evolved = lvl >= MAX_LEVEL;
+        const dps = 16 * lvl * (evolved ? 1.5 : 1);
+        const caster = this.GetCaster();
+        const attacker: CDOTA_BaseNPC = caster ?? parent;
+        ApplyDamage({
+            victim: parent,
+            attacker,
+            damage: dps * 0.5,
+            damage_type: DamageTypes.MAGICAL,
+        });
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Enemy difficulty scaling (stack count = wave number, +2 for bosses).
+// ---------------------------------------------------------------------------
+
+@registerModifier()
+export class modifier_rogue_creep extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [ModifierFunction.EXTRA_HEALTH_PERCENTAGE, ModifierFunction.BASEDAMAGEOUTGOING_PERCENTAGE];
+    }
+    GetModifierExtraHealthPercentage(): number {
+        const stack = this.GetStackCount();
+        return (stack - 1) * 8 - 89;
+    }
+    GetModifierBaseDamageOutgoing_Percentage(): number {
+        const stack = this.GetStackCount();
+        return (stack - 1) * 7 - 65;
+    }
+    OnCreated(): void {
+        if (!IsServer()) return;
+        // Keep the scaled unit at full health when the max-health bonus lands.
+        Timers.CreateTimer(0.05, () => {
+            const parent = this.GetParent();
+            if (parent && !parent.IsNull() && parent.IsAlive()) {
+                parent.SetHealth(parent.GetMaxHealth());
+            }
+        });
+    }
+}
