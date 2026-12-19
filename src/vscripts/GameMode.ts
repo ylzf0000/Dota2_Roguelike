@@ -14,9 +14,10 @@ declare global {
 const HERO_NAME = "npc_dota_hero_sniper";
 const PLAYER_ID: PlayerID = 0;
 const TICK = 0.25;
-const WAVE_DURATION = 15;
+/** A wave has to be fully cleared: enemies to spawn = BASE + wave * PER. */
+const WAVE_QUOTA_BASE = 10;
+const WAVE_QUOTA_PER_WAVE = 5;
 const SPAWN_INTERVAL = 1;
-const SPAWN_GRACE = 3;
 const BOSS_EVERY = 5;
 const MAX_ALIVE = 120;
 /** Max creeps in one spawn pulse (a "wave of the tide"). */
@@ -34,7 +35,9 @@ export class GameMode {
     private center = Vector(0, 0, 0);
     private enemies: EnemyInfo[] = [];
     private wave = 1;
-    private waveElapsed = 0;
+    /** Enemies this wave will spawn (then the wave only ends when all are dead). */
+    private waveQuota = 0;
+    private waveSpawned = 0;
     private spawnElapsed = 0;
     private runTime = 0;
     private kills = 0;
@@ -159,6 +162,8 @@ export class GameMode {
         }
 
         this.setupNativeShop();
+        this.waveQuota = this.quotaForWave(this.wave);
+        this.waveSpawned = 0;
 
         print("[roguelike] run started");
         this.publishState();
@@ -190,19 +195,21 @@ export class GameMode {
 
         // NOTE: upgrade offers no longer pause the game (side panel, pick whenever).
         this.runTime += TICK;
-        this.waveElapsed += TICK;
         this.spawnElapsed += TICK;
-
-        if (this.waveElapsed >= WAVE_DURATION) {
-            this.waveElapsed -= WAVE_DURATION;
-            this.onWaveCleared();
-            this.wave += 1;
-            this.onWaveStart();
-        }
 
         if (this.spawnElapsed >= SPAWN_INTERVAL) {
             this.spawnElapsed -= SPAWN_INTERVAL;
             this.spawnGroup();
+        }
+
+        // Wave ends ONLY when the whole quota has spawned and every one of
+        // them is dead. (No more timer-based "leftovers vanish" transition.)
+        if ((this.waveQuota ?? 0) > 0
+            && (this.waveSpawned ?? 0) >= this.waveQuota
+            && this.enemies.length === 0) {
+            this.onWaveCleared();
+            this.wave += 1;
+            this.onWaveStart();
         }
 
         // Auto-attack: after the spawn teleport the engine does not reliably
@@ -291,8 +298,14 @@ export class GameMode {
     // Waves and enemies
     // ------------------------------------------------------------------
 
+    private quotaForWave(wave: number): number {
+        return WAVE_QUOTA_BASE + wave * WAVE_QUOTA_PER_WAVE;
+    }
+
     private onWaveStart(): void {
         print(`[roguelike] wave ${this.wave}`);
+        this.waveQuota = this.quotaForWave(this.wave);
+        this.waveSpawned = 0;
         if (this.wave % BOSS_EVERY === 0) {
             this.spawnBoss();
         }
@@ -321,16 +334,24 @@ export class GameMode {
     private spawnGroup(): void {
         const hero = this.hero;
         if (!hero) return;
-        if (this.waveElapsed < SPAWN_GRACE) return;
+        if ((this.waveSpawned ?? 0) >= (this.waveQuota ?? 0)) return;
         if (this.enemies.length >= MAX_ALIVE) return;
 
-        // A proper tide: every second a pulse, growing quickly with the wave.
+        // A proper tide: every second a pulse, growing quickly with the wave,
+        // but never more than the wave's quota (the rest of the wave must be
+        // killed before the next wave starts).
         let count = 1 + Math.floor(this.wave / 2);
-        count = Math.min(count, MAX_PER_GROUP, MAX_ALIVE - this.enemies.length);
+        count = Math.min(
+            count,
+            MAX_PER_GROUP,
+            this.waveQuota - this.waveSpawned,
+            MAX_ALIVE - this.enemies.length,
+        );
 
         for (let i = 0; i < count; i++) {
             const unitName = this.pickUnitType();
             this.spawnEnemy(unitName, false);
+            this.waveSpawned += 1;
         }
     }
 
@@ -438,11 +459,11 @@ export class GameMode {
     private static readonly UPGRADE_EVERY_WAVES = 1;
 
     /**
-     * End of a wave: leftover creeps vanish, then (every N waves) an upgrade
-     * choice is shown in the side panel. The game keeps running — no pause.
+     * End of a wave — called only once the whole quota spawned and all of them
+     * are dead (no leftover cleanup). Every N waves an upgrade choice appears
+     * in the side panel; the game keeps running — no pause.
      */
     private onWaveCleared(): void {
-        this.clearEnemiesNoReward();
         if (this.openingPending) return; // opening draft not picked yet
         if (this.wave % GameMode.UPGRADE_EVERY_WAVES !== 0) return;
         this.offerUpgrade();
@@ -625,7 +646,8 @@ export class GameMode {
         this.upgradeLevels = {};
         this.kills = 0;
         this.wave = 1;
-        this.waveElapsed = 0;
+        this.waveQuota = this.quotaForWave(1);
+        this.waveSpawned = 0;
         this.spawnElapsed = 0;
         this.runTime = 0;
         this.gameOver = false;

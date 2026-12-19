@@ -130,3 +130,8 @@
 ### Session 11（2026-12-19，暗杀不触发 + 已选强化列表）
 - **暗杀从不触发的原因**：modifier_rogue_u_assassinate 在掷 20% 之前 if (!target.IsAlive()) return;——ON_ATTACK_LANDED 在伤害结算后触发，而当前数值下怪基本被那一刀秒了 → 永远提前 return。改为不要求 target 存活（死了也照样放特效，只在存活时 ApplyDamage）。实测手动调 OnAttackLanded 6 次 → console 出现 2 次 proc assassinate。
 - **已选强化列表**：RogueHudState 加 upgrades: RogueHudUpgrade[]（publishState 里从 upgradeLevels 组装 {id,name,level,rarity}）；hud.xml 加左侧 #BuildPanel（标题「已选强化」+ #BuildList，hittest=false，左上 margin-top 120px）；hud.ts OnState 里重建列表（每行 名字 LvX）；hud.css 加 .BuildPanel/.BuildTitle/.BuildList/.BuildItem。截图确认显示「分裂 Lv1 / 暗杀 Lv1」。
+
+### Session 12（2026-12-19，清完一波才进下一波）
+- 用户反馈：进下一波时地图上剩下的怪会突然全死，很奇怪。
+- 改为**杀光才进下一波**：waveQuota = WAVE_QUOTA_BASE(10) + wave*WAVE_QUOTA_PER_WAVE(5)，waveSpawned 统计；spawnGroup 不超过剩余配额、删掉 SPAWN_GRACE / waveElapsed；onTick 里 waveQuota>0 && waveSpawned>=waveQuota && enemies.length===0 → onWaveCleared() → wave+1 → onWaveStart()（重设 quota/waveSpawned=0）。删掉 onWaveCleared 里的 clearEnemiesNoReward()。WAVE_DURATION 常量删掉；StartGame / OnRestart 设 quota。
+- 实测：wave1 quota15 spawned15 剩5只时仍是 wave1；全杀完 → wave2（quota20）。注意 script_reload 后老实例没有 quota 字段（waveQuota=0 会卡住），需要 dota_restart_game。
