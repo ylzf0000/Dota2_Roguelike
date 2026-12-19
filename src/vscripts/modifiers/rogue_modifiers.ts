@@ -429,17 +429,19 @@ export function fireAssassinateBolt(hero: CDOTA_BaseNPC_Hero, target: CDOTA_Base
     });
 }
 export function fxAssassinateBeam(from: Vector, to: Vector): void {
-    const fromPt = Vector(from.x, from.y, from.z + 80);
     const toPt = Vector(to.x, to.y, to.z + 60);
+    // The old line/line_b/line_c/light/glow/startpoint/startpoint_light/rings
+    // batch + sniper_assassinate.vpcf was wrong: those systems read CP3 / CP9
+    // (not CP0/CP1).  We never set CP3/CP9, so every one of them collapsed to
+    // the same default point and rendered as a bright glowing dot that hung
+    // around for 0.45s after every proc.  Keep ONLY the two CP1-driven impact
+    // particles here; the visible shot itself is the tracking projectile.
     for (const pName of [
-        "particles/units/heroes/hero_sniper/sniper_assassinate.vpcf",
-        "particles/units/heroes/hero_sniper/sniper_assassinate_line_b.vpcf",
-        "particles/units/heroes/hero_sniper/sniper_assassinate_line_c.vpcf",
-        "particles/units/heroes/hero_sniper/sniper_assassinate_light.vpcf",
-        "particles/units/heroes/hero_sniper/sniper_assassinate_glow.vpcf", "particles/units/heroes/hero_sniper/sniper_assassinate_startpoint.vpcf", "particles/units/heroes/hero_sniper/sniper_assassinate_startpoint_light.vpcf", "particles/units/heroes/hero_sniper/sniper_assassinate_rings.vpcf",
+        "particles/units/heroes/hero_sniper/sniper_assassinate_impact_sparks.vpcf",
+        "particles/units/heroes/hero_sniper/sniper_assassinate_impact_blood.vpcf",
     ]) {
         const fx = ParticleManager.CreateParticle(pName, ParticleAttachment.WORLDORIGIN, undefined);
-        ParticleManager.SetParticleControl(fx, 0, fromPt);
+        // Both effects emit around control point 1 (verified from their vpcf).
         ParticleManager.SetParticleControl(fx, 1, toPt);
         Timers.CreateTimer(0.45, () => {
             ParticleManager.DestroyParticle(fx, false);
@@ -522,80 +524,13 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         if (RandomInt(1, 100) > v.chance) return;
         const pos = target.GetAbsOrigin();
         const from = parent.GetAbsOrigin();
-        // VISUAL: golden sniper line from Sniper to the victim + impact sparks.
-        const line = ParticleManager.CreateParticle(
-            "particles/units/heroes/hero_sniper/sniper_assassinate_line.vpcf",
-            ParticleAttachment.WORLDORIGIN,
-            undefined,
-        );
-        ParticleManager.SetParticleControl(line, 0, Vector(from.x, from.y, from.z + 80));
-        ParticleManager.SetParticleControl(line, 1, Vector(pos.x, pos.y, pos.z + 60));
-        Timers.CreateTimer(0.45, () => {
-            ParticleManager.DestroyParticle(line, false);
-            ParticleManager.ReleaseParticleIndex(line);
-        });
-        const sparks = ParticleManager.CreateParticle(
-            "particles/units/heroes/hero_sniper/sniper_assassinate_impact_sparks.vpcf",
-            ParticleAttachment.ABSORIGIN_FOLLOW,
-            target,
-        );
-        Timers.CreateTimer(0.45, () => {
-            ParticleManager.DestroyParticle(sparks, false);
-            ParticleManager.ReleaseParticleIndex(sparks);
-        });
-        // Extra flash: a bright bolt tracer + a hit explosion on the victim.
-        const bolt = ParticleManager.CreateParticle(
-            "particles/units/heroes/hero_sniper/sniper_assassinate_line_c.vpcf",
-            ParticleAttachment.WORLDORIGIN,
-            undefined,
-        );
-        ParticleManager.SetParticleControl(bolt, 0, Vector(from.x, from.y, from.z + 80));
-        ParticleManager.SetParticleControl(bolt, 1, Vector(pos.x, pos.y, pos.z + 60));
-        Timers.CreateTimer(0.45, () => {
-            ParticleManager.DestroyParticle(bolt, false);
-            ParticleManager.ReleaseParticleIndex(bolt);
-        });
-        const boom = ParticleManager.CreateParticle(
-            "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf",
-            ParticleAttachment.ABSORIGIN_FOLLOW,
-            target,
-        );
-        Timers.CreateTimer(0.45, () => {
-            ParticleManager.DestroyParticle(boom, false);
-            ParticleManager.ReleaseParticleIndex(boom);
-        });
+        // Only CP1-driven impact VFX at the target (sparks + blood).  The
+        // old CP3/CP9 line & glow batch collapsed into a bright dot.
+        fxAssassinateBeam(from, pos);
         // Native Assassinate sounds — the exact events the real ability plays.
         EmitSoundOn("Ability.Assassinate", parent);
         EmitSoundOn("Hero_Sniper.AssassinateDamage", target);
         ScreenShake(pos, 22, 100, 0.4, 3000, 0, true);
-        // 用【暗杀】技能自己的那一整套粒子（不是闪电）：
-        // sniper_assassinate.vpcf 主效果 + line_b / line_c / light / glow 弹道 + endpoint / impact_blood 命中。
-        const fromPt = Vector(from.x, from.y, from.z + 80);
-        const toPt = Vector(pos.x, pos.y, pos.z + 60);
-        for (const pName of [
-            "particles/units/heroes/hero_sniper/sniper_assassinate_line_b.vpcf",
-            "particles/units/heroes/hero_sniper/sniper_assassinate_line_c.vpcf",
-            "particles/units/heroes/hero_sniper/sniper_assassinate_light.vpcf",
-            "particles/units/heroes/hero_sniper/sniper_assassinate_glow.vpcf",
-        ]) {
-            const fx = ParticleManager.CreateParticle(pName, ParticleAttachment.WORLDORIGIN, undefined);
-            ParticleManager.SetParticleControl(fx, 0, fromPt);
-            ParticleManager.SetParticleControl(fx, 1, toPt);
-            Timers.CreateTimer(0.45, () => {
-                ParticleManager.DestroyParticle(fx, false);
-                ParticleManager.ReleaseParticleIndex(fx);
-            });
-        }
-        for (const hitName of [
-            "particles/units/heroes/hero_sniper/sniper_assassinate_endpoint.vpcf",
-            "particles/units/heroes/hero_sniper/sniper_assassinate_impact_blood.vpcf",
-        ]) {
-            const hitFx = ParticleManager.CreateParticle(hitName, ParticleAttachment.ABSORIGIN_FOLLOW, target);
-            Timers.CreateTimer(0.45, () => {
-                ParticleManager.DestroyParticle(hitFx, false);
-                ParticleManager.ReleaseParticleIndex(hitFx);
-            });
-        }
         const hero = parent as CDOTA_BaseNPC_Hero;
         const dmg = abilityScaledValue(hero, "sniper_assassinate", "damage") * v.dmgMult;
         // 用追踪弹（ProjectileManager.CreateTrackingProjectile + 隐藏技能 ability_rogue_bolt 的

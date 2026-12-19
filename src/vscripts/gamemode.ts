@@ -163,23 +163,13 @@ export class GameMode {
         PrecacheResource("particle", "particles/items_fx/chain_lightning.vpcf", context);
         // unique upgrade VFX
         PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_shrapnel.vpcf", context);
-        PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_assassinate_line.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_assassinate_impact_sparks.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_assassinate_impact_blood.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_medusa/medusa_bow_split_shot.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_base_attack.vpcf", context);
-        // 被动暗杀用的「暗杀技能自己的」弹道粒子
-        for (const pn of [
-            "sniper_assassinate",
-            "sniper_assassinate_line_b",
-            "sniper_assassinate_line_c",
-            "sniper_assassinate_light",
-            "sniper_assassinate_glow",
-            "sniper_assassinate_endpoint",
-            "sniper_assassinate_impact_blood", "sniper_assassinate_startpoint", "sniper_assassinate_startpoint_light", "sniper_assassinate_rings",
-        ]) {
-            PrecacheResource("particle", "particles/units/heroes/hero_sniper/" + pn + ".vpcf", context);
-        }
+        // 被动暗杀只用 CP1 的 impact_sparks / impact_blood；原来的 line/glow/
+        // startpoint/rings 需要 CP3/CP9（从没设置过）会塌成亮光点，已删。
         for (const boss of HERO_BOSSES) {
             PrecacheUnitByNameSync(boss.hero, context);
         }

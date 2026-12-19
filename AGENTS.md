@@ -236,3 +236,8 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - **验证**：build OK；实机截图验过 tags/重抽按钮/规则/图鉴/飘字；eval 验过 last_stand、focus 层数、crit_convert 3.8、hunter_quest 400→505、proc_mastery 100→120。seed 用 `GetSystemTimeMS()`。
 - **踩坑**：last_stand 的 stat 回调在 attach 瞬间可能拿到 `GetParent()` 非 nil 但无 `IsAlive` 方法 → `isLow()` 有存在性 guard；HUD 原来的 `if (wave===1&&kills===0) HideOffer()` 会误杀 0.5s 开的 opening 草稿 → 已删，offer 生命周期归 server；`mcp_eval` 仍要短（>约 700 字符会被丢）。
 - **20:10 已上传**（用户下令后）：Workshop Manager → Re-Upload；UIA set 标题（去掉 v2）/描述/changelog → 预览文件按钮选 `docs/workshop/preview.png`（必须重选）→ 提交 → 成功窗「物品已成功更新至 Steam 创意工坊！」。`publish_data.txt` + Steam API 均确认 title 新、time 20:10:45、公开。addoninfo version 1.0.3。**以后仍要先问用户才能上传**。
+
+## Session 51（暗杀光点根因修复）
+- 根因：暗杀那批粒子（line/line_b/line_c/light/glow/startpoint*/rings）读 CP3/CP9，不是 CP0/CP1，我们只设了 0/1 → 全部塌到默认点 = 亮光点；endpoint 是黄色 flare 也像光点。
+- 20:25 已随 1.0.4 上传（Workshop Manager Re-Upload，changelog 记此次修复）。
+- 修：`fxAssassinateBeam` 只保留 CP1 的 `sniper_assassinate_impact_sparks` + `sniper_assassinate_impact_blood`（SetParticleControl 1=toPt, WORLDORIGIN）并 0.45s 销毁；u_assassinate 里重复的整套 VFX block 删除，统一调 fxAssassinateBeam；Precache 删旧粒子；追踪弹/sound/ScreenShake 保留。**不要**再手动 CreateParticle 那些需要 CP3/CP9 的暗杀粒子。

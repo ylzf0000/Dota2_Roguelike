@@ -439,3 +439,13 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 踩坑：last_stand 首次测试在 attach/detach 瞬间的 stat 回调里遇到 `GetParent()` 非 nil 但 `IsAlive` 方法为 nil → `isLow()` 已加 `IsAlive/IsNull` 存在性 guard，reapply 后无报错；HUD 旧 `if (wave===1&&kills===0) HideOffer()` 与 0.5s opening 冲突 → 删掉，offer 生命周期归 server。
 - 未做（后续）：reroll 按钮的真实鼠标点击（服务端 `OnReroll` 已 eval 测过 free→100金；按钮在截图可见）；本地历史/成就；更多敌人/英雄。
 - **20:10 用户说「可以发布地图了」后已上传**（Workshop `3858675797`）：标题改为 `Dota 肉鸽幸存者 — Sniper Roguelike`（去掉 v2），描述更新为 21 强化 + 词条 + 重抽版，changelog = Session 50 更新；重新选了 `docs/workshop/preview.png`；成功弹窗「物品已成功更新至 Steam 创意工坊！」；`publish_data.txt` title 新、`publish_time` 20:10:31（本地）、vpk 4,436,277 bytes；Steam Web API 查到 `title` 新、time_updated 20:10:45、visibility 0、file_size 4,436,470。addonversion→1.0.3。**未创建新条目**。
+
+
+---
+
+### Session 51（2026-12-19）—— 暗杀「光点」根因修复
+- 用户截图：高攻速下多个敌人身上出现亮黄白色光点，仍不对。
+- 根因：`fxAssassinateBeam` / `modifier_rogue_u_assassinate` 生成的 sniper_assassinate.vpcf、line、line_b、line_c、light、glow、startpoint、startpoint_light、rings、endpoint 中，line/glow/light/startpoint/rings 读的是 CP3 或 CP9（不是 CP0/CP1）；我们只 SetParticleControl 了 0/1，所以每次 proc 它们都塌缩到默认点，形成 0.45s 的亮光点，高攻速时连续叠加。endpoint 本身又是 8 粒 aircraft_yellow 黄色 flare，也会显成光点。
+- 修：只保留 vpcf 确认读 CP1 的 sniper_assassinate_impact_sparks + sniper_assassinate_impact_blood；`fxAssassinateBeam(from,to)` 只设 CP1=toPt；删掉 sniper_assassinate / line* / light / glow / startpoint* / rings / endpoint 的手动生成；u_assassinate 的重复 VFX block 删除并改调 fxAssassinateBeam；Precache 同步删旧粒子（保留 impact_blood）。可见弹道仍由 fireAssassinateBolt 的 sniper_base_attack.vpcf 追踪弹 + 原声效 + ScreenShake 提供。
+- 验证：build OK；实机对 dummy 连续 20 次普攻触发 5 次 proc，console 5 条 proc assassinate 无报错。截图时镜头没跟英雄、未逐帧确认命中瞬间；但所有会塌缩的粒子已删。
+- **20:25 已再次上传**（用户反馈后）：Workshop 3858675797 Re-Upload，changelog 说明光点根因与修复，addonversion 1.0.4；本地 publish_data 20:25:13，Steam API time_updated 20:25:29、file_size 4,432,273、public。
