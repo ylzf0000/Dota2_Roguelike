@@ -1,7 +1,7 @@
 # Steam Workshop 发布信息
 
-- **Workshop ID**: `3858669969`
-- **链接**: https://steamcommunity.com/sharedfiles/filedetails/?id=3858669969
+- **Workshop ID**: `3858675797`
+- **链接**: https://steamcommunity.com/sharedfiles/filedetails/?id=3858675797
 - **标题**: Dota 肉鸽幸存者 — Sniper Roguelike
 - **可见性**: 公开
 - **发布**: 2026-12-19 13:34（本地时间）
@@ -17,7 +17,7 @@
 2. 启动 Workshop Tools：`dota2.exe -novid -disable_stall_monitor -tools -addon dota_roguelike -console -dev -uidev -vconport 29000`。
 3. 控制台输入 `assetbrowser` 打开 Asset Browser → 工具栏上的 Steam 图标 → 打开 **Workshop Manager**。
 4. 点列表里已发布的条目 → 上传按钮（↑）→ 直接「提交」即可覆盖更新。
-5. 上传后 ID 不变；可在 `...\dota 2 beta\game\dota_addons\vpks\3858669969\publish_data.txt` 看最后一次发布信息。
+5. 上传后 ID 不变；可在 `...\dota 2 beta\game\dota_addons\vpks\3858675797\publish_data.txt` 看最后一次发布信息。
 
 ## 备注
 - Workshop Manager 是 Qt 窗口（class `Qt5152QWindowIcon`），不是 SDL_app；抓图/点击要用窗口屏坐标。

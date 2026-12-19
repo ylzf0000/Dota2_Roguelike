@@ -172,3 +172,12 @@
 - **结果**：Workshop ID **3858669969**，链接 https://steamcommunity.com/sharedfiles/filedetails/?id=3858669969 ，标题 "Dota 肉鸽幸存者 — Sniper Roguelike"，公开，文件 ~4.33MB，preview_url 正常。Steam Web API GetPublishedFileDetails 确认 result=1 visibility=0。
 - 抓图坑：Qt 窗口（class Qt5152QWindowIcon，Asset Browser / Workshop Manager / 创意工坊发布）不是 SDL_app；PowerShell 必须 SetProcessDPIAware 才能拿对窗口坐标（否则 rect 会被 /1.5）。窗口比屏幕高时用 UIA（InvokePattern/ValuePattern）避免点不到。
 - 发布生成的 game/dota_addons/vpks/3858669969/ 不在本仓库内（在 Dota 安装目录）。
+
+### Session 18（2026-12-19，修游廊版不加载游戏模式 + 重新上传）
+- 用户从游廊进工坊版：有选人界面、选狙击手后不刷怪没强化 → 说明 addon 的游戏模式脚本没加载（进了普通 Dota 选人）。
+- **根因**：工坊 VPK 打包时文件名被转小写（GameMode.lua → gamemode.lua），而 addon_game_mode.lua 是 equire("GameMode")（大小写敏感）→ require 失败。本地 Windows 目录不区分大小写所以 tools 模式一直正常。
+- **修复**：git mv src/vscripts/GameMode.ts src/vscripts/gamemode.ts，addon_game_mode.ts import 改成 "./gamemode" → 编译出 gamemode.lua / require("gamemode")。删除旧 GameMode.lua。提交 dc09e11。
+- 重新上传：第一次尝试「更新已有条目」和新建都报 "发布失败：错误代码 2"（多次）。原因是工具刚启动、主菜单/GC session 还没完全登录就点了发布（约 1–2 分钟后重试就成功了）：**发布要在 Workshop Tools 主菜单完全加载后再点提交，失败就等一会再提交**。
+- 重试新条目成功 → 新工坊 ID **3858675797**（旧 3858669969 含坏版本，已用 Workshop Manager 垃圾桶删除，Steam API 确认 result=9）。新条目 visibility=0（公开），size 4333805，标题不变。
+- 新链接：https://steamcommunity.com/sharedfiles/filedetails/?id=3858675797
+- 另：Workshop Manager 列表的 FileID 状态栏总显示 18446744073709551615（无意义，别依赖）；区分条目看 Date Created。
