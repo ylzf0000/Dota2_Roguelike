@@ -33,6 +33,8 @@
             <Panel id="BuildList" class="BuildList" />
         </Panel>
 
+        <Label id="BootLabel" class="BootLabel" text="BOOT: no signal" />
+
         <Label id="BannerLabel" class="BannerLabel" text="" />
 
         <!-- Upgrade offer: right-side dock, NOT a full-screen modal, game does not pause -->

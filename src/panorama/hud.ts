@@ -311,7 +311,23 @@ CustomNetTables.SubscribeNetTableListener("rogue_hud", (_table, key, value) => {
     if (key === "state" && value) {
         OnState(value as RogueHudState);
     }
+    if (String(key) === "boot" && value) {
+        const bootLabel = $("#BootLabel") as LabelPanel;
+        if (bootLabel) {
+            const b = value as unknown as { ok: number; err: string };
+            bootLabel.text = "BOOT ok=" + b.ok + " " + (b.err || "");
+        }
+    }
 });
+
+const initialBoot = (CustomNetTables.GetTableValue as any)("rogue_hud", "boot");
+if (initialBoot) {
+    const bootLabel = $("#BootLabel") as LabelPanel;
+    if (bootLabel) {
+        const b = initialBoot as unknown as { ok: number; err: string };
+        bootLabel.text = "BOOT ok=" + b.ok + " " + (b.err || "");
+    }
+}
 
 const initialState = CustomNetTables.GetTableValue("rogue_hud", "state");
 if (initialState) {

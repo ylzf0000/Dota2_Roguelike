@@ -196,3 +196,12 @@
 - 重新上传：还是先「发布错误 错误代码 2」，等约 25s 再点提交 → 成功（size 4333277, updated 1797663175, 标题 v2）。更新日志："改用 KV3 格式 addoninfo…"。
 - 待用户验证游廊进 v2 是否正常。
 - 另试过：InitLogFile/AppendToLogFile 在 eval 里调用但没找到输出文件；Dota Lua 里 io/os 为 nil；非 tools 进程 -vconport 29000 不监听；dota_launch_custom_game 必须带 map 参数。
+
+### Session 21（2026-12-19，加 BOOT 诊断显示，排查游廊版脚本加载）
+- KV3 addoninfo 后用户游廊进 v2 依然：先选人界面（0:56），选狙击手→决策时间→进图还是 波次1 击杀0 00:00、无刷怪无强化。
+- 已确认：tools 模式（含把本地 addon 改名后、无 -addon 启动）用控制台 dota_launch_custom_game 3858675797 rogue_arena 都能跑（[roguelike] run started / started=true / offering=true）。所以只有非 tools 的游廊启动不行。
+- 新诊断构建：**手动**编辑 game/scripts/vscripts/addon_game_mode.lua（注意：npm run build 的 tstl 会覆盖它！只跑了 
+pm run build:panorama）：把整段加载用 pcall 包住 → CustomNetTables:SetTableValue("rogue_hud","boot",{ok=0/1, err=...})；hud.ts 监听表 key 'boot' 并显示在左下角 #BootLabel（默认文字 "BOOT: no signal"），CSS .BootLabel 黄色小字。
+  - 推理：若游廊里显示 BOOT ok=1 → 脚本加载成功（问题在别处）；ok=0 + 错误 → 知道哪个 require/报错；若显示 "BOOT: no signal" → 说明 addon_game_mode.lua 根本没被执行（或 net table 也没通）。
+- 上传成功（size 4333780, updated 1797663731, 标题仍 v2, 更新日志有「加诊断…」）。等用户看左下角文字告诉我们。
+- 其他尝试记录：-condebug 可让正常客户端把 console 写到 game/dota/console.log；但正常客户端 UI 的游廊子标签点击不太好使（截图还混进 DSH 窗口），没走完 arcade UI 流程。Dota Lua 没有 io/os；InitLogFile/AppendToLogFile 没找到落盘文件；非 tools 的 -vconport 29000 不监听。工具栏 Steam 图标位置现在是 Source Filmmaker（用 Tools 菜单 → Workshop Manager 更可靠，菜单项屏幕(1220,401)）。
