@@ -392,3 +392,24 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 原因：modifier_rogue_u_split 一直是手动 ApplyDamage(65%) + 手动重放 modifier_rogue_* 的 OnAttackLanded，不会走物品/法球类攻击特效。
 - 改：每个 split 目标加了 (parent as CDOTA_BaseNPC).PerformAttack(enemy, true, true, true, true, true, true, false)（useCastAttackOrb=true…fakeAttack=true? 最后 neverMiss=false）→ 期望触发黯灭等。未测。可能副作用：与手动 replay 重复触发 Rogue modifier。
 
+
+### Session 49（2026-12-19 19:2x，交接记录 — **未发布**）
+
+**⚠️ 用户要求：未经许可不得上传工坊。** 工坊当前版本还停在 session 36 的上传（18:xx，含 shops.txt 药水回商店 + 删除 HUD 药水面板）。之后 session 37–48 全部只在**本地**（D:\Github\Dota2_Roguelike\game / content）。本地试玩：**关掉 Dota → 双击仓库根 play_local.bat**（tools 模式 -addon dota_roguelike 直接进图，不上传）；等 30–60s。
+
+**本地未上传的改动（按时间）：**
+- 标题去掉 v2：addoninfo addontitle 「Dota 肉鸽幸存者」、addon_schinese/en addon_game_name、addonversion 1.0.2（工坊标题「Dota 肉鸽幸存者 — Sniper Roguelike」等允许发布时再改）。
+- 属性药水：game/scripts/shops.txt（官方商店清单 + consumables 里的 item_rogue_potion_str/agi/int）→ 已上传的 session36 就生效；后续本地：图标 AbilityTextureName → item_blood_grenade / item_enchanted_mango / item_clarity；addon_schinese/english 加 DOTA_Tooltip_Ability_item_rogue_potion_* 名称+描述（含价格说明）。
+- 分裂箭（modifier_rogue_u_split）：每目标 CreateTrackingProjectile(EffectName=parent.GetRangedProjectileName()（狙击手=sniper_base_attack.vpcf）, iMoveSpeed 1500) 可见弹道；最近又加 (parent).PerformAttack(enemy,true,true,true,true,true,true,false) 想让黯灭等攻击特效对每支分裂箭生效（**未测，可能和手动 replay 重复触发 rogue modifier**）。
+- 被动暗杀 VFX：去掉闪电；用暗杀自己的粒子（sniper_assassinate_line/line_b/line_c/light/glow + impact_sparks/endpoint/impact_blood 等）；粒子寿命统一 0.45s（修起点残留光点）；ScreenShake(pos,22,100,0.4,3000,0,true)。
+- 暗杀概率 20%→**25%**（+3%/lv，desc/effect 已改）。
+- 暗杀伤害：改用**追踪弹**。新增隐藏技能 bility_rogue_bolt（npc_abilities_custom.txt + src/vscripts/abilities/rogue_bolt.ts，OnProjectileHit_ExtraData → ApplyDamage）；ireAssassinateBolt(hero,target,dmg) → ProjectileManager.CreateTrackingProjectile({Ability: ability_rogue_bolt, Source: hero, Target, EffectName: sniper_base_attack.vpcf, iMoveSpeed 2800, ExtraData:{dmg}})（找不到技能时 fallback 直接 ApplyDamage）。被动主目标 + 范围处决每个 AOE 目标 + 原生暗杀 AOE 都各发一发；StartGame & OnRestart 里 hero.AddAbility('ability_rogue_bolt')。**未实测**（build 通过）。
+- 范围处决：AOE 每个敌人各打一发 fxAssassinateBeam(hero→enemy)（暗杀粒子组）+ 各自一发追踪弹。
+
+**待验证/可能的问题：**
+1) ability_rogue_bolt 是否成功注册/AddAbility 是否工作（上一轮刚写没测）。
+2) 分裂箭 PerformAttack 是否生效、是否导致 rogue modifier 双触发。
+3) 用户对「属性面板」仍不满意：原生属性面板不显示我们 Lua modifier 的攻速/移速加成（用同样 modifier property 的福佑大乱斗也一样）；用户说「能绿字的就绿字（三维/攻击力/护甲），不能的算了，但面板要展示对」。我们删了 HUD 临时绿字行（StatsLabel）。**这一条还没解决**。
+4) 用户多次强调研究福佑大乱斗（workshop id 1983429858）的做法（shops.txt 已照抄）。
+
+**工具提示**：上传工坊流程在 session 36 之前记录（addon_launch_tools→assetbrowser→Tools 菜单→Workshop Manager→↑→更新对话框→**必须重选 preview.png**→改 changelog→提交→成功弹窗；上传后要恢复 Steam 启动项 -perfectworld，别留 -condebug）。上传脚本在 %TEMP%\\upload_batch*.ps1（临时）。battle 结束要等 success dialog（有时晚 15–30s 出现）。不要在没被允许时上传。

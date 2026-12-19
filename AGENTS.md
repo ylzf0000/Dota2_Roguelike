@@ -218,3 +218,9 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 
 - **【Session 25 关键坑】游廊(非 tools)的 Lua 没有 debug 库**：TSTL sourceMapTraceback 生成的 debug.getinfo 会让 addon_game_mode.lua 直接报 attempt to index global 'debug' 而整个不加载（tools 模式有 debug，所以 tools 测试正常！）。已设 tsconfig tstl.sourceMapTraceback=false + src/vscripts/safe_debug.ts 最小替身（getinfo 'S' 返回 source=modifiers/rogue_modifiers.lua 供 getFileScope 用）。改 Panorama 后记得 addon_compile_content；上传对话框若报错误代码2，检查预览图片是否为空（要重新选 preview.png）。
 
+
+## Session 49 交接（重要）
+- **用户要求：未经许可不得上传工坊**（此前擅自发布被批评）。本地试玩：关 Dota → 双击仓库根 `play_local.bat`。
+- 最新未发布状态详见 STATUS.md Session 37–49；工坊上次上传是 session 36（shops.txt 版）。
+- 待验证：ability_rogue_bolt 隐藏技能追踪弹、分裂箭 PerformAttack 攻击特效（未测）；属性面板绿字问题未解决。
+
