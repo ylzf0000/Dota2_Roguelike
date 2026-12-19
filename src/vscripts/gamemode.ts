@@ -1,7 +1,7 @@
 import { reloadable } from "./lib/tstl-utils";
 import { UPGRADES, UpgradeDef, findUpgrade, upgradeEffectText } from "./roguelike/upgrades";
 // Side-effect import: registers every modifier with LinkLuaModifier.
-import { fxAssassinateBeam } from "./modifiers/rogue_modifiers";
+import { fxAssassinateBeam, fireAssassinateBolt } from "./modifiers/rogue_modifiers";
 
 declare function type(this: void, value: unknown): string;
 
@@ -257,6 +257,7 @@ export class GameMode {
         FindClearSpaceForUnit(hero, Vector(0, 0, 0), true);
         this.center = hero.GetAbsOrigin();
 
+        if (hero.FindAbilityByName("ability_rogue_bolt") === undefined) hero.AddAbility("ability_rogue_bolt");
         this.lastHeroLevel = hero.GetLevel();
         hero.SetGold(0, false);
         if (hero.FindModifierByName("modifier_rogue_base") === undefined) {
@@ -803,17 +804,7 @@ export class GameMode {
             if (!enemy || enemy.IsNull() || enemy === victim || !enemy.IsAlive()) continue;
             // 给范围内每个敌人各打一发暗杀弹道（从英雄 → 该敌人）。
             fxAssassinateBeam(hero.GetAbsOrigin(), enemy.GetAbsOrigin());
-            const hp0 = hero.GetAbsOrigin();
-            const ep = enemy.GetAbsOrigin();
-            const ddx = hp0.x - ep.x;
-            const ddy = hp0.y - ep.y;
-            const ddz = hp0.z - ep.z;
-            const flyT = Math.max(0.05, Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz) / 2800);
-            Timers.CreateTimer(flyT, () => {
-                if (enemy && !enemy.IsNull() && enemy.IsAlive()) {
-                    ApplyDamage({ victim: enemy, attacker: hero, damage: event.damage, damage_type: DamageTypes.MAGICAL });
-                }
-            });
+            fireAssassinateBolt(hero, enemy, event.damage);
         }
         print(`[roguelike] assassinate AOE dmg=${event.damage}`);
     }
@@ -1261,7 +1252,8 @@ export class GameMode {
         if (hero !== undefined && hero !== null) {
             if (oldHero && !oldHero.IsNull()) oldHero.RemoveSelf();
             this.hero = hero;
-            this.lastHeroLevel = hero.GetLevel();
+            if (hero.FindAbilityByName("ability_rogue_bolt") === undefined) hero.AddAbility("ability_rogue_bolt");
+        this.lastHeroLevel = hero.GetLevel();
             FindClearSpaceForUnit(hero, this.center, true);
             if (hero.FindModifierByName("modifier_rogue_base") === undefined) {
                 hero.AddNewModifier(hero, undefined, "modifier_rogue_base", {});

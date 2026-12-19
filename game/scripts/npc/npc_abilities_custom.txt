@@ -1,3 +1,13 @@
 "DOTAAbilities"
 {
+	"ability_rogue_bolt"
+	{
+		"BaseClass"		"ability_lua"
+		"ScriptFile"		"abilities/rogue_bolt"
+		"AbilityBehavior"	"DOTA_ABILITY_BEHAVIOR_HIDDEN | DOTA_ABILITY_BEHAVIOR_NO_TARGET | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"MaxLevel"		"1"
+		"AbilityValues"
+		{
+		}
+	}
 }

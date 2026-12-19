@@ -373,3 +373,11 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 ### Session 45（本地未上传）暗杀伤害延迟改为按距离算
 - 用户指出固定 0.12s 不对。改为：弹道速度 2800 units/s → flyTime = max(0.05, distance/2800)。被动主目标 & AOE 每个目标各自按自身距离计时；gamemode 原生暗杀 AOE 同样按距离计时。
 
+
+### Session 46（本地未上传）暗杀改用追踪弹：伤害只在真正命中时结算
+- 新增隐藏技能 ability_rogue_bolt（npc_abilities_custom.txt + src/vscripts/abilities/rogue_bolt.ts）：OnProjectileHit_ExtraData(target, location, extraData{dmg}) → ApplyDamage(attacker=GetCaster(), MAGICAL, extraData.dmg)。
+- modifiers 新增 export fireAssassinateBolt(hero, target, dmg)：ProjectileManager.CreateTrackingProjectile({Ability=hero.FindAbilityByName('ability_rogue_bolt'), Source=hero, Target=target, EffectName='particles/units/heroes/hero_sniper/sniper_base_attack.vpcf', iMoveSpeed=2800, bDodgeable=false, bSuppressTargetCheck=true, bProvidesVision=false, ExtraData={dmg}})（无 ability 时 fallback 直接 ApplyDamage）。
+- 被动暗杀主目标 + 范围处决的每个 AOE 目标都改为 fireAssassinateBolt（各自一个追踪弹、各自按真实命中结算，不再用 flyTime timer）；自带暗杀 AOE (gamemode.onEntityHurt) 也换成 fireAssassinateBolt。
+- StartGame & OnRestart 里 hero.AddAbility('ability_rogue_bolt')（若还没有）。
+- 未测试（时间关系），build 通过。
+

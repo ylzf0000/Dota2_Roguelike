@@ -371,6 +371,25 @@ function abilityScaledValue(hero: CDOTA_BaseNPC_Hero, abilityName: string, key: 
 }
 
 /** 从 from 向 to 打一道「暗杀」弹道（暗杀技能自己的那一整套粒子）。范围处决的每个目标都会各来一发。 */
+/** 被动暗杀的追踪弹：通过隐藏技能 ability_rogue_bolt 的 OnProjectileHit_ExtraData 在命中那一刻结算伤害。 */
+export function fireAssassinateBolt(hero: CDOTA_BaseNPC_Hero, target: CDOTA_BaseNPC, dmg: number): void {
+    const ab = hero.FindAbilityByName("ability_rogue_bolt");
+    if (!ab) {
+        ApplyDamage({ victim: target, attacker: hero, damage: dmg, damage_type: DamageTypes.MAGICAL });
+        return;
+    }
+    ProjectileManager.CreateTrackingProjectile({
+        Ability: ab,
+        Source: hero,
+        Target: target,
+        EffectName: "particles/units/heroes/hero_sniper/sniper_base_attack.vpcf",
+        iMoveSpeed: 2800,
+        bDodgeable: false,
+        bSuppressTargetCheck: true,
+        bProvidesVision: false,
+        ExtraData: { dmg: dmg },
+    });
+}
 export function fxAssassinateBeam(from: Vector, to: Vector): void {
     const fromPt = Vector(from.x, from.y, from.z + 80);
     const toPt = Vector(to.x, to.y, to.z + 60);
@@ -541,18 +560,9 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         }
         const hero = parent as CDOTA_BaseNPC_Hero;
         const dmg = abilityScaledValue(hero, "sniper_assassinate", "damage") * (1 + 0.2 * (lvl - 1));
-        // 弹道速度 2800 → 飞行时间 = 距离 / 2800（最近至少 0.05s）；伤害在弹道到达的同一刻结算。
-        const flyTime = (a: Vector, b: Vector): number => {
-            const dx = a.x - b.x;
-            const dy = a.y - b.y;
-            const dz = a.z - b.z;
-            return Math.max(0.05, Math.sqrt(dx * dx + dy * dy + dz * dz) / 2800);
-        };
-        Timers.CreateTimer(flyTime(parent.GetAbsOrigin(), pos), () => {
-            if (target && !target.IsNull() && target.IsAlive()) {
-                ApplyDamage({ victim: target, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
-            }
-        });
+        // 用追踪弹（ProjectileManager.CreateTrackingProjectile + 隐藏技能 ability_rogue_bolt 的
+        // OnProjectileHit_ExtraData）→ 伤害只在弹道真正命中目标的那一刻结算（目标逃跑也会追上）。
+        fireAssassinateBolt(hero, target, dmg);
         if (hero.FindModifierByName("modifier_rogue_assassinate_aoe") !== undefined) {
             const area = FindUnitsInRadius(
                 parent.GetTeamNumber(),
@@ -568,11 +578,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
             for (const other of area) {
                 if (!other || other.IsNull() || other === target || !other.IsAlive()) continue;
                 fxAssassinateBeam(parent.GetAbsOrigin(), other.GetAbsOrigin());
-                Timers.CreateTimer(flyTime(parent.GetAbsOrigin(), other.GetAbsOrigin()), () => {
-                    if (other && !other.IsNull() && other.IsAlive()) {
-                        ApplyDamage({ victim: other, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
-                    }
-                });
+                fireAssassinateBolt(hero, other, dmg);
             }
         }
         print(`[roguelike] proc assassinate dmg=${dmg}`);
