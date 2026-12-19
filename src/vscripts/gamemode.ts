@@ -154,6 +154,9 @@ export class GameMode {
         CustomGameEventManager.RegisterListener("rogue_restart", () => {
             this.OnRestart();
         });
+        CustomGameEventManager.RegisterListener("rogue_buy_potion", (_playerId, data: { stat: string }) => {
+            this.onBuyPotion(data.stat);
+        });
     }
 
     private configure(): void {
@@ -477,18 +480,47 @@ export class GameMode {
             if (name.indexOf("item_rogue_potion_") !== 0) continue;
             const stat = name.substring("item_rogue_potion_".length);
             hero.RemoveItem(item);
-            const modName = "modifier_rogue_attr_" + stat;
-            const existing = hero.FindModifierByName(modName);
-            if (existing) existing.SetStackCount(existing.GetStackCount() + 1);
-            else {
-                const m = hero.AddNewModifier(hero, undefined, modName, {});
-                if (m !== undefined) m.SetStackCount(1);
-            }
+            this.applyPotion(stat);
             const bought = this.potionBought[stat] ?? 0;
             this.potionBought[stat] = bought + 1;
             if (bought > 0) hero.SetGold(Math.max(0, hero.GetGold() - bought * 25), false);
             print(`[roguelike] drank ${name} -> ${stat} +2 (#${bought + 1})`);
         }
+    }
+
+    /** 属性药水：给英雄叠一层永久 +2 属性（str/agi/int）。 */
+    private applyPotion(stat: string): void {
+        const hero = this.hero;
+        if (!hero) return;
+        const modName = "modifier_rogue_attr_" + stat;
+        const existing = hero.FindModifierByName(modName);
+        if (existing) existing.SetStackCount(existing.GetStackCount() + 1);
+        else {
+            const m = hero.AddNewModifier(hero, undefined, modName, {});
+            if (m !== undefined) m.SetStackCount(1);
+        }
+    }
+
+    /**
+     * HUD 上的「属性药水」按钮：原生商店列表里不显示自定义物品，
+     * 所以换成自己的小面板购买。价格 = 200 + 25 × 该属性已购次数。
+     */
+    private onBuyPotion(stat: string): void {
+        if (this.gameOver) return;
+        const hero = this.hero;
+        if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+        if (stat !== "str" && stat !== "agi" && stat !== "int") return;
+        const bought = this.potionBought[stat] ?? 0;
+        const cost = 200 + 25 * bought;
+        if (hero.GetGold() < cost) {
+            print(`[roguelike] potion ${stat} too expensive (${cost}) gold=${hero.GetGold()}`);
+            return;
+        }
+        hero.SetGold(hero.GetGold() - cost, false);
+        this.applyPotion(stat);
+        this.potionBought[stat] = bought + 1;
+        print(`[roguelike] bought potion ${stat} +2 for ${cost} (#${bought + 1})`);
+        this.publishState();
     }
 
     private onWaveStart(): void {
@@ -1195,6 +1227,9 @@ export class GameMode {
             boss: this.bossActive ? 1 : 0,
             bossName: this.bossName,
             lives: this.lives,
+            potionStr: 200 + 25 * (this.potionBought["str"] ?? 0),
+            potionAgi: 200 + 25 * (this.potionBought["agi"] ?? 0),
+            potionInt: 200 + 25 * (this.potionBought["int"] ?? 0),
             gameOver: this.gameOver ? 1 : 0,
             time: Math.floor(this.runTime),
         };

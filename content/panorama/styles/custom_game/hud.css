@@ -356,3 +356,39 @@
     vertical-align: center;
     margin-left: 8px;
 }
+/* Attribute potion mini-shop (native shop does not list custom items) */
+.PotionShop {
+    horizontal-align: left;
+    vertical-align: top;
+    margin-left: 330px;
+    margin-top: 60px;
+    width: 210px;
+    flow-children: down;
+    background-color: rgba(8, 12, 18, 0.72);
+    border: 1px solid rgba(90, 110, 140, 0.6);
+    border-radius: 5px;
+    padding: 6px 8px 6px 8px;
+}
+.PotionTitle {
+    font-size: 13px;
+    color: #ffe08a;
+    margin-bottom: 2px;
+}
+.PotionBtn {
+    width: 100%;
+    height: 30px;
+    margin-top: 3px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#33405a), to(#1a2333));
+    border: 1px solid #c9a45a;
+    border-radius: 4px;
+}
+.PotionBtn:hover {
+    border-color: #ffe08a;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#4a5e86), to(#26324a));
+}
+.PotionBtn Label {
+    font-size: 13px;
+    color: #e8eef6;
+    horizontal-align: center;
+    vertical-align: center;
+}

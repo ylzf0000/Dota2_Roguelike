@@ -123,6 +123,12 @@ function OnState(state: RogueHudState): void {
     ($("#KillsLabel") as LabelPanel).text = "" + state.kills;
     ($("#TimeLabel") as LabelPanel).text = formatTime(state.time ?? 0);
     ($("#LivesLabel") as LabelPanel).text = "" + (state.lives ?? 3);
+    const potStr = $("#PotionStrLabel") as LabelPanel;
+    if (potStr) potStr.text = "力量药水  " + (state.potionStr ?? 200) + " 金";
+    const potAgi = $("#PotionAgiLabel") as LabelPanel;
+    if (potAgi) potAgi.text = "敏捷药水  " + (state.potionAgi ?? 200) + " 金";
+    const potInt = $("#PotionIntLabel") as LabelPanel;
+    if (potInt) potInt.text = "智力药水  " + (state.potionInt ?? 200) + " 金";
 
     // Chosen upgrades list (left side) — icon + name + level.
     const buildList = $("#BuildList") as Panel;
@@ -312,6 +318,10 @@ function PickUpgrade(id: string): void {
 
 function OnRestartClicked(): void {
     GameEvents.SendCustomGameEventToServer("rogue_restart", {});
+}
+
+function OnPotionClicked(stat: string): void {
+    GameEvents.SendCustomGameEventToServer("rogue_buy_potion", { stat: stat });
 }
 
 // ---------------------------------------------------------------------------

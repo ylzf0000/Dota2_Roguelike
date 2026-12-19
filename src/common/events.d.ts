@@ -12,6 +12,8 @@ interface CustomGameEventDeclarations {
     rogue_offer_clear: RogueOfferClearEvent;
     rogue_pick: RoguePickEvent;
     rogue_restart: RogueRestartEvent;
+    /** HUD 的属性药水按钮 → server. */
+    rogue_buy_potion: RogueBuyPotionEvent;
 }
 
 // Custom net tables
@@ -40,6 +42,10 @@ interface RogueHudState {
     bossName: string;
     /** "三条命": lives left (death takes one, at 0 the run ends). */
     lives: number;
+    /** 属性药水当前价格（随购买次数递增: 200 + 25 × 已购次数）。 */
+    potionStr: number;
+    potionAgi: number;
+    potionInt: number;
     /** 1 after the player died (game-over screen). */
     gameOver: number;
     /** Seconds survived this run. */
@@ -86,3 +92,8 @@ interface RoguePickEvent {
 }
 
 interface RogueRestartEvent {}
+
+interface RogueBuyPotionEvent {
+    /** "str" | "agi" | "int" */
+    stat: string;
+}

@@ -275,3 +275,11 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 文案：迅捷/疾风 desc 加“满级突破上限”；upgradeEffectText 满级时 effect 追加 " · 破上限"。
 - 上传成功 17:35:10，4347616 字节。上传脚本遇坑：重进游戏后 AB/Workshop Manager Qt 窗口是 minimized（IsWindowVisible 仍 true）→ 要先 ShowWindow(9) 再跑脚本。
 - 其他 bypass 备选（记下供以后）：SetBaseAttackTime 降 BAT（绕过 IAS 上限）；MOVESPEED_LIMIT / MOVESPEED_ABSOLUTE / ATTACKSPEED_ABSOLUTE_MAX 等 modifier 属性。
+
+### Session 30（2026-12-19 17:43，属性药水：原生商店看不到自定义物品 → 改为 HUD 自带按钮小商店）
+- 用户截图 F4 商店：自定义 item_rogue_potion_* 根本不出现在原生商店列表里（npc_items_custom.txt 定义能 CreateItem/GetCost=200，但 UI 不显示）。→ 换方案：HUD 自建「属性药水」小面板。
+- 新增自定义事件 ogue_buy_potion {stat}（events.d.ts）；gamemode 注册 listener → onBuyPotion(stat)：检查英雄存活/gold >= 200+25×potionBought[stat] → hero:SetGold(gold-cost) → pplyPotion(stat)（modifier_rogue_attr_* stack+1＝永久+2）→ potionBought[stat]++ → publishState。tickPotions 里拆出 applyPotion 共用（原道具那条路保留，若以后可见还能用）。
+- state 新增 potionStr/potionAgi/potionInt = 200+25×已购次数。
+- hud.xml 新增 #PotionShop（left top: margin-left 330px, margin-top 60px, width 210）标题「属性药水（永久 +2）」+ 3 个 Button onactivate="OnPotionClicked('str'|'agi'|'int')" → hud.ts OnPotionClicked(stat) SendCustomGameEventToServer("rogue_buy_potion",{stat})；OnState 里更新 #PotionStrLabel 等「力量药水 NNN 金」；CSS 新增 .PotionShop/.PotionTitle/.PotionBtn。
+- 测试（eval）：state potionStr=200 → a:onBuyPotion('str') → gold 扣除、modifier_rogue_attr_str stack=1、str 23、potionStr 变 225 ✓。
+- 上传成功 17:43:44，4351726 字节。上传脚本重试一次才找到 Workshop Manager（第一次 Tools 菜单点击没生效）。
