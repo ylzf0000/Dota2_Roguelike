@@ -212,3 +212,11 @@ pm run build:panorama）：把整段加载用 pcall 包住 → CustomNetTables:S
 - 结论：上一轮把 addoninfo 改成 KV3（MinPlayers 1 / MaxPlayers 1 / TeamCount -1 / map_options…）导致了这次黑屏卡死（更糟了）。之前 KV1 时至少能到选人界面。
 - 已回退 addoninfo 为原 KV1 格式（addontitle/addonauthor/addonversion 1.0.1/addonTagline/addonDescription/maps rogue_arena/IsPlayable 1/rogue_arena{MaxPlayers 10}），重新上传成功（更新日志：撤销 KV3 addoninfo…）。ID 不变 3858675797。
 - 下一步：回到“能进图但 gamemode 没跑”的现象继续查（BOOT 小字被小地图盖住 → 之后要把 BootLabel 挪到顶部中间用 CSS 移到顶部再试）。
+
+### Session 23（2026-12-19，关键发现：Panorama 编译产物是旧的！BOOT 文字从来没到过工坊包）
+- BOOT 小字挪到顶部后用户还是看不到 → 检查发现 game/panorama/** 的编译产物（hud.vxml_c 13:18 / hud.vjs_c 13:26 / hud.vcss_c 13:20）是旧的；content 源文件（hud.js/hud.xml/hud.css 15:14）虽然新，但**没有跑 resourcecompiler 重新编译**，所以工坊 VPK 里一直是旧 HUD（BOOT label 不存在！）。
+  - 教训：改 content/panorama 之后光 
+pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文件，但**上传用的 game/..._c 要跑 ddon_compile_content**。
+- 运行 ddon_compile_content → OK: 1 compiled / 6 skipped → hud.vxml_c/hud.vjs_c/hud.vcss_c 都是 15:20:54 大小变大（含 BOOT 文字）。注意它还说会 build maps 等，正常。
+- 之后重新 upload（重新 addon_launch_tools 等一整套）→ 反复「发布失败 错误代码 2」：先等25s、45s、60s 再提交都失败（staging vpks/3858675797/publish_data.txt 还停在 15:15:46 未更新）→ 上传未成功，待重试/查原因。今天已上传很多次，可能是 Steam 限流。
+- 状态：本地编译已带 BOOT；工坊上仍是「revert addoninfo 后 + boot-label挪位置? 其实那个成功过 (size 4334320)」的那版（那个也没有 BOOT，因为 panorama旧）。
