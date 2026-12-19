@@ -220,3 +220,9 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 运行 ddon_compile_content → OK: 1 compiled / 6 skipped → hud.vxml_c/hud.vjs_c/hud.vcss_c 都是 15:20:54 大小变大（含 BOOT 文字）。注意它还说会 build maps 等，正常。
 - 之后重新 upload（重新 addon_launch_tools 等一整套）→ 反复「发布失败 错误代码 2」：先等25s、45s、60s 再提交都失败（staging vpks/3858675797/publish_data.txt 还停在 15:15:46 未更新）→ 上传未成功，待重试/查原因。今天已上传很多次，可能是 Steam 限流。
 - 状态：本地编译已带 BOOT；工坊上仍是「revert addoninfo 后 + boot-label挪位置? 其实那个成功过 (size 4334320)」的那版（那个也没有 BOOT，因为 panorama旧）。
+
+### Session 24（2026-12-19 16:34，上传失败原因找到：对话框里预览图片为空）
+- 用户截图：更新对话框「预览图片」是空的 → 所以反复报「发布失败 错误代码 2」。之前刷新工作台/重新打开对话框后预览图会丢，需要重新点浏览选 docs\workshop\preview.png。
+- 处理：UIA 调空名字的按钮（浏览）→ 弹「选择图片」文件对话框 (#32770) → Set-Clipboard preview 绝对路径 + SendKeys ^v {ENTER} → 预览图回来 → 点「提交」→ 这次成功。
+- staging: game\dota_addons\vpks\3858675797\3858675797.vpk 16:34:12, 4335024 字节；API time_updated=1797666072。验证 staging vpk 的 hud.vxml_c 含 "BOOT"、hud.vjs_c 含 boot。Steam 下载副本会稍后更新。
+- 待用户：从 Steam 重启 Dota → 游廊 v2 → 看屏幕顶部中间黄色字：BOOT ok=1 / BOOT ok=0 <err> / BOOT: no signal。
