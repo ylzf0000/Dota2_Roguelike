@@ -14,6 +14,8 @@ export interface UpgradeDef {
     /** 0 = common, 1 = rare, 2 = epic. */
     rarity: number;
     modifier: string;
+    /** Unique upgrades: only offered in the opening draft, never in wave offers. */
+    unique?: boolean;
 }
 
 export const MAX_UPGRADE_LEVEL = 5;
@@ -114,6 +116,34 @@ export const UPGRADES: UpgradeDef[] = [
         maxLevel: MAX_UPGRADE_LEVEL,
         rarity: 2,
         modifier: "modifier_rogue_burn",
+    },
+    // --- Unique opening-draft upgrades (pick ONE at the start of a run) ---
+    {
+        id: "unique_shrapnel",
+        name: "散弹",
+        desc: "独特强化：攻击时有 20% 概率触发散弹 —— 对目标周围 350 范围内的敌人造成 60% 攻击伤害。",
+        maxLevel: 1,
+        rarity: 2,
+        modifier: "modifier_rogue_u_shrapnel",
+        unique: true,
+    },
+    {
+        id: "unique_assassinate",
+        name: "暗杀",
+        desc: "独特强化：攻击时有 20% 概率触发暗杀 —— 对目标造成 200 + 300% 攻击力的额外魔法伤害。",
+        maxLevel: 1,
+        rarity: 2,
+        modifier: "modifier_rogue_u_assassinate",
+        unique: true,
+    },
+    {
+        id: "unique_split",
+        name: "分裂箭",
+        desc: "独特强化：像是美杜莎的分裂箭 —— 每次攻击同时射向目标附近另外 2 个敌人，造成 55% 伤害。",
+        maxLevel: 1,
+        rarity: 2,
+        modifier: "modifier_rogue_u_split",
+        unique: true,
     },
 ];
 

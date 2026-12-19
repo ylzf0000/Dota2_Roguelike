@@ -43,7 +43,8 @@ export class GameMode {
     private gameOver = false;
     private started = false;
     private offering = false;
-    private pendingOffers = 0;
+    /** True until the opening unique-upgrade draft has been picked. */
+    private openingPending = false;
     private offeredIds: string[] = [];
     private upgradeLevels: Record<string, number> = {};
     private bossActive = false;
@@ -152,6 +153,11 @@ export class GameMode {
 
         print("[roguelike] run started");
         this.publishState();
+        // Delay a bit: the client Panorama HUD subscribes to "rogue_offer" a
+        // moment after StartGame, so an immediate event would be missed.
+        Timers.CreateTimer(2.0, () => {
+            this.offerOpeningDraft();
+        });
 
         // Main loop (the callback returning TICK reschedules the timer).
         Timers.CreateTimer(TICK, () => {
@@ -173,20 +179,14 @@ export class GameMode {
             return;
         }
 
-        // While a level-up choice is open, the arena is frozen (enemies stunned,
-        // spawning and wave timer paused).
-        if (this.offering) return;
-
-        // Native hero level-ups (from kill XP) queue roguelike upgrade offers.
-        this.checkHeroLevelUp();
-        if (this.offering) return;
-
+        // NOTE: upgrade offers no longer pause the game (side panel, pick whenever).
         this.runTime += TICK;
         this.waveElapsed += TICK;
         this.spawnElapsed += TICK;
 
         if (this.waveElapsed >= WAVE_DURATION) {
             this.waveElapsed -= WAVE_DURATION;
+            this.onWaveCleared();
             this.wave += 1;
             this.onWaveStart();
         }
@@ -230,9 +230,12 @@ export class GameMode {
             }
         }
 
-        // Keep far-away enemies homing in on the hero (once per second is plenty).
+        // Push EVERY enemy toward the hero twice a second. Earlier we only
+        // re-ordered enemies farther than 650 → ones that reached that ring
+        // dropped their move order and idled ("巡逻/逛街"). Now: out of their
+        // own attack range → keep moving at the hero; inside it → attack order.
         this.chaseElapsed = (this.chaseElapsed ?? 0) + TICK;
-        if (this.chaseElapsed >= 1) {
+        if (this.chaseElapsed >= 0.5) {
             this.chaseElapsed = 0;
             const heroPos = hero.GetAbsOrigin();
             for (const info of this.enemies) {
@@ -242,11 +245,17 @@ export class GameMode {
                 const dx = up.x - heroPos.x;
                 const dy = up.y - heroPos.y;
                 const dist = Math.sqrt(dx * dx + dy * dy);
-                if (dist > 650) {
+                if (dist > unit.Script_GetAttackRange() + 30) {
                     ExecuteOrderFromTable({
                         UnitIndex: unit.entindex(),
                         OrderType: UnitOrder.MOVE_TO_POSITION,
                         Position: heroPos,
+                    });
+                } else if (!unit.IsAttacking()) {
+                    ExecuteOrderFromTable({
+                        UnitIndex: unit.entindex(),
+                        OrderType: UnitOrder.ATTACK_TARGET,
+                        TargetIndex: hero.entindex(),
                     });
                 }
             }
@@ -406,20 +415,44 @@ export class GameMode {
     // XP / levels / upgrade offers
     // ------------------------------------------------------------------
 
+    /** Every N cleared waves an upgrade is offered. */
+    private static readonly UPGRADE_EVERY_WAVES = 1;
+
     /**
-     * Native Dota hero levels: kills grant native XP automatically, and every
-     * level the hero gains queues one roguelike upgrade pick (like before, but
-     * driven by the real hero level instead of a custom XP counters).
+     * End of a wave: leftover creeps vanish, then (every N waves) an upgrade
+     * choice is shown in the side panel. The game keeps running — no pause.
      */
-    private checkHeroLevelUp(): void {
-        const hero = this.hero;
-        if (!hero) return;
-        const level = hero.GetLevel();
-        if (level > this.lastHeroLevel) {
-            this.pendingOffers += level - this.lastHeroLevel;
-            this.lastHeroLevel = level;
-            if (hero.IsAlive()) hero.Heal(hero.GetMaxHealth() * 0.1, undefined);
-            this.tryOffer();
+    private onWaveCleared(): void {
+        this.clearEnemiesNoReward();
+        if (this.openingPending) return; // opening draft not picked yet
+        if (this.wave % GameMode.UPGRADE_EVERY_WAVES !== 0) return;
+        this.offerUpgrade();
+    }
+
+    /** Opening draft: the three unique upgrades (one pick). */
+    private offerOpeningDraft(): void {
+        const ids = ["unique_shrapnel", "unique_assassinate", "unique_split"];
+        const options: RogueOfferOption[] = [];
+        for (const id of ids) {
+            const def = findUpgrade(id);
+            if (!def) continue;
+            options.push({
+                id: def.id,
+                name: def.name,
+                desc: def.desc,
+                level: 0,
+                maxLevel: 1,
+                rarity: def.rarity,
+                evolves: false,
+            });
+        }
+        if (options.length === 0) return;
+        this.openingPending = true;
+        this.offeredIds = ids;
+        this.offering = true;
+        const player = PlayerResource.GetPlayer(PLAYER_ID);
+        if (player) {
+            CustomGameEventManager.Send_ServerToPlayer(player, "rogue_offer", { count: options.length, options });
         }
     }
 
@@ -427,17 +460,19 @@ export class GameMode {
         return this.upgradeLevels[id] ?? 0;
     }
 
-    private tryOffer(): void {
-        if (this.gameOver || this.offering || this.pendingOffers <= 0) return;
+    private offerUpgrade(): void {
+        if (this.gameOver) return;
         const hero = this.hero;
         if (!hero || !hero.IsAlive()) return;
 
         const pool: UpgradeDef[] = [];
         for (const def of UPGRADES) {
+            if (def.unique) continue; // unique upgrades come from the opening draft only
             if (this.getUpgradeLevel(def.id) < def.maxLevel) pool.push(def);
         }
         if (pool.length === 0) {
-            this.pendingOffers = 0;
+            this.offering = false;
+            this.offeredIds = [];
             return;
         }
 
@@ -469,7 +504,6 @@ export class GameMode {
 
         this.offeredIds = offered;
         this.offering = true;
-        this.freezeEnemies(true);
 
         const player = PlayerResource.GetPlayer(PLAYER_ID);
         if (player) {
@@ -499,25 +533,15 @@ export class GameMode {
         const next = cur + 1;
         this.upgradeLevels[id] = next;
         this.applyUpgrade(def, next);
-
-        const hero = this.hero;
-        if (hero && hero.IsAlive()) hero.Heal(hero.GetMaxHealth() * 0.1, undefined);
+        if (def.unique) this.openingPending = false;
 
         this.offering = false;
         this.offeredIds = [];
-        this.pendingOffers = Math.max(0, this.pendingOffers - 1);
-        this.freezeEnemies(false);
 
         const player = PlayerResource.GetPlayer(PLAYER_ID);
         if (player) CustomGameEventManager.Send_ServerToPlayer(player, "rogue_offer_clear", {});
 
         print(`[roguelike] picked ${id} -> Lv${next}`);
-
-        if (this.pendingOffers > 0) {
-            Timers.CreateTimer(0.4, () => {
-                this.tryOffer();
-            });
-        }
         this.publishState();
     }
 
@@ -555,7 +579,7 @@ export class GameMode {
         this.gameOver = true;
         this.offering = false;
         this.offeredIds = [];
-        this.pendingOffers = 0;
+        this.openingPending = false;
         this.clearEnemiesNoReward();
 
         const player = PlayerResource.GetPlayer(PLAYER_ID);
@@ -570,7 +594,7 @@ export class GameMode {
         this.clearEnemiesNoReward();
         this.offering = false;
         this.offeredIds = [];
-        this.pendingOffers = 0;
+        this.openingPending = false;
         this.upgradeLevels = {};
         this.kills = 0;
         this.wave = 1;
@@ -602,6 +626,7 @@ export class GameMode {
         }
 
         this.setupNativeShop();
+        this.offerOpeningDraft();
         print("[roguelike] run restarted");
         this.publishState();
     }

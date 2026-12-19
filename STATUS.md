@@ -113,3 +113,10 @@
 - **怪物潮**：SPAWN_INTERVAL 2→1、MAX_ALIVE 45→120、新 MAX_PER_GROUP=16、count = 1 + floor(wave/2)（原 1+floor(wave/4)，cap 6）。
 - **沿用**：原生等级下升级很快（7 杀→2 级、12 杀→3 级…），所以三选一卡出现频繁（每次暂停）。这是“打人少”的另一个观感因素（冻结时怪全被 stun）。
 - **未做**：地图装饰（还是平坦草地）；怪物掉落装备；游廊发布（需要 Steam 账号交互，流程见 README/回复）。也试了开关 SetFogOfWarDisabled(false) 排查——不是它导致不打人，最终保留无迷雾。
+
+### Session 9（2026-12-19，波次奖励/侧边不暂停UI/巡逻修复/独特强化）
+- **强化改由波次给**：删掉 checkHeroLevelUp（升级不再给强化）；onTick 里 waveElapsed>=WAVE_DURATION → onWaveCleared() → clearEnemiesNoReward()（清掉剩余怪）→ 每 1 波 offerUpgrade()。offering 不再暂停：删掉 onTick 的 if (this.offering) return;、删 reezeEnemies 调用/pendingOffers/升级回血。
+- **开局独特三选一**：新增 3 个 unique:true 强化（只进开局池，波次池过滤掉）：unique_shrapnel 散弹（20% 概率，对目标周围 350 范围 60% 攻击伤害）、unique_assassinate 暗杀（20%，200+300% 攻击的魔法伤害）、unique_split 分裂箭（攻击同时打目标附近 2 个敌人，55% 伤害）→ 新 modifier modifier_rogue_u_shrapnel / _u_assassinate / _u_split；offerOpeningDraft() 在 StartGame（延迟 2 秒，避免客户端还没订阅 rogue_offer 丢事件）和 OnRestart 时发；openingPending 期间波次奖励暂不发。
+- **UI**：#OfferOverlay 从全屏 .Overlay 改成右侧 .OfferDock（宽 360，竖排 3 张卡），不再挡点击；hud.css 重写 offer 段（CardName 22px / Desc 13px）。
+- **巡逻修复**：追逐逻辑改成每 0.5s 对所有怪：距英雄 > 其攻击距离+30 → MOVE_TO_POSITION，否则若未在攻击 → ATTACK_TARGET（之前只在 >650 时下 move，到了就丢命令去闲逛）。
+- 实测：开局右侧 3 张独特卡显示、可点（点了分裂箭 → upgradeLevels.unique_split=1、modifier_rogue_u_split 上身）；点完后波次清怪→第 3 波给新 offer；怪物会围上来打人（截图 HP 613/620）。

@@ -86,69 +86,55 @@
     background-color: rgba(0, 0, 0, 0.55);
 }
 
-.OfferFrame {
-    horizontal-align: center;
+.OfferDock {
+    horizontal-align: right;
     vertical-align: center;
+    margin-right: 10px;
+    width: 360px;
     flow-children: down;
+    background-color: rgba(8, 12, 18, 0.78);
+    border: 1px solid #48587a;
+    border-radius: 6px;
+    padding: 8px 8px 8px 8px;
 }
 
 .OfferTitle {
     horizontal-align: center;
-    font-size: 34px;
+    font-size: 19px;
     font-weight: bold;
     color: #ffe08a;
-    text-shadow: 0px 2px 8px #000000;
-    margin-bottom: 20px;
+    text-shadow: 0px 1px 4px #000000;
+    margin-bottom: 4px;
 }
 
 .OfferCards {
-    flow-children: right;
-    horizontal-align: center;
+    flow-children: down;
+    horizontal-align: left;
 }
 
 .OfferCard {
-    width: 250px;
-    height: 330px;
-    margin: 0px 12px 0px 12px;
-    padding: 18px;
+    width: 344px;
+    margin: 4px 0px 4px 0px;
+    padding: 7px 10px 7px 10px;
     flow-children: down;
     background-color: gradient(linear, 0% 0%, 0% 100%, from(#1c2433), to(#0d1118));
     border: 2px solid #5a6a85;
-    border-radius: 8px;
-    box-shadow: 0px 4px 16px 6px rgba(0, 0, 0, 0.7);
-    transition-property: transform, border-color;
-    transition-duration: 0.12s;
-    transition-timing-function: ease-in-out;
+    border-radius: 6px;
+    transition-property: border-color, background-color;
+    transition-duration: 0.1s;
 }
 
 .OfferCard:hover {
-    transform: scale3d(1.05, 1.05, 1);
     border-color: #ffd76a;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#2a3750), to(#141b26));
 }
 
-.OfferCard.Rarity0 {
-    border-color: #8a9bb5;
-}
-
-.OfferCard.Rarity1 {
-    border-color: #4fa3ff;
-}
-
-.OfferCard.Rarity2 {
-    border-color: #c66bff;
-}
-
-.OfferCard.Rarity0:hover {
-    border-color: #cfdcef;
-}
-
-.OfferCard.Rarity1:hover {
-    border-color: #8fc9ff;
-}
-
-.OfferCard.Rarity2:hover {
-    border-color: #e2b0ff;
-}
+.OfferCard.Rarity0 { border-color: #8a9bb5; }
+.OfferCard.Rarity1 { border-color: #4fa3ff; }
+.OfferCard.Rarity2 { border-color: #c66bff; }
+.OfferCard.Rarity0:hover { border-color: #cfdcef; }
+.OfferCard.Rarity1:hover { border-color: #8fc9ff; }
+.OfferCard.Rarity2:hover { border-color: #e2b0ff; }
 
 .OfferCard.Evolved {
     background-color: gradient(linear, 0% 0%, 0% 100%, from(#2a2412), to(#141008));
@@ -156,49 +142,43 @@
 }
 
 .CardRarity {
-    font-size: 13px;
+    font-size: 11px;
     letter-spacing: 2px;
     color: #9fb4cf;
 }
 
-.OfferCard.Rarity1 .CardRarity {
-    color: #7fc0ff;
-}
-
-.OfferCard.Rarity2 .CardRarity {
-    color: #dca2ff;
-}
+.OfferCard.Rarity1 .CardRarity { color: #7fc0ff; }
+.OfferCard.Rarity2 .CardRarity { color: #dca2ff; }
 
 .CardName {
-    font-size: 28px;
+    font-size: 22px;
     font-weight: bold;
     color: #ffffff;
-    horizontal-align: center;
-    margin-top: 8px;
+    horizontal-align: left;
+    margin-top: 2px;
 }
 
 .CardLevel {
-    font-size: 15px;
+    font-size: 12px;
     color: #ffd76a;
-    horizontal-align: center;
-    margin-top: 4px;
+    horizontal-align: left;
+    margin-top: 1px;
 }
 
 .CardDesc {
-    font-size: 16px;
+    font-size: 13px;
     color: #c9d3e0;
-    margin-top: 14px;
-    line-height: 140%;
+    margin-top: 4px;
+    line-height: 130%;
 }
 
 .CardEvolve {
-    font-size: 15px;
+    font-size: 12px;
     font-weight: bold;
     color: #7dffa8;
-    margin-top: 10px;
-    horizontal-align: center;
+    margin-top: 4px;
+    horizontal-align: left;
 }
-
 /* ------------------------------------------------------------------ */
 /* Game over                                                           */
 /* ------------------------------------------------------------------ */

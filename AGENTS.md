@@ -122,9 +122,11 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
   - Boss 轮换：`(wave/5) % 3` → 1: `npc_dota_neutral_centaur_khan`；2: `dark_troll_warlord`；0: `polar_furbolg_champion`；模型 `SetModelScale(1.6)`；缩放 stack = `wave + 2`。
 - **敌人**：近战 `npc_dota_creep_badguys_melee`；wave≥3 有概率 `npc_dota_creep_badguys_ranged`（r≤58 时）；wave≥6 有 18% `npc_dota_neutral_gnoll_assassin`。
 - **`modifier_rogue_creep`（stack=wave，Boss=wave+2）**：血量% = `(stack-1)*8 - 89`；伤害% = `(stack-1)*7 - 65`；**MOVESPEED_BONUS_PERCENTAGE=25**（Session 8 加，让怪贴脸）。（wave1 近战约 60 HP；wave2 16 HP）
-- **敌人移动**：生成时 `ExecuteOrderFromTable({OrderType: UnitOrder.MOVE_TO_POSITION, Position: heroPos})`；每秒对距离 >650 的敌人重新下达；到位后自动攻击。
+- **敌人移动**（Session 9 修）：每 0.5s 对所有敌怪：`dist > unit.Script_GetAttackRange()+30` → `MOVE_TO_POSITION(heroPos)`；否则若 `!unit.IsAttacking()` → `ATTACK_TARGET(hero)`。旧的“只在 dist>650 才补 MOVE 命令”会让到达 650 环的怪丢命令去闲逛（用户反馈“有些怪在巡逻”）。
 - **自动攻击**：`GameMode.onTick` 每 0.3s：若 `!hero.IsAttacking() && !hero.IsMoving()`，在 `hero.Script_GetAttackRange()` 内找最近存活敌人发 `ATTACK_TARGET`。**不要再 +150**（Session 8：+150 会让英雄在 700+ 距离把怪点掉，怪永远打不到英雄 → 用户提“怪物不会打我，一直在逛街”）。
-- **选卡冻结**：`offering=true` 时 onTick 直接 return（暂停计时/刷新/波次），并给存活敌人加 `modifier_stunned` 600s；选完移除。
+- **波次奖励（Session 9 起，替代等级奖励）**：`onTick` 里 `waveElapsed>=WAVE_DURATION` → `onWaveCleared()` → `clearEnemiesNoReward()`（清掉剩余怪）→ 每 `UPGRADE_EVERY_WAVES`(1) 波 `offerUpgrade()`。**不再暂停**：没有 `if (this.offering) return`、没有 freezeEnemies/pendingOffers。`offering` 只表示“侧边栏正显示着一组卡”。`offerOpeningDraft()`：开局/重开时的独特三选一（`unique_shrapnel`/`unique_assassinate`/`unique_split`，`unique:true` 不进普通池）；StartGame 里延迟 2.0s 发（客户端订阅 rogue_offer 在 StartGame 之后，立即发会丢）；`openingPending` 期间波次奖励暂不发。
+- **旧选卡冻结（已删）**：曾 `offering=true` → onTick return + `modifier_stunned` 600s。现在不再用。
+- **UI**：`#OfferOverlay` 是右侧 `.OfferDock`（360 宽竖排，`hittest=true` 仅该面板），不是全屏 overlay。
 - **12 个升级（上限 5 级，满级进化）**：
   巨力 +12 攻/级（进化 +30）；迅捷 +20 攻速/级（进化 +40）；疾风 +20 移速/级（进化 +40）；体魄 +120 血/级（进化 +8 回血/秒）；
   再生 +4 回血/级（进化 +5）；铁甲 +3 甲/级（进化 +10 甲 +15% 魔抗）；鹰眼 +80 射程/级（进化 +150）；致命 +8% 暴击/级，200%→满级 300%；

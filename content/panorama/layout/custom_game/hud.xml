@@ -24,12 +24,10 @@
 
         <Label id="BannerLabel" class="BannerLabel" text="" />
 
-        <!-- Level-up offer overlay -->
-        <Panel id="OfferOverlay" class="Overlay Hidden" hittest="true">
-            <Panel class="OfferFrame">
-                <Label class="OfferTitle" text="升级！选择一个强化" />
-                <Panel id="OfferCards" class="OfferCards" />
-            </Panel>
+        <!-- Upgrade offer: right-side dock, NOT a full-screen modal, game does not pause -->
+        <Panel id="OfferOverlay" class="OfferDock Hidden" hittest="true">
+            <Label class="OfferTitle" text="选择一个强化" />
+            <Panel id="OfferCards" class="OfferCards" />
         </Panel>
 
         <!-- Game over overlay -->

@@ -349,3 +349,85 @@ export class modifier_rogue_creep extends BaseModifier {
         });
     }
 }
+
+// ---------------------------------------------------------------------------
+// Unique opening-draft modifiers (max level 1, only from the opening draft)
+// ---------------------------------------------------------------------------
+
+@registerModifier()
+export class modifier_rogue_u_shrapnel extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ON_ATTACK_LANDED]; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return;
+        const target = event.target;
+        if (!target || target.IsNull()) return;
+        if (RandomInt(1, 100) > 20) return;
+        const enemies = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            target.GetAbsOrigin(),
+            undefined,
+            350,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.ANY,
+            false,
+        );
+        for (const enemy of enemies) {
+            if (!enemy.IsAlive()) continue;
+            ApplyDamage({ victim: enemy, attacker: parent, damage: event.damage * 0.6, damage_type: DamageTypes.PHYSICAL });
+        }
+        print("[roguelike] proc shrapnel");
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_u_assassinate extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ON_ATTACK_LANDED]; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return;
+        const target = event.target;
+        if (!target || target.IsNull() || !target.IsAlive()) return;
+        if (RandomInt(1, 100) > 20) return;
+        ApplyDamage({ victim: target, attacker: parent, damage: 200 + event.damage * 3, damage_type: DamageTypes.MAGICAL });
+        print("[roguelike] proc assassinate");
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_u_split extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ON_ATTACK_LANDED]; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return;
+        const target = event.target;
+        if (!target || target.IsNull()) return;
+        const enemies = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            target.GetAbsOrigin(),
+            undefined,
+            400,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.CLOSEST,
+            false,
+        );
+        let n = 0;
+        for (const enemy of enemies) {
+            if (enemy === target) continue;
+            if (n >= 2) break;
+            if (!enemy.IsAlive()) continue;
+            n += 1;
+            ApplyDamage({ victim: enemy, attacker: parent, damage: event.damage * 0.55, damage_type: DamageTypes.PHYSICAL });
+        }
+    }
+}
