@@ -205,3 +205,10 @@ pm run build:panorama）：把整段加载用 pcall 包住 → CustomNetTables:S
   - 推理：若游廊里显示 BOOT ok=1 → 脚本加载成功（问题在别处）；ok=0 + 错误 → 知道哪个 require/报错；若显示 "BOOT: no signal" → 说明 addon_game_mode.lua 根本没被执行（或 net table 也没通）。
 - 上传成功（size 4333780, updated 1797663731, 标题仍 v2, 更新日志有「加诊断…」）。等用户看左下角文字告诉我们。
 - 其他尝试记录：-condebug 可让正常客户端把 console 写到 game/dota/console.log；但正常客户端 UI 的游廊子标签点击不太好使（截图还混进 DSH 窗口），没走完 arcade UI 流程。Dota Lua 没有 io/os；InitLogFile/AppendToLogFile 没找到落盘文件；非 tools 的 -vconport 29000 不监听。工具栏 Steam 图标位置现在是 Source Filmmaker（用 Tools 菜单 → Workshop Manager 更可靠，菜单项屏幕(1220,401)）。
+
+### Session 22（2026-12-19，-condebug 日志到手：KV3 addoninfo 导致卡 INIT/黑屏 → 已回退）
+- 让 Steam 的 Dota 2 启动项带上 -condebug（localconfig.vdf 570 → LaunchOptions "-perfectworld -condebug"，重启 Steam 生效；备份 localconfig.vdf.bak_rogue）。日志写到 game\dota\console.log。
+- 用户这局：黑屏进不去。读 console.log：Mounting addon '3858675797' → map rogue_arena → Initializing script VM → … 之后状态停在 DOTA_GAMERULES_STATE_INIT；客户端 game_state = DOTA_GAMERULES_STATE_WAIT_FOR_PLAYERS_TO_LOAD，15:11:29 GameState: DOTA_GAMERULES_STATE_INIT Times: Current=51.20，server_game_time: 0 → 卡死在 INIT，从未进 CUSTOM_GAME_SETUP。**没有任何 Lua/VScript 报错；也看不到 [roguelike] print**（-condebug 里 Lua print 是否被记录未知）。
+- 结论：上一轮把 addoninfo 改成 KV3（MinPlayers 1 / MaxPlayers 1 / TeamCount -1 / map_options…）导致了这次黑屏卡死（更糟了）。之前 KV1 时至少能到选人界面。
+- 已回退 addoninfo 为原 KV1 格式（addontitle/addonauthor/addonversion 1.0.1/addonTagline/addonDescription/maps rogue_arena/IsPlayable 1/rogue_arena{MaxPlayers 10}），重新上传成功（更新日志：撤销 KV3 addoninfo…）。ID 不变 3858675797。
+- 下一步：回到“能进图但 gamemode 没跑”的现象继续查（BOOT 小字被小地图盖住 → 之后要把 BootLabel 挪到顶部中间用 CSS 移到顶部再试）。
