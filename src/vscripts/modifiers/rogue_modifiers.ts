@@ -541,31 +541,40 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         }
         const hero = parent as CDOTA_BaseNPC_Hero;
         const dmg = abilityScaledValue(hero, "sniper_assassinate", "damage") * (1 + 0.2 * (lvl - 1));
-        // 弹道 0.12s 后到达 → 同一刻结算伤害（之前立刻扣血，观感上是“先掉血、弹道后到”）。
-        Timers.CreateTimer(0.12, () => {
+        // 弹道速度 2800 → 飞行时间 = 距离 / 2800（最近至少 0.05s）；伤害在弹道到达的同一刻结算。
+        const flyTime = (a: Vector, b: Vector): number => {
+            const dx = a.x - b.x;
+            const dy = a.y - b.y;
+            const dz = a.z - b.z;
+            return Math.max(0.05, Math.sqrt(dx * dx + dy * dy + dz * dz) / 2800);
+        };
+        Timers.CreateTimer(flyTime(parent.GetAbsOrigin(), pos), () => {
             if (target && !target.IsNull() && target.IsAlive()) {
                 ApplyDamage({ victim: target, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
             }
-            if (hero.FindModifierByName("modifier_rogue_assassinate_aoe") !== undefined) {
-                const area = FindUnitsInRadius(
-                    parent.GetTeamNumber(),
-                    pos,
-                    undefined,
-                    550,
-                    UnitTargetTeam.ENEMY,
-                    UnitTargetType.BASIC | UnitTargetType.HERO,
-                    UnitTargetFlags.NONE,
-                    FindOrder.ANY,
-                    false,
-                );
-                for (const other of area) {
-                    if (!other || other.IsNull() || other === target || !other.IsAlive()) continue;
-                    // 给范围内每个敌人各打一发暗杀弹道（从狙击手 → 该敌人）。
-                    fxAssassinateBeam(parent.GetAbsOrigin(), other.GetAbsOrigin());
-                    ApplyDamage({ victim: other, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
-                }
-            }
         });
+        if (hero.FindModifierByName("modifier_rogue_assassinate_aoe") !== undefined) {
+            const area = FindUnitsInRadius(
+                parent.GetTeamNumber(),
+                pos,
+                undefined,
+                550,
+                UnitTargetTeam.ENEMY,
+                UnitTargetType.BASIC | UnitTargetType.HERO,
+                UnitTargetFlags.NONE,
+                FindOrder.ANY,
+                false,
+            );
+            for (const other of area) {
+                if (!other || other.IsNull() || other === target || !other.IsAlive()) continue;
+                fxAssassinateBeam(parent.GetAbsOrigin(), other.GetAbsOrigin());
+                Timers.CreateTimer(flyTime(parent.GetAbsOrigin(), other.GetAbsOrigin()), () => {
+                    if (other && !other.IsNull() && other.IsAlive()) {
+                        ApplyDamage({ victim: other, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
+                    }
+                });
+            }
+        }
         print(`[roguelike] proc assassinate dmg=${dmg}`);
     }
 }

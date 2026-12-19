@@ -369,3 +369,7 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 去掉带前摇/瞄准动画的粒子 sniper_assassinate.vpcf、startpoint、startpoint_light、rings（只保留 line, line_b, line_c, light, glow 这些瞬发弹道）。
 - 伤害不再 OnAttackLanded 立刻结算：Timers.CreateTimer(0.12, ...) 同刻 ApplyDamage（含范围处决的 AOE）→ 弹道到达同时扣血。
 
+
+### Session 45（本地未上传）暗杀伤害延迟改为按距离算
+- 用户指出固定 0.12s 不对。改为：弹道速度 2800 units/s → flyTime = max(0.05, distance/2800)。被动主目标 & AOE 每个目标各自按自身距离计时；gamemode 原生暗杀 AOE 同样按距离计时。
+
