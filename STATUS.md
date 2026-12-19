@@ -283,3 +283,12 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - hud.xml 新增 #PotionShop（left top: margin-left 330px, margin-top 60px, width 210）标题「属性药水（永久 +2）」+ 3 个 Button onactivate="OnPotionClicked('str'|'agi'|'int')" → hud.ts OnPotionClicked(stat) SendCustomGameEventToServer("rogue_buy_potion",{stat})；OnState 里更新 #PotionStrLabel 等「力量药水 NNN 金」；CSS 新增 .PotionShop/.PotionTitle/.PotionBtn。
 - 测试（eval）：state potionStr=200 → a:onBuyPotion('str') → gold 扣除、modifier_rogue_attr_str stack=1、str 23、potionStr 变 225 ✓。
 - 上传成功 17:43:44，4351726 字节。上传脚本重试一次才找到 Workshop Manager（第一次 Tools 菜单点击没生效）。
+
+### Session 31（2026-12-19 17:47，散弹持续伤害 + 暗杀弹道增强 + 新强化「范围处决」）
+- **被动散弹**：之前 proc 只 ApplyDamage 一次 → 改 modifier_rogue_u_shrapnel：Timers 0/0.5/1.0/1.5/2.0s 共 5 跳，每跳对圈内敌人 ApplyDamage(PHYSICAL, 同 dmg)；日志 	icks=5。desc 仍写“伤害跟随榴霰弹技能”。
+- **被动暗杀弹道增强**：在原来 line/sparks/bolt/boom 基础上，追加 0.11s 间隔 ×6 道 chain_lightning 束（每道 0.7s）+ 0.12s 间隔 ×3 次 sniper_base_attack_explosion 爆闪。
+- **新强化 ssassinate_aoe「范围处决」**（rarity 2，maxLevel 1，modifier modifier_rogue_assassinate_aoe 为空标记类）：
+  - 被动：modifier_rogue_u_assassinate 里 hero.FindModifierByName("modifier_rogue_assassinate_aoe") 存在 → 目标周围 550 内其它敌人同 dmg（MAGICAL）+ 粒子。
+  - 自带技能：GameMode 新监听 entity_hurt（event.entindex_attacker==hero && inflictor CDOTABaseAbility.GetAbilityName()=="sniper_assassinate"，0.4s 去抖 lastAssassinateAoe）→ 以 victim 为中心 550 范围同 event.damage 伤害（MAGICAL）+ 粒子。print [roguelike] assassinate AOE dmg=...
+  - upgradeEffectText case → "暗杀范围化 · 550 半径 · 同等伤害"。用 equire('roguelike.upgrades').findUpgrade(nil,'assassinate_aoe') + applyUpgrade 验证 modifier 已挂上 ✓（未在真实战斗里验证 entity_hurt 触发路径——等用户反馈）。
+- 上传成功 17:47:03，4358748 字节（succ 窗口 15s 后才出现，脚本没等到但我手动查到并点掉了）。

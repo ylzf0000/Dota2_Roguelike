@@ -413,22 +413,28 @@ export class modifier_rogue_u_shrapnel extends BaseModifier {
         const hero = parent as CDOTA_BaseNPC_Hero;
         const dmg = abilityScaledValue(hero, "sniper_shrapnel", "shrapnel_damage") * (1 + 0.2 * (lvl - 1));
         const radius = (abilityScaledValue(hero, "sniper_shrapnel", "radius") || 400) * (1 + 0.08 * (lvl - 1));
-        const enemies = FindUnitsInRadius(
-            parent.GetTeamNumber(),
-            pos,
-            undefined,
-            radius,
-            UnitTargetTeam.ENEMY,
-            UnitTargetType.BASIC | UnitTargetType.HERO,
-            UnitTargetFlags.NONE,
-            FindOrder.ANY,
-            false,
-        );
-        for (const enemy of enemies) {
-            if (!enemy.IsAlive()) continue;
-            ApplyDamage({ victim: enemy, attacker: parent, damage: dmg, damage_type: DamageTypes.PHYSICAL });
+        // 持续伤害：0 / 0.5 / 1.0 / 1.5 / 2.0 秒 共 5 跳（之前只有第一下）。
+        const tickCount = 5;
+        for (let i = 0; i < tickCount; i++) {
+            Timers.CreateTimer(i * 0.5, () => {
+                const list = FindUnitsInRadius(
+                    parent.GetTeamNumber(),
+                    pos,
+                    undefined,
+                    radius,
+                    UnitTargetTeam.ENEMY,
+                    UnitTargetType.BASIC | UnitTargetType.HERO,
+                    UnitTargetFlags.NONE,
+                    FindOrder.ANY,
+                    false,
+                );
+                for (const enemy of list) {
+                    if (!enemy || enemy.IsNull() || !enemy.IsAlive()) continue;
+                    ApplyDamage({ victim: enemy, attacker: parent, damage: dmg, damage_type: DamageTypes.PHYSICAL });
+                }
+            });
         }
-        print(`[roguelike] proc shrapnel dmg=${dmg} r=${radius}`);
+        print(`[roguelike] proc shrapnel dmg=${dmg} r=${radius} ticks=${tickCount}`);
     }
 }
 
@@ -495,12 +501,69 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         // Native Assassinate sounds — the exact events the real ability plays.
         EmitSoundOn("Ability.Assassinate", parent);
         EmitSoundOn("Hero_Sniper.AssassinateDamage", target);
+        // 让弹道更醒目：在 0.6 秒内连续闪 6 道闪电束 + 命中点多次爆闪（之前只有 1 道很短的闪电，几乎看不见）。
+        for (let i = 0; i < 6; i++) {
+            Timers.CreateTimer(i * 0.11, () => {
+                const flash = ParticleManager.CreateParticle(
+                    "particles/items_fx/chain_lightning.vpcf",
+                    ParticleAttachment.WORLDORIGIN,
+                    undefined,
+                );
+                ParticleManager.SetParticleControl(flash, 0, Vector(from.x, from.y, from.z + 80));
+                ParticleManager.SetParticleControl(flash, 1, Vector(pos.x, pos.y, pos.z + 60));
+                Timers.CreateTimer(0.7, () => {
+                    ParticleManager.DestroyParticle(flash, false);
+                    ParticleManager.ReleaseParticleIndex(flash);
+                });
+            });
+        }
+        for (let i = 0; i < 3; i++) {
+            Timers.CreateTimer(i * 0.12, () => {
+                const burst = ParticleManager.CreateParticle(
+                    "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf",
+                    ParticleAttachment.ABSORIGIN_FOLLOW,
+                    target,
+                );
+                Timers.CreateTimer(0.8, () => {
+                    ParticleManager.DestroyParticle(burst, false);
+                    ParticleManager.ReleaseParticleIndex(burst);
+                });
+            });
+        }
         // Numbers follow the hero's own native Assassinate ability (learned
         // level; if not learned → half of the level-1 value).
         const hero = parent as CDOTA_BaseNPC_Hero;
         const dmg = abilityScaledValue(hero, "sniper_assassinate", "damage") * (1 + 0.2 * (lvl - 1));
         if (target.IsAlive()) {
             ApplyDamage({ victim: target, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
+        }
+        // 「范围处决」强化：对目标周围 550 范围内的其它敌人也造成同等伤害。
+        if (hero.FindModifierByName("modifier_rogue_assassinate_aoe") !== undefined) {
+            const area = FindUnitsInRadius(
+                parent.GetTeamNumber(),
+                pos,
+                undefined,
+                550,
+                UnitTargetTeam.ENEMY,
+                UnitTargetType.BASIC | UnitTargetType.HERO,
+                UnitTargetFlags.NONE,
+                FindOrder.ANY,
+                false,
+            );
+            for (const other of area) {
+                if (!other || other.IsNull() || other === target || !other.IsAlive()) continue;
+                ApplyDamage({ victim: other, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
+            }
+            const blast = ParticleManager.CreateParticle(
+                "particles/units/heroes/hero_sniper/sniper_shrapnel.vpcf",
+                ParticleAttachment.WORLDORIGIN,
+                undefined,
+            );
+            ParticleManager.SetParticleControl(blast, 0, pos);
+            Timers.CreateTimer(1.2, () => {
+                ParticleManager.DestroyParticle(blast, false);
+                ParticleManager.ReleaseParticleIndex(blast);
+            });
         }
         print(`[roguelike] proc assassinate dmg=${dmg}`);
     }
@@ -642,4 +705,15 @@ export class modifier_rogue_attr_int extends BaseModifier {
     IsHidden(): boolean { return true; }
     DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.STATS_INTELLECT_BONUS]; }
     GetModifierBonusStats_Intellect(): number { return this.GetStackCount() * 2; }
+}
+
+// ---------------------------------------------------------------------------
+// 「范围处决」：标记型 modifier（是否存在 = 是否已选该强化）。
+// 被动暗杀在 modifier_rogue_u_assassinate 里直接检查它；
+// 自带技能【暗杀】的 AOE 通过 GameMode 的 entity_hurt 事件触发。
+// ---------------------------------------------------------------------------
+
+@registerModifier()
+export class modifier_rogue_assassinate_aoe extends BaseModifier {
+    IsHidden(): boolean { return true; }
 }

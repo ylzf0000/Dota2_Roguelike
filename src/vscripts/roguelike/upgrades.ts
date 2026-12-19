@@ -162,6 +162,15 @@ export const UPGRADES: UpgradeDef[] = [
         modifier: "modifier_rogue_u_split",
         unique: true,
     },
+    {
+        id: "assassinate_aoe",
+        icon: "s2r://panorama/images/spellicons/sniper_assassinate_png.vtex",
+        name: "范围处决",
+        desc: "暗杀爆炸：被【暗杀】命中的敌人周围 550 码内的其它敌人也受到同等伤害。对自带的【暗杀】技能和独特强化的被动暗杀都生效。",
+        maxLevel: 1,
+        rarity: 2,
+        modifier: "modifier_rogue_assassinate_aoe",
+    },
 ];
 
 export function findUpgrade(id: string): UpgradeDef | undefined {
@@ -209,6 +218,8 @@ export function upgradeEffectText(id: string, lvl: number): string {
             return "触发 " + (20 + 3 * (lvl - 1)) + "% · 伤×" + (1 + 0.2 * (lvl - 1)).toFixed(2);
         case "unique_split":
             return "分裂 " + (2 + Math.floor((lvl - 1) / 2)) + "个 · " + Math.round((0.55 + 0.05 * (lvl - 1)) * 100) + "%伤";
+        case "assassinate_aoe":
+            return "暗杀范围化 · 550 半径 · 同等伤害";
     }
     return "";
 }

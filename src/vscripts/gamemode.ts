@@ -110,6 +110,8 @@ export class GameMode {
     private hazardPos?: Vector;
     /** Attribute potions drunk per stat (drives the slowly rising price). */
     private potionBought: Record<string, number> = {};
+    /** Last time the native-Assassinate AOE triggered (debounce). */
+    private lastAssassinateAoe = -100;
     private lastPublishSecond = -1;
     private chaseElapsed = 0;
     private autoAttackElapsed = 0;
@@ -146,6 +148,7 @@ export class GameMode {
         // Engine events (server side)
         ListenToGameEvent("game_rules_state_change", () => this.OnStateChange(), undefined);
         ListenToGameEvent("entity_killed", event => this.onEntityKilled(event), undefined);
+        ListenToGameEvent("entity_hurt", event => this.onEntityHurt(event as unknown as EntityHurtEvent), undefined);
 
         // UI events
         CustomGameEventManager.RegisterListener("rogue_pick", (_playerId, data) => {
@@ -729,6 +732,51 @@ export class GameMode {
         }
 
         this.publishState();
+    }
+
+    /** 自带技能【暗杀】命中时：若已选「范围处决」→ 对目标周围 550 内其它敌人造成同等伤害（entity_hurt 里 inflictor=技能）。 */
+    private onEntityHurt(event: EntityHurtEvent): void {
+        if (!this.started || this.gameOver) return;
+        if ((this.upgradeLevels["assassinate_aoe"] ?? 0) <= 0) return;
+        const hero = this.hero;
+        if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+        if (event.entindex_attacker !== hero.entindex()) return;
+        const inflictor = EntIndexToHScript(event.entindex_inflictor);
+        if (!inflictor) return;
+        const abil = inflictor as unknown as { GetAbilityName?: () => string };
+        if (abil.GetAbilityName === undefined) return;
+        if (abil.GetAbilityName() !== "sniper_assassinate") return;
+        const victim = EntIndexToHScript(event.entindex_killed);
+        if (!victim) return;
+        if (this.runTime - this.lastAssassinateAoe < 0.4) return;
+        this.lastAssassinateAoe = this.runTime;
+        const pos = victim.GetAbsOrigin();
+        const enemies = FindUnitsInRadius(
+            hero.GetTeamNumber(),
+            pos,
+            undefined,
+            550,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.ANY,
+            false,
+        );
+        for (const enemy of enemies) {
+            if (!enemy || enemy.IsNull() || enemy === victim || !enemy.IsAlive()) continue;
+            ApplyDamage({ victim: enemy, attacker: hero, damage: event.damage, damage_type: DamageTypes.MAGICAL });
+        }
+        const blast = ParticleManager.CreateParticle(
+            "particles/units/heroes/hero_sniper/sniper_shrapnel.vpcf",
+            ParticleAttachment.WORLDORIGIN,
+            undefined,
+        );
+        ParticleManager.SetParticleControl(blast, 0, pos);
+        Timers.CreateTimer(1.2, () => {
+            ParticleManager.DestroyParticle(blast, false);
+            ParticleManager.ReleaseParticleIndex(blast);
+        });
+        print(`[roguelike] assassinate AOE dmg=${event.damage}`);
     }
 
     private clearEnemiesNoReward(): void {
