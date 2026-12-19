@@ -197,7 +197,7 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 5. 工程：git 提交习惯、README/STATUS/AGENTS 保持更新、MCP 修补记录。
 
 ## 9. Session 13 增量（2026-12-19）
-- 独特强化数值：bilityScaledValue(hero, abilityName, key)（已学→该等级特殊值；未学→1级值×0.5）。散弹用 sniper_shrapnel 的 shrapnel_damage+radius；暗杀用 sniper_assassinate 的 damage。
+- 独特强化数值：abilityScaledValue(hero, abilityName, key)（已学→该等级特殊值；未学→1级值×0.5）。散弹用 sniper_shrapnel 的 shrapnel_damage+radius；暗杀用 sniper_assassinate 的 damage。
 - 已选强化悬停：DOTAShowTextTooltip / DOTAHideTextTooltip（row onmouseover/onmouseout），state.upgrades 带 desc。
 - 暗杀 VFX：line+sparks 之外加了 chain_lightning 线 + sniper_base_attack_explosion。
 
