@@ -379,7 +379,7 @@ export function fxAssassinateBeam(from: Vector, to: Vector): void {
         "particles/units/heroes/hero_sniper/sniper_assassinate_line_b.vpcf",
         "particles/units/heroes/hero_sniper/sniper_assassinate_line_c.vpcf",
         "particles/units/heroes/hero_sniper/sniper_assassinate_light.vpcf",
-        "particles/units/heroes/hero_sniper/sniper_assassinate_glow.vpcf",
+        "particles/units/heroes/hero_sniper/sniper_assassinate_glow.vpcf", "particles/units/heroes/hero_sniper/sniper_assassinate_startpoint.vpcf", "particles/units/heroes/hero_sniper/sniper_assassinate_startpoint_light.vpcf", "particles/units/heroes/hero_sniper/sniper_assassinate_rings.vpcf",
     ]) {
         const fx = ParticleManager.CreateParticle(pName, ParticleAttachment.WORLDORIGIN, undefined);
         ParticleManager.SetParticleControl(fx, 0, fromPt);
@@ -510,6 +510,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         // Native Assassinate sounds — the exact events the real ability plays.
         EmitSoundOn("Ability.Assassinate", parent);
         EmitSoundOn("Hero_Sniper.AssassinateDamage", target);
+        ScreenShake(pos, 22, 100, 0.4, 3000, 0, true);
         // 用【暗杀】技能自己的那一整套粒子（不是闪电）：
         // sniper_assassinate.vpcf 主效果 + line_b / line_c / light / glow 弹道 + endpoint / impact_blood 命中。
         const fromPt = Vector(from.x, from.y, from.z + 80);
@@ -519,7 +520,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
             "particles/units/heroes/hero_sniper/sniper_assassinate_line_b.vpcf",
             "particles/units/heroes/hero_sniper/sniper_assassinate_line_c.vpcf",
             "particles/units/heroes/hero_sniper/sniper_assassinate_light.vpcf",
-            "particles/units/heroes/hero_sniper/sniper_assassinate_glow.vpcf",
+            "particles/units/heroes/hero_sniper/sniper_assassinate_glow.vpcf", "particles/units/heroes/hero_sniper/sniper_assassinate_startpoint.vpcf", "particles/units/heroes/hero_sniper/sniper_assassinate_startpoint_light.vpcf", "particles/units/heroes/hero_sniper/sniper_assassinate_rings.vpcf",
         ]) {
             const fx = ParticleManager.CreateParticle(pName, ParticleAttachment.WORLDORIGIN, undefined);
             ParticleManager.SetParticleControl(fx, 0, fromPt);

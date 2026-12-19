@@ -359,3 +359,7 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - modifier_rogue_u_assassinate 的 AOE：对 550 内每个其它敌人先 fxAssassinateBeam(parent pos → enemy pos) 再 ApplyDamage；删掉原来的 sniper_shrapnel 爆炸粒子。
 - GameMode.onEntityHurt 的原生暗杀 AOE 同样改成每个 enemy 一发 fxAssassinateBeam(hero→enemy)；删掉 sniper_shrapnel 粒子。gamemode import 从 side-effect 改 import { fxAssassinateBeam } from './modifiers/rogue_modifiers'（仍有注册副作用）。
 
+
+### Session 43（本地未上传）被动暗杀 VFX 再增强：加 startpoint/startpoint_light/rings 粒子 + ScreenShake(22,100,0.4s,3000)
+- 在 passive 的粒子组里加了 sniper_assassinate_startpoint{, _light}/rings；EmitSound 后加 ScreenShake(pos,22,100,0.4,3000,0,true)；Precache 同步。
+

@@ -158,7 +158,7 @@ export class GameMode {
             "sniper_assassinate_light",
             "sniper_assassinate_glow",
             "sniper_assassinate_endpoint",
-            "sniper_assassinate_impact_blood",
+            "sniper_assassinate_impact_blood", "sniper_assassinate_startpoint", "sniper_assassinate_startpoint_light", "sniper_assassinate_rings",
         ]) {
             PrecacheResource("particle", "particles/units/heroes/hero_sniper/" + pn + ".vpcf", context);
         }
