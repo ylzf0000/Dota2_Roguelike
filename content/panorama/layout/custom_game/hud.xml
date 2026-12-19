@@ -19,6 +19,10 @@
                 <Label class="StatCaption" text="击杀" />
                 <Label id="KillsLabel" class="StatValue" text="0" />
             </Panel>
+            <Panel class="StatBox">
+                <Label class="StatCaption" text="复活" />
+                <Label id="LivesLabel" class="StatValue" text="3" />
+            </Panel>
             <Label id="TimeLabel" class="TimeLabel" text="00:00" />
         </Panel>
 

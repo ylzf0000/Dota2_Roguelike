@@ -113,6 +113,7 @@ function ShowBanner(text: string, red: boolean): void {
 
 let lastWave = 0;
 let lastBoss = 0;
+let lastLives = 0;
 let buildSig = "";
 
 function OnState(state: RogueHudState): void {
@@ -121,6 +122,7 @@ function OnState(state: RogueHudState): void {
     ($("#WaveLabel") as LabelPanel).text = "" + state.wave;
     ($("#KillsLabel") as LabelPanel).text = "" + state.kills;
     ($("#TimeLabel") as LabelPanel).text = formatTime(state.time ?? 0);
+    ($("#LivesLabel") as LabelPanel).text = "" + (state.lives ?? 3);
 
     // Chosen upgrades list (left side) — icon + name + level.
     const buildList = $("#BuildList") as Panel;
@@ -170,18 +172,23 @@ function OnState(state: RogueHudState): void {
         if (buildPanel) buildPanel.SetHasClass("Hidden", ups.length === 0);
     }
 
-    // Wave / boss announcements
+    // Wave / hero-boss announcements
+    const bossLabel = state.bossName ? state.bossName : "BOSS";
     if (lastWave > 0 && state.wave > lastWave) {
         if (state.boss === 1) {
-            ShowBanner("第 " + state.wave + " 波 · BOSS 来袭！", true);
+            ShowBanner("第 " + state.wave + " 波 · " + bossLabel + " 来袭！", true);
         } else {
             ShowBanner("第 " + state.wave + " 波", false);
         }
     } else if (lastBoss === 0 && state.boss === 1) {
-        ShowBanner("BOSS 来袭！", true);
+        ShowBanner(bossLabel + " 来袭！", true);
+    }
+    if (lastLives > 0 && state.lives < lastLives) {
+        ShowBanner("倒下了！还剩 " + state.lives + " 条命", true);
     }
     lastWave = state.wave;
     lastBoss = state.boss;
+    lastLives = state.lives ?? 3;
 
     // Game over overlay
     const overlay = $("#GameOverOverlay") as Panel;

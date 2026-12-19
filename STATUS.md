@@ -246,3 +246,16 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 验证干净版（本地 addon 改名 + tools 无 -addon + 控制台 launch 3858675797）→ eval: started=true, hero=npc_dota_hero_sniper, state=10, wave1, k=6, offering=true ✓
 - 已把 Steam 启动项恢复成原来的 -perfectworld（去掉 -condebug，Steam 重启生效）；本地 addon 目录名恢复。
 - 已完成，无需再改。以后改 Panorama 记得 ddon_compile_content；上传对话框要选 preview.png；游廊无 debug 库（已用 safe_debug 兜底）。
+
+### Session 27（2026-12-19 17:08，内容大更新第一批：命数/独特升级/英雄Boss/难度/落雷区 — 已上传）
+- **三条命**：lives=3（START_LIVES）；onTick 英雄死亡 → lives>1 则 -1 并 2 秒后 eviveHero()（hero.RespawnHero(false,false) → 回中心、满血满蓝、对 650 范围内敌人 ApplyDamage(hero) 清场）；lives 剩 1 再死 → gameOver；OnRestart 重置 3。HUD 顶栏新增 StatBox「复活」#LivesLabel；死亡横幅「倒下了！还剩 N 条命」。
+- **独特强化可升级 + 回卡池**：unique_* maxLevel 改为 5；modifier 用 GetStackCount() 当等级：散弹 概率 20+3/lv、伤害 ×(1+0.2(lv-1))、radius ×(1+0.08(lv-1))；暗杀同上概率/伤害；分裂箭 目标 2+floor((lv-1)/2)（2/2/3/3/4）、伤害 0.55+0.05(lv-1)。offerUpgrade 不再跳过 unique（openingPending 时跳过），加权抽取（unique 权重 0.6）；开局卡 maxLevel 显示 5。
+- **英雄 Boss**（HERO_BOSSES 6 个循环）：wave5 斧王 axe、10 莉娜 lina、15 帕吉 pudge、20 影魔 nevermore、25 卓尔游侠 drow_ranger、30 虚空假面 faceless_void。spawnBoss() 用 CreateUnitByName(hero, …) + SetModelScale(1.6) + modifier_rogue_creep(stack=wave+2)；Precache 里 PrecacheUnitByNameSync；bosss 技能每 8s：nova（≤800 对英雄 8% maxHP 魔法伤害+粒子）/pull（≤1400 拉到身边）/summon（3 只近战）。state 新增 ossName。
+- **Boss 击杀奖励**：pendingBossRewards 队列 → offerBossReward() 用同一套 offer 面板（draftKind="boss"）三选一：reward_relic_atk(+40攻) / as(+30攻速) / hp(+300血+回满) / regen(+6/s) / armor(+5甲)（新 modifier_rogue_relic_*，可叠层）/ reward_scroll(随机已拥有强化+1级，无则+300金) / reward_life(复活+1,上限5) / reward_gold(+500金)。
+- **offer 流程重构**：draftKind(none/opening/upgrade/boss)、pumpNext()（先 boss 奖励再 upgrade）、inishOffer()；onWaveCleared/OnPick 都走 pumpNext。
+- **难度（指数）**：modifier_rogue_creep: HP = 0.10*1.18^(stack-1)（w1 10%，w10 44%，w20 232%，w24 450%，w30 1220%）；伤害 = 0.35*1.10^(stack-1)（w1 35%，w10 83%，w20 214%，w24 313%，w30 553%）。
+- **地图机制：落雷区** 	ickHazard()：每 14s 在英雄附近 220~640 随机点放 sniper_shrapnel.vpcf 预警 1.6s → 爆炸 sniper_base_attack_explosion.vpcf：圈内(420)英雄受 12% maxHP 魔法伤害，敌人受 15% maxHP 魔法伤害。OnRestart 重置。⚠️ vmap 地形/装饰（“地图太平”）还没做。
+- onEntityKilled 的 attacker 转换加 type 守卫（declare function type；dev 测试用 Kill(hero,nil) 时 entindex_attacker 为 void 会崩）。
+- 测试（tools 本地 addon，eval/日志）：三条命扣血/复活/死 3 次 gameOver/重开恢复 3 ✓；wave5 spawn 斧王→击杀(模拟 onEntityKilled)→draftKind=boss 3 个奖励 ✓ 选 reward_life lives 2→3 ✓；relic modifier 挂上 ✓；hazard telegraph/blast 日志 ✓。
+- 上传成功：staging 17:08:04, 4333991 字节（同样重新选了 preview.png 才成功）。
+- ❌ 还没做：**属性药水/native shop**（第5条）、**vmap 地图美化/障碍**（第4条的视觉/障碍部分）。

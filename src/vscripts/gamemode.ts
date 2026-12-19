@@ -3,6 +3,8 @@ import { UPGRADES, UpgradeDef, findUpgrade } from "./roguelike/upgrades";
 // Side-effect import: registers every modifier with LinkLuaModifier.
 import "./modifiers/rogue_modifiers";
 
+declare function type(value: unknown): string;
+
 declare global {
     interface CDOTAGameRules {
         Addon: GameMode;
@@ -27,7 +29,50 @@ const ARENA_HALF = 5000;
 interface EnemyInfo {
     unit: CDOTA_BaseNPC;
     boss: boolean;
+    /** Hero boss display name (only for hero bosses). */
+    bossName?: string;
+    /** Signature skill of a hero boss: "nova" | "pull" | "summon". */
+    bossSkill?: string;
 }
+
+interface HeroBossDef {
+    hero: string;
+    name: string;
+    skill: string;
+}
+
+/** Every 5 waves: a real Dota hero shows up as the boss (rotates). */
+const HERO_BOSSES: HeroBossDef[] = [
+    { hero: "npc_dota_hero_axe", name: "斧王", skill: "nova" },
+    { hero: "npc_dota_hero_lina", name: "莉娜", skill: "nova" },
+    { hero: "npc_dota_hero_pudge", name: "帕吉", skill: "pull" },
+    { hero: "npc_dota_hero_nevermore", name: "影魔", skill: "nova" },
+    { hero: "npc_dota_hero_drow_ranger", name: "卓尔游侠", skill: "summon" },
+    { hero: "npc_dota_hero_faceless_void", name: "虚空假面", skill: "nova" },
+];
+
+interface BossRewardDef {
+    id: string;
+    name: string;
+    desc: string;
+    icon: string;
+}
+
+/** Boss-kill loot: one of three (draft). */
+const BOSS_REWARDS: BossRewardDef[] = [
+    { id: "reward_relic_atk", name: "狂战之刃", desc: "永久：攻击力 +40。", icon: "s2r://panorama/images/items/broadsword_png.vtex" },
+    { id: "reward_relic_as", name: "狂热手套", desc: "永久：攻击速度 +30。", icon: "s2r://panorama/images/spellicons/furbolg_enrage_attack_speed_png.vtex" },
+    { id: "reward_relic_hp", name: "巨人之心", desc: "永久：最大生命 +300，并回满生命。", icon: "s2r://panorama/images/spellicons/magnus_strength_of_joelrak_png.vtex" },
+    { id: "reward_relic_regen", name: "不朽之泉", desc: "永久：生命回复 +6/秒。", icon: "s2r://panorama/images/spellicons/health_regen_png.vtex" },
+    { id: "reward_relic_armor", name: "黑龙鳞甲", desc: "永久：护甲 +5。", icon: "s2r://panorama/images/spellicons/shredder_reactive_armor_png.vtex" },
+    { id: "reward_scroll", name: "秘典卷轴", desc: "随机一个已拥有强化 +1 级（没有可升的则 +300 金币）。", icon: "s2r://panorama/images/spellicons/sniper_assassinate_png.vtex" },
+    { id: "reward_life", name: "不朽之盾", desc: "复活次数 +1（上限 5）。", icon: "s2r://panorama/images/spellicons/medusa_split_shot_png.vtex" },
+    { id: "reward_gold", name: "赏金宝箱", desc: "获得 500 金币。", icon: "s2r://panorama/images/spellicons/sniper_shrapnel_png.vtex" },
+];
+
+const START_LIVES = 3;
+const MAX_LIVES = 5;
+const BOSS_SKILL_INTERVAL = 8;
 
 @reloadable
 export class GameMode {
@@ -57,9 +102,23 @@ export class GameMode {
     private offerResendElapsed = 0;
     private upgradeLevels: Record<string, number> = {};
     private bossActive = false;
+    private bossName = "";
+    private bossSkillElapsed = 0;
+    /** Arena hazard (telegraphed "落雷区"): countdown to next / blast delay / position. */
+    private hazardElapsed = 0;
+    private hazardDelay = 0;
+    private hazardPos?: Vector;
     private lastPublishSecond = -1;
     private chaseElapsed = 0;
     private autoAttackElapsed = 0;
+    /** "三条命": lives left before the run really ends. */
+    private lives = START_LIVES;
+    /** Waiting for the 2s revive timer after a death. */
+    private respawnPending = false;
+    /** Boss reward drafts queued while another offer was still open. */
+    private pendingBossRewards = 0;
+    /** What the currently shown offer is: opening draft / upgrade / boss reward. */
+    private draftKind: "none" | "opening" | "upgrade" | "boss" = "none";
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
         PrecacheResource("particle", "particles/items_fx/chain_lightning.vpcf", context);
@@ -69,6 +128,9 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_assassinate_impact_sparks.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_medusa/medusa_bow_split_shot.vpcf", context);
+        for (const boss of HERO_BOSSES) {
+            PrecacheUnitByNameSync(boss.hero, context);
+        }
     }
 
     public static Activate(this: void) {
@@ -191,8 +253,9 @@ export class GameMode {
         if (!this.started || this.gameOver) return;
 
         const hero = this.hero;
-        if (!hero || hero.IsNull() || !hero.IsAlive()) {
-            this.onHeroDeath();
+        if (!hero || hero.IsNull()) return;
+        if (!hero.IsAlive()) {
+            if (!this.respawnPending) this.onHeroDeath();
             return;
         }
 
@@ -283,6 +346,16 @@ export class GameMode {
 
         // Re-send the current offer every 2s until picked: the Panorama HUD may
         // only subscribe to "rogue_offer" some seconds after the game starts.
+        if (this.bossActive) {
+            this.bossSkillElapsed = (this.bossSkillElapsed ?? 0) + TICK;
+            if (this.bossSkillElapsed >= BOSS_SKILL_INTERVAL) {
+                this.bossSkillElapsed = 0;
+                this.castBossSkill();
+            }
+        }
+
+        this.tickHazard();
+
         if (this.offering && this.offerOptions.length > 0) {
             this.offerResendElapsed = (this.offerResendElapsed ?? 0) + TICK;
             if (this.offerResendElapsed >= 2) {
@@ -306,6 +379,86 @@ export class GameMode {
         return WAVE_QUOTA_BASE + wave * WAVE_QUOTA_PER_WAVE;
     }
 
+    /**
+     * 地图机制：每隔 14 秒在英雄附近随机标出一个「落雷区」(先 1.6s 预警)，
+     * 爆炸时对范围内英雄造成 12% 最大生命魔法伤害，对敌人造成 15% 最大生命魔法伤害。
+     * 玩家可以走位躲开；把怪引到圈里也能炸怪。
+     */
+    private tickHazard(): void {
+        const hero = this.hero;
+        if (!hero || hero.IsAlive() === false) return;
+        if (this.hazardDelay > 0) {
+            this.hazardDelay -= TICK;
+            if (this.hazardDelay <= 0 && this.hazardPos !== undefined) {
+                const pos = this.hazardPos;
+                this.hazardPos = undefined;
+                const fx = ParticleManager.CreateParticle(
+                    "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf",
+                    ParticleAttachment.WORLDORIGIN,
+                    undefined,
+                );
+                ParticleManager.SetParticleControl(fx, 0, pos);
+                Timers.CreateTimer(1.0, () => {
+                    ParticleManager.DestroyParticle(fx, false);
+                    ParticleManager.ReleaseParticleIndex(fx);
+                });
+                const hp = hero.GetAbsOrigin();
+                const dx = hp.x - pos.x;
+                const dy = hp.y - pos.y;
+                if (dx * dx + dy * dy <= 420 * 420) {
+                    ApplyDamage({
+                        victim: hero,
+                        attacker: hero,
+                        damage: hero.GetMaxHealth() * 0.12,
+                        damage_type: DamageTypes.MAGICAL,
+                    });
+                }
+                const enemies = FindUnitsInRadius(
+                    hero.GetTeamNumber(),
+                    pos,
+                    undefined,
+                    420,
+                    UnitTargetTeam.ENEMY,
+                    UnitTargetType.BASIC | UnitTargetType.HERO,
+                    UnitTargetFlags.NONE,
+                    FindOrder.ANY,
+                    false,
+                );
+                for (const enemy of enemies) {
+                    if (enemy && !enemy.IsNull() && enemy.IsAlive()) {
+                        ApplyDamage({
+                            victim: enemy,
+                            attacker: hero,
+                            damage: enemy.GetMaxHealth() * 0.15,
+                            damage_type: DamageTypes.MAGICAL,
+                        });
+                    }
+                }
+                print("[roguelike] hazard blast");
+            }
+            return;
+        }
+        this.hazardElapsed = (this.hazardElapsed ?? 0) + TICK;
+        if (this.hazardElapsed < 14) return;
+        this.hazardElapsed = 0;
+        const hp = hero.GetAbsOrigin();
+        const ang = Math.random() * Math.PI * 2;
+        const r = 220 + Math.random() * 420;
+        this.hazardPos = Vector(hp.x + Math.cos(ang) * r, hp.y + Math.sin(ang) * r, hp.z);
+        this.hazardDelay = 1.6;
+        const warn = ParticleManager.CreateParticle(
+            "particles/units/heroes/hero_sniper/sniper_shrapnel.vpcf",
+            ParticleAttachment.WORLDORIGIN,
+            undefined,
+        );
+        ParticleManager.SetParticleControl(warn, 0, this.hazardPos);
+        Timers.CreateTimer(2.2, () => {
+            ParticleManager.DestroyParticle(warn, false);
+            ParticleManager.ReleaseParticleIndex(warn);
+        });
+        print("[roguelike] hazard telegraph");
+    }
+
     private onWaveStart(): void {
         print(`[roguelike] wave ${this.wave}`);
         this.waveQuota = this.quotaForWave(this.wave);
@@ -316,16 +469,75 @@ export class GameMode {
         this.publishState();
     }
 
-    private bossUnitForWave(wave: number): string {
-        const which = (wave / BOSS_EVERY) % 3;
-        if (which === 1) return "npc_dota_neutral_centaur_khan";
-        if (which === 2) return "npc_dota_neutral_dark_troll_warlord";
-        return "npc_dota_neutral_polar_furbolg_champion";
+    private spawnBoss(): void {
+        const hero = this.hero;
+        if (!hero) return;
+        const idx = Math.max(0, Math.floor(this.wave / BOSS_EVERY) - 1);
+        const def = HERO_BOSSES[idx % HERO_BOSSES.length];
+        const pos = this.spawnPoint(900, 1100);
+        const unit = CreateUnitByName(def.hero, pos, true, undefined, undefined, DotaTeam.BADGUYS);
+        if (!unit || unit.IsNull()) {
+            print(`[roguelike] failed to spawn hero boss ${def.hero}`);
+            return;
+        }
+        unit.SetTeam(DotaTeam.BADGUYS);
+        unit.SetModelScale(1.6);
+        const scale = unit.AddNewModifier(undefined, undefined, "modifier_rogue_creep", {});
+        if (scale !== undefined) scale.SetStackCount(this.wave + 2);
+        unit.SetHealth(unit.GetMaxHealth());
+        ExecuteOrderFromTable({
+            UnitIndex: unit.entindex(),
+            OrderType: UnitOrder.MOVE_TO_POSITION,
+            Position: hero.GetAbsOrigin(),
+        });
+        this.enemies.push({ unit, boss: true, bossName: def.name, bossSkill: def.skill });
+        this.bossActive = true;
+        this.bossName = def.name;
+        this.bossSkillElapsed = 0;
+        this.publishState();
+        print(`[roguelike] hero boss spawn ${def.hero} (${def.name})`);
     }
 
-    private spawnBoss(): void {
-        const unitName = this.bossUnitForWave(this.wave);
-        this.spawnEnemy(unitName, true);
+    /** Very simple signature skill of the current hero boss (every 8s). */
+    private castBossSkill(): void {
+        const hero = this.hero;
+        if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+        for (const info of this.enemies) {
+            if (!info.boss || !info.bossSkill) continue;
+            const boss = info.unit;
+            if (!boss || boss.IsNull() || !boss.IsAlive()) continue;
+            const bp = boss.GetAbsOrigin();
+            const hp = hero.GetAbsOrigin();
+            const dx = bp.x - hp.x;
+            const dy = bp.y - hp.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (info.bossSkill === "pull") {
+                if (dist < 1400) {
+                    FindClearSpaceForUnit(hero, bp, true);
+                    print(`[roguelike] boss skill pull ${info.bossName}`);
+                }
+            } else if (info.bossSkill === "summon") {
+                for (let i = 0; i < 3; i++) this.spawnEnemy("npc_dota_creep_badguys_melee", false);
+                print(`[roguelike] boss skill summon ${info.bossName}`);
+            } else if (dist <= 800) {
+                ApplyDamage({
+                    victim: hero,
+                    attacker: boss,
+                    damage: hero.GetMaxHealth() * 0.08,
+                    damage_type: DamageTypes.MAGICAL,
+                });
+                const fx = ParticleManager.CreateParticle(
+                    "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf",
+                    ParticleAttachment.ABSORIGIN_FOLLOW,
+                    hero,
+                );
+                Timers.CreateTimer(0.8, () => {
+                    ParticleManager.DestroyParticle(fx, false);
+                    ParticleManager.ReleaseParticleIndex(fx);
+                });
+                print(`[roguelike] boss skill nova ${info.bossName}`);
+            }
+        }
     }
 
     private pickUnitType(): string {
@@ -429,13 +641,26 @@ export class GameMode {
 
         const info = this.enemies[idx];
         this.enemies.splice(idx, 1);
-        if (info.boss) this.bossActive = false;
+        if (info.boss) {
+            this.bossActive = false;
+            this.bossName = "";
+            this.bossSkillElapsed = 0;
+        }
 
-        const attacker = EntIndexToHScript(event.entindex_attacker) as CDOTA_BaseNPC | undefined;
+        // entindex_attacker can be an invalid "void" value when a unit dies
+        // without a normal attacker (e.g. script Kill) — only convert numbers.
+        let attacker: CDOTA_BaseNPC | undefined = undefined;
+        if (type(event.entindex_attacker) === "number") {
+            attacker = EntIndexToHScript(event.entindex_attacker) as CDOTA_BaseNPC;
+        }
         if (attacker === hero) {
             this.kills += 1;
             if (info.boss) {
                 hero.Heal(hero.GetMaxHealth() * 0.25, undefined);
+                // Hero boss killed → a 3-choice boss loot draft.
+                this.pendingBossRewards = (this.pendingBossRewards ?? 0) + 1;
+                print(`[roguelike] boss ${info.bossName ?? ""} killed -> boss reward queued`);
+                this.pumpNext();
             }
         }
 
@@ -446,6 +671,8 @@ export class GameMode {
         const list = this.enemies;
         this.enemies = [];
         this.bossActive = false;
+        this.bossName = "";
+        this.bossSkillElapsed = 0;
         for (const info of list) {
             const unit = info.unit;
             if (unit && !unit.IsNull()) {
@@ -471,11 +698,22 @@ export class GameMode {
         if (this.wave % GameMode.UPGRADE_EVERY_WAVES !== 0) return;
         // A draft that is still unpicked must NOT be overwritten: queue it and
         // show it as soon as the player picks the current one.
-        if (this.openingPending || this.offering) {
-            this.pendingOffers = (this.pendingOffers ?? 0) + 1;
+        this.pendingOffers = (this.pendingOffers ?? 0) + 1;
+        this.pumpNext();
+    }
+
+    /** Show the next queued draft (boss loot first, then upgrade offers). */
+    private pumpNext(): void {
+        if (this.gameOver || this.offering || this.openingPending) return;
+        if ((this.pendingBossRewards ?? 0) > 0) {
+            this.pendingBossRewards -= 1;
+            this.offerBossReward();
             return;
         }
-        this.offerUpgrade();
+        if ((this.pendingOffers ?? 0) > 0) {
+            this.pendingOffers -= 1;
+            this.offerUpgrade();
+        }
     }
 
     /** Opening draft: the three unique upgrades (one pick). */
@@ -490,7 +728,7 @@ export class GameMode {
                 name: def.name,
                 desc: def.desc,
                 level: 0,
-                maxLevel: 1,
+                maxLevel: def.maxLevel,
                 rarity: def.rarity,
                 evolves: false,
                 icon: def.icon,
@@ -498,6 +736,7 @@ export class GameMode {
         }
         if (options.length === 0) return;
         this.openingPending = true;
+        this.draftKind = "opening";
         this.offeredIds = ids;
         this.offering = true;
         this.offerOptions = options;
@@ -524,30 +763,39 @@ export class GameMode {
         const hero = this.hero;
         if (!hero || !hero.IsAlive()) return;
 
-        const pool: UpgradeDef[] = [];
+        const pool: { def: UpgradeDef; w: number }[] = [];
         for (const def of UPGRADES) {
-            if (def.unique) continue; // unique upgrades come from the opening draft only
-            if (this.getUpgradeLevel(def.id) < def.maxLevel) pool.push(def);
+            if (this.getUpgradeLevel(def.id) >= def.maxLevel) continue;
+            if (def.unique && this.openingPending) continue;
+            // The three "unique" opening upgrades re-enter the pool afterwards
+            // (slightly lower weight) and keep levelling to 5.
+            pool.push({ def, w: def.unique ? 0.6 : 1 });
         }
         if (pool.length === 0) {
             this.offering = false;
             this.offeredIds = [];
+            this.draftKind = "none";
             return;
-        }
-
-        // Shuffle
-        for (let i = pool.length - 1; i > 0; i--) {
-            const j = RandomInt(0, i);
-            const tmp = pool[i];
-            pool[i] = pool[j];
-            pool[j] = tmp;
         }
 
         const n = Math.min(3, pool.length);
         const options: RogueOfferOption[] = [];
         const offered: string[] = [];
         for (let i = 0; i < n; i++) {
-            const def = pool[i];
+            // Weighted random pick.
+            let total = 0;
+            for (const p of pool) total += p.w;
+            let r = Math.random() * total;
+            let pick = pool.length - 1;
+            for (let k = 0; k < pool.length; k++) {
+                r -= pool[k].w;
+                if (r <= 0) {
+                    pick = k;
+                    break;
+                }
+            }
+            const def = pool[pick].def;
+            pool.splice(pick, 1);
             const cur = this.getUpgradeLevel(def.id);
             options.push({
                 id: def.id,
@@ -564,6 +812,7 @@ export class GameMode {
 
         this.offeredIds = offered;
         this.offering = true;
+        this.draftKind = "upgrade";
         this.offerOptions = options;
         this.offerResendElapsed = 0;
         this.sendOffer();
@@ -582,6 +831,12 @@ export class GameMode {
         }
         if (!offered) return;
 
+        if (this.draftKind === "boss") {
+            this.applyBossReward(id);
+            this.finishOffer();
+            return;
+        }
+
         const def = findUpgrade(id);
         if (!def) return;
 
@@ -591,22 +846,106 @@ export class GameMode {
         const next = cur + 1;
         this.upgradeLevels[id] = next;
         this.applyUpgrade(def, next);
-        if (def.unique) this.openingPending = false;
+        if (this.draftKind === "opening") this.openingPending = false;
 
+        print(`[roguelike] picked ${id} -> Lv${next}`);
+        this.finishOffer();
+    }
+
+    /** Close the current draft, tell the HUD, then show the next queued one. */
+    private finishOffer(): void {
         this.offering = false;
         this.offeredIds = [];
         this.offerOptions = [];
-
+        this.draftKind = "none";
         const player = PlayerResource.GetPlayer(PLAYER_ID);
         if (player) CustomGameEventManager.Send_ServerToPlayer(player, "rogue_offer_clear", {});
+        // Queued drafts are shown now (nothing gets overwritten/lost).
+        this.pumpNext();
+        this.publishState();
+    }
 
-        print(`[roguelike] picked ${id} -> Lv${next}`);
-        // Another draft was earned while this one was still open → show it now
-        // (nothing gets overwritten/lost).
-        if ((this.pendingOffers ?? 0) > 0) {
-            this.pendingOffers -= 1;
-            this.offerUpgrade();
+    /** Boss-kill loot: a 3-choice draft of strong rewards. */
+    private offerBossReward(): void {
+        if (this.gameOver) return;
+        const hero = this.hero;
+        if (!hero) return;
+
+        const pool: BossRewardDef[] = [];
+        for (const r of BOSS_REWARDS) {
+            if (r.id === "reward_life" && this.lives >= MAX_LIVES) continue;
+            pool.push(r);
         }
+        for (let i = pool.length - 1; i > 0; i--) {
+            const j = RandomInt(0, i);
+            const tmp = pool[i];
+            pool[i] = pool[j];
+            pool[j] = tmp;
+        }
+        const n = Math.min(3, pool.length);
+        const options: RogueOfferOption[] = [];
+        const offered: string[] = [];
+        for (let i = 0; i < n; i++) {
+            const r = pool[i];
+            options.push({
+                id: r.id,
+                name: r.name,
+                desc: r.desc,
+                level: 0,
+                maxLevel: 1,
+                rarity: 2,
+                evolves: false,
+                icon: r.icon,
+            });
+            offered.push(r.id);
+        }
+        this.offeredIds = offered;
+        this.offering = true;
+        this.draftKind = "boss";
+        this.offerOptions = options;
+        this.offerResendElapsed = 0;
+        this.sendOffer();
+        this.publishState();
+    }
+
+    private addRelic(hero: CDOTA_BaseNPC_Hero, modifierName: string): void {
+        const existing = hero.FindModifierByName(modifierName);
+        if (existing) {
+            existing.SetStackCount(existing.GetStackCount() + 1);
+            return;
+        }
+        const modifier = hero.AddNewModifier(hero, undefined, modifierName, {});
+        if (modifier !== undefined) modifier.SetStackCount(1);
+    }
+
+    private applyBossReward(id: string): void {
+        const hero = this.hero;
+        if (!hero) return;
+        if (id === "reward_relic_atk") this.addRelic(hero, "modifier_rogue_relic_attack");
+        else if (id === "reward_relic_as") this.addRelic(hero, "modifier_rogue_relic_attackspeed");
+        else if (id === "reward_relic_hp") {
+            this.addRelic(hero, "modifier_rogue_relic_health");
+            hero.SetHealth(hero.GetMaxHealth());
+        } else if (id === "reward_relic_regen") this.addRelic(hero, "modifier_rogue_relic_regen");
+        else if (id === "reward_relic_armor") this.addRelic(hero, "modifier_rogue_relic_armor");
+        else if (id === "reward_scroll") {
+            const candidates: UpgradeDef[] = [];
+            for (const def of UPGRADES) {
+                const lv = this.getUpgradeLevel(def.id);
+                if (lv > 0 && lv < def.maxLevel) candidates.push(def);
+            }
+            if (candidates.length > 0) {
+                const pick = candidates[RandomInt(0, candidates.length - 1)];
+                const next = this.getUpgradeLevel(pick.id) + 1;
+                this.upgradeLevels[pick.id] = next;
+                this.applyUpgrade(pick, next);
+                print(`[roguelike] reward scroll -> ${pick.id} Lv${next}`);
+            } else {
+                hero.SetGold(hero.GetGold() + 300, false);
+            }
+        } else if (id === "reward_life") this.lives = Math.min(MAX_LIVES, this.lives + 1);
+        else if (id === "reward_gold") hero.SetGold(hero.GetGold() + 500, false);
+        print(`[roguelike] boss reward ${id}`);
         this.publishState();
     }
 
@@ -641,16 +980,67 @@ export class GameMode {
 
     private onHeroDeath(): void {
         if (this.gameOver) return;
+        if (this.lives > 1) {
+            // "三条命": spend one life, revive 2s later at the center.
+            this.lives -= 1;
+            this.respawnPending = true;
+            print(`[roguelike] hero died - lives left ${this.lives}`);
+            this.publishState();
+            Timers.CreateTimer(2.0, () => this.reviveHero());
+            return;
+        }
+        this.lives = 0;
         this.gameOver = true;
         this.offering = false;
         this.offeredIds = [];
+        this.draftKind = "none";
         this.openingPending = false;
         this.pendingOffers = 0;
+        this.pendingBossRewards = 0;
+        this.respawnPending = false;
         this.clearEnemiesNoReward();
 
         const player = PlayerResource.GetPlayer(PLAYER_ID);
         if (player) CustomGameEventManager.Send_ServerToPlayer(player, "rogue_offer_clear", {});
         print("[roguelike] game over");
+        this.publishState();
+    }
+
+    private reviveHero(): void {
+        if (this.gameOver) return;
+        this.respawnPending = false;
+        const hero = this.hero;
+        if (!hero || hero.IsNull()) return;
+
+        hero.RespawnHero(false, false);
+        FindClearSpaceForUnit(hero, this.center, true);
+        CenterCameraOnUnit(PLAYER_ID, hero);
+        hero.SetHealth(hero.GetMaxHealth());
+        hero.SetMana(hero.GetMaxMana());
+
+        // Breathing room: clear nearby enemies (the hero is credited for the kills).
+        const near = FindUnitsInRadius(
+            hero.GetTeamNumber(),
+            hero.GetAbsOrigin(),
+            undefined,
+            650,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.ANY,
+            false,
+        );
+        for (const enemy of near) {
+            if (enemy && !enemy.IsNull() && enemy.IsAlive()) {
+                ApplyDamage({
+                    victim: enemy,
+                    attacker: hero,
+                    damage: enemy.GetMaxHealth() * 2 + 100,
+                    damage_type: DamageTypes.PURE,
+                });
+            }
+        }
+        print("[roguelike] revived");
         this.publishState();
     }
 
@@ -662,6 +1052,15 @@ export class GameMode {
         this.offeredIds = [];
         this.openingPending = false;
         this.pendingOffers = 0;
+        this.pendingBossRewards = 0;
+        this.draftKind = "none";
+        this.lives = START_LIVES;
+        this.respawnPending = false;
+        this.bossName = "";
+        this.bossSkillElapsed = 0;
+        this.hazardElapsed = 0;
+        this.hazardDelay = 0;
+        this.hazardPos = undefined;
         this.upgradeLevels = {};
         this.kills = 0;
         this.wave = 1;
@@ -758,6 +1157,8 @@ export class GameMode {
             upgrades: owned,
             alive: this.enemies.length,
             boss: this.bossActive ? 1 : 0,
+            bossName: this.bossName,
+            lives: this.lives,
             gameOver: this.gameOver ? 1 : 0,
             time: Math.floor(this.runTime),
         };

@@ -36,6 +36,10 @@ interface RogueHudState {
     alive: number;
     /** 1 while a boss is alive. */
     boss: number;
+    /** Display name of the living hero boss ("" when none). */
+    bossName: string;
+    /** "三条命": lives left (death takes one, at 0 the run ends). */
+    lives: number;
     /** 1 after the player died (game-over screen). */
     gameOver: number;
     /** Seconds survived this run. */

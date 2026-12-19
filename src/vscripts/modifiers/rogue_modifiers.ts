@@ -332,11 +332,14 @@ export class modifier_rogue_creep extends BaseModifier {
     }
     GetModifierExtraHealthPercentage(): number {
         const stack = this.GetStackCount();
-        return (stack - 1) * 8 - 89;
+        // Exponential scaling: wave 1 = 10% of base HP, ×1.18 per wave
+        // (wave 10 ≈ 44%, wave 15 ≈ 100%, wave 20 ≈ 232%, wave 24 ≈ 450%, wave 30 ≈ 1220%).
+        return Math.round((0.10 * Math.pow(1.18, stack - 1) - 1) * 100);
     }
     GetModifierBaseDamageOutgoing_Percentage(): number {
         const stack = this.GetStackCount();
-        return (stack - 1) * 7 - 65;
+        // 35% at wave 1, ×1.10 per wave (wave 10 ≈ 83%, wave 20 ≈ 214%, wave 24 ≈ 313%, wave 30 ≈ 553%).
+        return Math.round((0.35 * Math.pow(1.10, stack - 1) - 1) * 100);
     }
     OnCreated(): void {
         if (!IsServer()) return;
@@ -377,7 +380,9 @@ export class modifier_rogue_u_shrapnel extends BaseModifier {
         if (event.attacker !== parent) return;
         const target = event.target;
         if (!target || target.IsNull()) return;
-        if (RandomInt(1, 100) > 20) return;
+        // Level (stack count): chance 20 + 3 per extra level, damage ×(1 + 0.2·(lv-1)), radius +8%/lv.
+        const lvl = Math.max(1, this.GetStackCount());
+        if (RandomInt(1, 100) > 20 + 3 * (lvl - 1)) return;
         const pos = target.GetAbsOrigin();
         // VISUAL: the real Sniper Shrapnel barrage rains shells around the target
         // (the ability's own vpcf, world anchored at control point 0).
@@ -394,8 +399,8 @@ export class modifier_rogue_u_shrapnel extends BaseModifier {
         // Numbers follow the hero's own native Shrapnel ability (learned level;
         // if not learned → half of the level-1 value).
         const hero = parent as CDOTA_BaseNPC_Hero;
-        const dmg = abilityScaledValue(hero, "sniper_shrapnel", "shrapnel_damage");
-        const radius = abilityScaledValue(hero, "sniper_shrapnel", "radius") || 400;
+        const dmg = abilityScaledValue(hero, "sniper_shrapnel", "shrapnel_damage") * (1 + 0.2 * (lvl - 1));
+        const radius = (abilityScaledValue(hero, "sniper_shrapnel", "radius") || 400) * (1 + 0.08 * (lvl - 1));
         const enemies = FindUnitsInRadius(
             parent.GetTeamNumber(),
             pos,
@@ -428,7 +433,9 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         // NOTE: do not require target.IsAlive() here — ON_ATTACK_LANDED fires
         // after the hit resolved, and with our scaling most creeps die to the
         // very attack that procs. Requiring IsAlive made 暗杀 never trigger.
-        if (RandomInt(1, 100) > 20) return;
+        // Level (stack count): chance 20 + 3 per extra level, damage ×(1 + 0.2·(lv-1)).
+        const lvl = Math.max(1, this.GetStackCount());
+        if (RandomInt(1, 100) > 20 + 3 * (lvl - 1)) return;
         const pos = target.GetAbsOrigin();
         const from = parent.GetAbsOrigin();
         // VISUAL: golden sniper line from Sniper to the victim + impact sparks.
@@ -479,7 +486,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         // Numbers follow the hero's own native Assassinate ability (learned
         // level; if not learned → half of the level-1 value).
         const hero = parent as CDOTA_BaseNPC_Hero;
-        const dmg = abilityScaledValue(hero, "sniper_assassinate", "damage");
+        const dmg = abilityScaledValue(hero, "sniper_assassinate", "damage") * (1 + 0.2 * (lvl - 1));
         if (target.IsAlive()) {
             ApplyDamage({ victim: target, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
         }
@@ -497,6 +504,10 @@ export class modifier_rogue_u_split extends BaseModifier {
         if (event.attacker !== parent) return;
         const target = event.target;
         if (!target || target.IsNull()) return;
+        // Level (stack count): targets 2/2/3/3/4, damage 55% + 5% per extra level.
+        const lvl = Math.max(1, this.GetStackCount());
+        const maxTargets = 2 + Math.floor((lvl - 1) / 2);
+        const splitFactor = 0.55 + 0.05 * (lvl - 1);
         const enemies = FindUnitsInRadius(
             parent.GetTeamNumber(),
             target.GetAbsOrigin(),
@@ -511,10 +522,10 @@ export class modifier_rogue_u_split extends BaseModifier {
         let n = 0;
         for (const enemy of enemies) {
             if (enemy === target) continue;
-            if (n >= 2) break;
+            if (n >= maxTargets) break;
             if (!enemy.IsAlive()) continue;
             n += 1;
-            const splitDmg = event.damage * 0.55;
+            const splitDmg = event.damage * splitFactor;
             ApplyDamage({ victim: enemy, attacker: parent, damage: splitDmg, damage_type: DamageTypes.PHYSICAL });
             // Scepter-style Split Shot: every bounced arrow can also trigger
             // on-hit attack effects (lifesteal, splash, chain lightning, burn,
@@ -555,4 +566,43 @@ export class modifier_rogue_u_split extends BaseModifier {
             });
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Boss relic permanents (stack count = number of times picked)
+// ---------------------------------------------------------------------------
+
+@registerModifier()
+export class modifier_rogue_relic_attack extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.PREATTACK_BONUS_DAMAGE]; }
+    GetModifierPreAttack_BonusDamage(): number { return this.GetStackCount() * 40; }
+}
+
+@registerModifier()
+export class modifier_rogue_relic_attackspeed extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ATTACKSPEED_BONUS_CONSTANT]; }
+    GetModifierAttackSpeedBonus_Constant(): number { return this.GetStackCount() * 30; }
+}
+
+@registerModifier()
+export class modifier_rogue_relic_health extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.HEALTH_BONUS]; }
+    GetModifierHealthBonus(): number { return this.GetStackCount() * 300; }
+}
+
+@registerModifier()
+export class modifier_rogue_relic_regen extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.HEALTH_REGEN_CONSTANT]; }
+    GetModifierHealthRegenConstant(): number { return this.GetStackCount() * 6; }
+}
+
+@registerModifier()
+export class modifier_rogue_relic_armor extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.PHYSICAL_ARMOR_BONUS]; }
+    GetModifierPhysicalArmorBonus(): number { return this.GetStackCount() * 5; }
 }
