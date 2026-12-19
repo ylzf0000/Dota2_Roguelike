@@ -117,6 +117,22 @@ function OnState(state: RogueHudState): void {
     ($("#KillsLabel") as LabelPanel).text = "" + state.kills;
     ($("#TimeLabel") as LabelPanel).text = formatTime(state.time ?? 0);
 
+    // Chosen upgrades list (left side)
+    const buildList = $("#BuildList") as Panel;
+    if (buildList) {
+        const ups = toArray(
+            state.upgrades as unknown as Record<number, { name: string; level: number }>,
+        );
+        buildList.RemoveAndDeleteChildren();
+        for (const up of ups) {
+            const row = $.CreatePanel("Label", buildList, "") as LabelPanel;
+            row.AddClass("BuildItem");
+            row.text = up.name + "  Lv" + up.level;
+        }
+        const buildPanel = $("#BuildPanel") as Panel;
+        if (buildPanel) buildPanel.SetHasClass("Hidden", ups.length === 0);
+    }
+
     // Wave / boss announcements
     if (lastWave > 0 && state.wave > lastWave) {
         if (state.boss === 1) {

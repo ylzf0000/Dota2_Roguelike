@@ -30,6 +30,8 @@ interface RogueHudState {
     kills: number;
     /** Native Dota hero level (shown only on the game-over screen). */
     heroLevel: number;
+    /** Upgrades picked this run (for the "已选强化" list on the left side). */
+    upgrades: RogueHudUpgrade[];
     /** Living enemies. */
     alive: number;
     /** 1 while a boss is alive. */
@@ -38,6 +40,13 @@ interface RogueHudState {
     gameOver: number;
     /** Seconds survived this run. */
     time: number;
+}
+
+interface RogueHudUpgrade {
+    id: string;
+    name: string;
+    level: number;
+    rarity: number;
 }
 
 interface RogueOfferOption {

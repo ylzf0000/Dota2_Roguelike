@@ -406,7 +406,10 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         const parent = this.GetParent();
         if (event.attacker !== parent) return;
         const target = event.target;
-        if (!target || target.IsNull() || !target.IsAlive()) return;
+        if (!target || target.IsNull()) return;
+        // NOTE: do not require target.IsAlive() here — ON_ATTACK_LANDED fires
+        // after the hit resolved, and with our scaling most creeps die to the
+        // very attack that procs. Requiring IsAlive made 暗杀 never trigger.
         if (RandomInt(1, 100) > 20) return;
         const pos = target.GetAbsOrigin();
         const from = parent.GetAbsOrigin();
@@ -431,7 +434,9 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
             ParticleManager.DestroyParticle(sparks, false);
             ParticleManager.ReleaseParticleIndex(sparks);
         });
-        ApplyDamage({ victim: target, attacker: parent, damage: 200 + event.damage * 3, damage_type: DamageTypes.MAGICAL });
+        if (target.IsAlive()) {
+            ApplyDamage({ victim: target, attacker: parent, damage: 200 + event.damage * 3, damage_type: DamageTypes.MAGICAL });
+        }
         print("[roguelike] proc assassinate");
     }
 }

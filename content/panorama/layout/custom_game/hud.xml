@@ -22,6 +22,12 @@
             <Label id="TimeLabel" class="TimeLabel" text="00:00" />
         </Panel>
 
+        <!-- Chosen upgrades list (left side, read only) -->
+        <Panel id="BuildPanel" class="BuildPanel Hidden" hittest="false">
+            <Label class="BuildTitle" text="已选强化" />
+            <Panel id="BuildList" class="BuildList" />
+        </Panel>
+
         <Label id="BannerLabel" class="BannerLabel" text="" />
 
         <!-- Upgrade offer: right-side dock, NOT a full-screen modal, game does not pause -->

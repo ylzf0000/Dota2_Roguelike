@@ -687,10 +687,17 @@ export class GameMode {
     }
 
     private publishState(): void {
+        const owned: RogueHudUpgrade[] = [];
+        const levels = this.upgradeLevels ?? {};
+        for (const def of UPGRADES) {
+            const lv = levels[def.id] ?? 0;
+            if (lv > 0) owned.push({ id: def.id, name: def.name, level: lv, rarity: def.rarity });
+        }
         const state: RogueHudState = {
             wave: this.wave,
             kills: this.kills,
             heroLevel: this.hero ? this.hero.GetLevel() : 1,
+            upgrades: owned,
             alive: this.enemies.length,
             boss: this.bossActive ? 1 : 0,
             gameOver: this.gameOver ? 1 : 0,

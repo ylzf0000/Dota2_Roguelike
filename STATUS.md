@@ -126,3 +126,7 @@
 - modifier_rogue_u_assassinate：sniper_assassinate_line.vpcf（WORLDORIGIN，控制点 0=英雄眼睛高度/1=目标）+ sniper_assassinate_impact_sparks.vpcf 附目标（ABSORIGIN_FOLLOW），1.2s。
 - modifier_rogue_u_split：每跳一个目标 → sniper_base_attack_explosion.vpcf 附在敌人；有跳中时英雄身上 particles/units/heroes/hero_medusa/medusa_bow_split_shot.vpcf 0.6s。
 - GameMode.Precache 加这些 particle 路径。**教训**：截图验证限时特效时把 DestroyParticle 的 timer 临时改大（如 30s），验证完改回（shrapnel 5.0s）。mcp_eval 命令 >约 500 字符会被 Command too long... ignoring! 丢，要短。
+
+### Session 11（2026-12-19，暗杀不触发 + 已选强化列表）
+- **暗杀从不触发的原因**：modifier_rogue_u_assassinate 在掷 20% 之前 if (!target.IsAlive()) return;——ON_ATTACK_LANDED 在伤害结算后触发，而当前数值下怪基本被那一刀秒了 → 永远提前 return。改为不要求 target 存活（死了也照样放特效，只在存活时 ApplyDamage）。实测手动调 OnAttackLanded 6 次 → console 出现 2 次 proc assassinate。
+- **已选强化列表**：RogueHudState 加 upgrades: RogueHudUpgrade[]（publishState 里从 upgradeLevels 组装 {id,name,level,rarity}）；hud.xml 加左侧 #BuildPanel（标题「已选强化」+ #BuildList，hittest=false，左上 margin-top 120px）；hud.ts OnState 里重建列表（每行 名字 LvX）；hud.css 加 .BuildPanel/.BuildTitle/.BuildList/.BuildItem。截图确认显示「分裂 Lv1 / 暗杀 Lv1」。
