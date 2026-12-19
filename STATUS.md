@@ -381,3 +381,8 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - StartGame & OnRestart 里 hero.AddAbility('ability_rogue_bolt')（若还没有）。
 - 未测试（时间关系），build 通过。
 
+
+### Session 47（本地未上传）暗杀起点光点残留
+- 用户：放暗杀时初始位置一直有个光点。原因：sniper_assassinate_line/light/glow 等弹道粒子以 WORLDORIGIN CP0=起点 创建并留 1.6s。
+- 改：rogue_modifiers.ts 里所有暗杀相关 Timers.CreateTimer(1.6/1.5) → 0.45s（3+4 处），缩短光点留存。
+

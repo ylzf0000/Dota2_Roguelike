@@ -403,7 +403,7 @@ export function fxAssassinateBeam(from: Vector, to: Vector): void {
         const fx = ParticleManager.CreateParticle(pName, ParticleAttachment.WORLDORIGIN, undefined);
         ParticleManager.SetParticleControl(fx, 0, fromPt);
         ParticleManager.SetParticleControl(fx, 1, toPt);
-        Timers.CreateTimer(1.6, () => {
+        Timers.CreateTimer(0.45, () => {
             ParticleManager.DestroyParticle(fx, false);
             ParticleManager.ReleaseParticleIndex(fx);
         });
@@ -492,7 +492,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         );
         ParticleManager.SetParticleControl(line, 0, Vector(from.x, from.y, from.z + 80));
         ParticleManager.SetParticleControl(line, 1, Vector(pos.x, pos.y, pos.z + 60));
-        Timers.CreateTimer(1.5, () => {
+        Timers.CreateTimer(0.45, () => {
             ParticleManager.DestroyParticle(line, false);
             ParticleManager.ReleaseParticleIndex(line);
         });
@@ -501,7 +501,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
             ParticleAttachment.ABSORIGIN_FOLLOW,
             target,
         );
-        Timers.CreateTimer(1.5, () => {
+        Timers.CreateTimer(0.45, () => {
             ParticleManager.DestroyParticle(sparks, false);
             ParticleManager.ReleaseParticleIndex(sparks);
         });
@@ -513,7 +513,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         );
         ParticleManager.SetParticleControl(bolt, 0, Vector(from.x, from.y, from.z + 80));
         ParticleManager.SetParticleControl(bolt, 1, Vector(pos.x, pos.y, pos.z + 60));
-        Timers.CreateTimer(1.5, () => {
+        Timers.CreateTimer(0.45, () => {
             ParticleManager.DestroyParticle(bolt, false);
             ParticleManager.ReleaseParticleIndex(bolt);
         });
@@ -522,7 +522,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
             ParticleAttachment.ABSORIGIN_FOLLOW,
             target,
         );
-        Timers.CreateTimer(1.5, () => {
+        Timers.CreateTimer(0.45, () => {
             ParticleManager.DestroyParticle(boom, false);
             ParticleManager.ReleaseParticleIndex(boom);
         });
@@ -543,7 +543,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
             const fx = ParticleManager.CreateParticle(pName, ParticleAttachment.WORLDORIGIN, undefined);
             ParticleManager.SetParticleControl(fx, 0, fromPt);
             ParticleManager.SetParticleControl(fx, 1, toPt);
-            Timers.CreateTimer(1.6, () => {
+            Timers.CreateTimer(0.45, () => {
                 ParticleManager.DestroyParticle(fx, false);
                 ParticleManager.ReleaseParticleIndex(fx);
             });
@@ -553,7 +553,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
             "particles/units/heroes/hero_sniper/sniper_assassinate_impact_blood.vpcf",
         ]) {
             const hitFx = ParticleManager.CreateParticle(hitName, ParticleAttachment.ABSORIGIN_FOLLOW, target);
-            Timers.CreateTimer(1.6, () => {
+            Timers.CreateTimer(0.45, () => {
                 ParticleManager.DestroyParticle(hitFx, false);
                 ParticleManager.ReleaseParticleIndex(hitFx);
             });
