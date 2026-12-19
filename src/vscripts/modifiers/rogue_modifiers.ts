@@ -590,6 +590,16 @@ export class modifier_rogue_u_split extends BaseModifier {
             n += 1;
             const splitDmg = event.damage * splitFactor;
             ApplyDamage({ victim: enemy, attacker: parent, damage: splitDmg, damage_type: DamageTypes.PHYSICAL });
+            // 每根分裂箭都有一发看得见的弹道（美杜莎普攻的那支箭）。
+            ProjectileManager.CreateTrackingProjectile({
+                Target: enemy,
+                Source: parent,
+                EffectName: "particles/units/heroes/hero_medusa/medusa_base_attack.vpcf",
+                iMoveSpeed: 1500,
+                bDodgeable: false,
+                bSuppressTargetCheck: true,
+                bProvidesVision: false,
+            });
             // Scepter-style Split Shot: every bounced arrow can also trigger
             // on-hit attack effects (lifesteal, splash, chain lightning, burn,
             // shrapnel, assassinate …). Replay our own ON_ATTACK_LANDED

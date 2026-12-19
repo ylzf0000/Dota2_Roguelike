@@ -149,6 +149,7 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_assassinate_impact_sparks.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_medusa/medusa_bow_split_shot.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_medusa/medusa_base_attack.vpcf", context);
         // 被动暗杀用的「暗杀技能自己的」弹道粒子
         for (const pn of [
             "sniper_assassinate",

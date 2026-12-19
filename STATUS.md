@@ -342,3 +342,8 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 用户截图：商店消耗品里出现药水（消耗品分类生效），但图标是力量手套/敏捷便鞋/智力斗篷、tooltip 只有「技能: 无目标」，没描述没价格。
 - 改：npc_items_custom.txt AbilityTextureName → item_blood_grenade（力量）/ item_enchanted_mango（敏捷）/ item_clarity（智力）；addon_schinese/english.txt 里加 DOTA_Tooltip_Ability_item_rogue_potion_{str,agi,int} 名称 + _Description（描述里写明 自动饮用 +2 永久、价格 200 起每买一次 +25）。
 - 未上传（等用户允许）。
+
+### Session 40（本地，未上传）分裂箭弹道
+- 用户：分裂箭（美杜莎）应该有很多弹道但看不见。原实现直接 ApplyDamage + 只放了 medusa_bow_split_shot 拉弓粒子，没有飞行箭矢。
+- 改：modifier_rogue_u_split 每个被弹射的敌人 → ProjectileManager.CreateTrackingProjectile({Target=enemy, Source=parent, EffectName='particles/units/heroes/hero_medusa/medusa_base_attack.vpcf', iMoveSpeed=1500, bDodgeable=false, bSuppressTargetCheck=true, bProvidesVision=false})（纯视觉，伤害仍立即结算）；Precache 加 medusa_base_attack.vpcf。
+
