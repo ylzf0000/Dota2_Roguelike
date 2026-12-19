@@ -53,6 +53,8 @@ interface RogueHudUpgrade {
     rarity: number;
     /** Tooltip text (hovering the "已选强化" row). */
     desc: string;
+    /** Short current-effect text shown right in the list (e.g. "攻速 +60"). */
+    effect?: string;
     /** Panorama icon path (s2r://…). */
     icon: string;
 }

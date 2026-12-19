@@ -133,6 +133,7 @@ function OnState(state: RogueHudState): void {
                 name: string;
                 level: number;
                 desc?: string;
+                effect?: string;
                 icon?: string;
                 rarity?: number;
             }>,
@@ -159,6 +160,9 @@ function OnState(state: RogueHudState): void {
                 const lvLabel = $.CreatePanel("Label", row, "") as LabelPanel;
                 lvLabel.AddClass("BuildLv");
                 lvLabel.text = "Lv" + up.level;
+                const effLabel = $.CreatePanel("Label", row, "") as LabelPanel;
+                effLabel.AddClass("BuildEffect");
+                effLabel.text = up.effect ?? "";
                 const tip = up.name + "  Lv" + up.level + "\n" + (up.desc ?? "");
                 row.SetPanelEvent("onmouseover", () => {
                     $.DispatchEvent("DOTAShowTextTooltip", row, tip);

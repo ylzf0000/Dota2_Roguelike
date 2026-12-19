@@ -606,3 +606,28 @@ export class modifier_rogue_relic_armor extends BaseModifier {
     DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.PHYSICAL_ARMOR_BONUS]; }
     GetModifierPhysicalArmorBonus(): number { return this.GetStackCount() * 5; }
 }
+
+// ---------------------------------------------------------------------------
+// Attribute potions: each stack = one potion drunk → +2 to that attribute.
+// ---------------------------------------------------------------------------
+
+@registerModifier()
+export class modifier_rogue_attr_str extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.STATS_STRENGTH_BONUS]; }
+    GetModifierBonusStats_Strength(): number { return this.GetStackCount() * 2; }
+}
+
+@registerModifier()
+export class modifier_rogue_attr_agi extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.STATS_AGILITY_BONUS]; }
+    GetModifierBonusStats_Agility(): number { return this.GetStackCount() * 2; }
+}
+
+@registerModifier()
+export class modifier_rogue_attr_int extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.STATS_INTELLECT_BONUS]; }
+    GetModifierBonusStats_Intellect(): number { return this.GetStackCount() * 2; }
+}

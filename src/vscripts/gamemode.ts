@@ -1,9 +1,9 @@
 import { reloadable } from "./lib/tstl-utils";
-import { UPGRADES, UpgradeDef, findUpgrade } from "./roguelike/upgrades";
+import { UPGRADES, UpgradeDef, findUpgrade, upgradeEffectText } from "./roguelike/upgrades";
 // Side-effect import: registers every modifier with LinkLuaModifier.
 import "./modifiers/rogue_modifiers";
 
-declare function type(value: unknown): string;
+declare function type(this: void, value: unknown): string;
 
 declare global {
     interface CDOTAGameRules {
@@ -108,6 +108,8 @@ export class GameMode {
     private hazardElapsed = 0;
     private hazardDelay = 0;
     private hazardPos?: Vector;
+    /** Attribute potions drunk per stat (drives the slowly rising price). */
+    private potionBought: Record<string, number> = {};
     private lastPublishSecond = -1;
     private chaseElapsed = 0;
     private autoAttackElapsed = 0;
@@ -355,6 +357,7 @@ export class GameMode {
         }
 
         this.tickHazard();
+        this.tickPotions();
 
         if (this.offering && this.offerOptions.length > 0) {
             this.offerResendElapsed = (this.offerResendElapsed ?? 0) + TICK;
@@ -457,6 +460,35 @@ export class GameMode {
             ParticleManager.ReleaseParticleIndex(warn);
         });
         print("[roguelike] hazard telegraph");
+    }
+
+    /**
+     * 属性药水：商店买到的 item_rogue_potion_str/agi/int 放在背包里时自动“喝掉”：
+     * 永久 +2 对应属性；同一属性的药水每买一次，下一次实际多花 25 金币
+     * （商店标价固定 200 是底价，多出的部分在这里从金币里扣）。
+     */
+    private tickPotions(): void {
+        const hero = this.hero;
+        if (!hero || !hero.IsAlive()) return;
+        for (let slot = 0; slot < 9; slot++) {
+            const item = hero.GetItemInSlot(slot);
+            if (!item || item.IsNull()) continue;
+            const name = item.GetName();
+            if (name.indexOf("item_rogue_potion_") !== 0) continue;
+            const stat = name.substring("item_rogue_potion_".length);
+            hero.RemoveItem(item);
+            const modName = "modifier_rogue_attr_" + stat;
+            const existing = hero.FindModifierByName(modName);
+            if (existing) existing.SetStackCount(existing.GetStackCount() + 1);
+            else {
+                const m = hero.AddNewModifier(hero, undefined, modName, {});
+                if (m !== undefined) m.SetStackCount(1);
+            }
+            const bought = this.potionBought[stat] ?? 0;
+            this.potionBought[stat] = bought + 1;
+            if (bought > 0) hero.SetGold(Math.max(0, hero.GetGold() - bought * 25), false);
+            print(`[roguelike] drank ${name} -> ${stat} +2 (#${bought + 1})`);
+        }
     }
 
     private onWaveStart(): void {
@@ -1061,6 +1093,7 @@ export class GameMode {
         this.hazardElapsed = 0;
         this.hazardDelay = 0;
         this.hazardPos = undefined;
+        this.potionBought = {};
         this.upgradeLevels = {};
         this.kills = 0;
         this.wave = 1;
@@ -1148,7 +1181,10 @@ export class GameMode {
         const levels = this.upgradeLevels ?? {};
         for (const def of UPGRADES) {
             const lv = levels[def.id] ?? 0;
-            if (lv > 0) owned.push({ id: def.id, name: def.name, level: lv, rarity: def.rarity, desc: def.desc, icon: def.icon });
+            if (lv > 0) {
+                const eff = upgradeEffectText(def.id, lv);
+                owned.push({ id: def.id, name: def.name, level: lv, rarity: def.rarity, desc: eff + "\n" + def.desc, icon: def.icon, effect: eff });
+            }
         }
         const state: RogueHudState = {
             wave: this.wave,

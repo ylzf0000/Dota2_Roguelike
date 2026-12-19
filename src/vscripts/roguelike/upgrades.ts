@@ -170,3 +170,45 @@ export function findUpgrade(id: string): UpgradeDef | undefined {
     }
     return undefined;
 }
+
+/**
+ * Human-readable summary of the CURRENT effect of an upgrade at a given level
+ * (sent to the HUD "已选强化" list so the player does not have to add it up).
+ */
+export function upgradeEffectText(id: string, lvl: number): string {
+    if (lvl <= 0) return "";
+    const evolved = lvl >= MAX_UPGRADE_LEVEL;
+    switch (id) {
+        case "damage":
+            return "攻击 +" + (lvl * 12 + (evolved ? 30 : 0));
+        case "attackspeed":
+            return "攻速 +" + (lvl * 20 + (evolved ? 40 : 0));
+        case "movespeed":
+            return "移速 +" + (lvl * 20 + (evolved ? 40 : 0));
+        case "health":
+            return "生命 +" + (lvl * 120) + (evolved ? " · 回血+8/s" : "");
+        case "regen":
+            return "回血 +" + (lvl * 4 + (evolved ? 5 : 0)) + "/s";
+        case "armor":
+            return "护甲 +" + (lvl * 3 + (evolved ? 10 : 0)) + (evolved ? " · 魔抗+15%" : "");
+        case "range":
+            return "射程 +" + (lvl * 80 + (evolved ? 150 : 0));
+        case "crit":
+            return "暴击 " + (lvl * 8) + "% · ×" + (evolved ? 300 : 200) + "%";
+        case "lifesteal":
+            return "吸血 " + (lvl * 5 + (evolved ? 5 : 0)) + "%" + (evolved ? " · 击回1%" : "");
+        case "splash":
+            return "溅射 " + (lvl * 25 + (evolved ? 15 : 0)) + "% · " + (evolved ? 400 : 250) + "范围";
+        case "chain":
+            return "每4击 电" + (evolved ? 4 : 2) + "个 · " + Math.round((60 + 35 * lvl) * (evolved ? 1.5 : 1)) + "伤";
+        case "burn":
+            return "点燃 " + (evolved ? 5 : 3) + "s · " + Math.round(16 * lvl * (evolved ? 1.5 : 1)) + "/s";
+        case "unique_shrapnel":
+            return "触发 " + (20 + 3 * (lvl - 1)) + "% · 伤×" + (1 + 0.2 * (lvl - 1)).toFixed(2);
+        case "unique_assassinate":
+            return "触发 " + (20 + 3 * (lvl - 1)) + "% · 伤×" + (1 + 0.2 * (lvl - 1)).toFixed(2);
+        case "unique_split":
+            return "分裂 " + (2 + Math.floor((lvl - 1) / 2)) + "个 · " + Math.round((0.55 + 0.05 * (lvl - 1)) * 100) + "%伤";
+    }
+    return "";
+}
