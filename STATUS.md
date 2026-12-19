@@ -159,3 +159,8 @@
 - **UI 图标**：UpgradeDef.icon（s2r://…）。15 个：damage=items/broadsword；attackspeed=furbolg_enrage_attack_speed；movespeed=items/boots；health=magnus_strength_of_joelrak；regen=health_regen；armor=shredder_reactive_armor；range=sniper_take_aim；crit=giant_wolf_critical_strike；lifesteal=leoric_lifesteal_aura；splash=dragon_knight_splash；chain=harpy_storm_chain_lightning；burn=clinkz_burning_barrage；shrapnel=sniper_shrapnel；assassinate=sniper_assassinate；split=medusa_split_shot。state.upgrades 与 offer options 都带 icon；已选强化行 = 图标(30px)+名字+Lv（.BuildRow/.BuildIcon/.BuildLv，hover 有底色，rarity 颜色）；offer 卡改右边 flow：左 58px 图标 + .CardBody 列。
   - 坑：BuildRow 一开始 width:100% 时整行不显示；改成 BuildList width:100% + BuildRow width:200px 后正常。
 - **A杖魔晶 UI**：NATIVE_UI_ELEMENTS_TO_HIDE 里删掉了 31（DOTA_DEFAULT_UI_AGHANIMS_STATUS）→ 恢复可见。之前是不小心被隐藏的。
+
+### Session 16（2026-12-19，A杖/魔晶 UI 真正恢复）
+- 上一轮只是把 31 从隐藏列表里删掉，但之前调用过 SetDefaultUIEnabled(31,false) 的禁用状态是持久的（不会因为我们不再调用就自动恢复）→ 用户还是看不到。
+- 修：hud.ts 隐藏循环之后**显式** GameUI.SetDefaultUIEnabled(31, true)（注释写明原因）。
+- 验证：eval 给英雄 CreateItem('item_ultimate_scepter',nil,hero) + AddItem → HasScepter()==true → 截图在技能栏与物品栏之间出现了蓝水晶的 Aghanim 状态图标（之前那张截图该位置没有）。没有 A杖/魔晶时该 UI 本来就不显示。

@@ -39,6 +39,10 @@ try {
     for (const id of NATIVE_UI_ELEMENTS_TO_HIDE) {
         GameUI.SetDefaultUIEnabled(id, false);
     }
+    // Earlier builds hid 31 (AGHANIMS_STATUS). A default-UI element that was
+    // disabled once does NOT come back just because we stop disabling it, so
+    // explicitly turn the Scepter / Shard status UI back on.
+    GameUI.SetDefaultUIEnabled(31, true);
 } catch (e) {
     $.Warning("Failed to hide native HUD: " + e);
 }
