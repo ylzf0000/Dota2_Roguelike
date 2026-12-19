@@ -193,8 +193,12 @@ export class modifier_rogue_chain extends BaseModifier {
         if (event.attacker !== parent) return;
         this.attacks += 1;
         if (this.attacks % 4 !== 0) return;
+
         const target = event.target;
-        if (!target || target.IsNull() || !target.IsAlive()) return;
+        if (!target || target.IsNull()) return;
+        // The struck unit may already be dead from the 4th hit itself — use its
+        // last position as the origin of the bounce search anyway.
+        const origin = target.GetAbsOrigin();
 
         const lvl = this.GetStackCount();
         const evolved = lvl >= MAX_LEVEL;
@@ -203,7 +207,7 @@ export class modifier_rogue_chain extends BaseModifier {
 
         const enemies = FindUnitsInRadius(
             parent.GetTeamNumber(),
-            target.GetAbsOrigin(),
+            origin,
             undefined,
             600,
             UnitTargetTeam.ENEMY,
@@ -212,28 +216,51 @@ export class modifier_rogue_chain extends BaseModifier {
             FindOrder.CLOSEST,
             false,
         );
+
+        const heroOrigin = parent.GetAbsOrigin();
         let hits = 0;
+        let from = heroOrigin;
         for (const enemy of enemies) {
             if (enemy === target) continue;
             if (hits >= jumps) break;
             if (!enemy.IsAlive()) continue;
             hits += 1;
-            const fx = ParticleManager.CreateParticle(
-                "particles/units/heroes/hero_zuus/zuus_arc_lightning.vpcf",
-                ParticleAttachment.ABSORIGIN_FOLLOW,
-                enemy,
-            );
-            Timers.CreateTimer(0.35, () => {
-                ParticleManager.DestroyParticle(fx, true);
-                ParticleManager.ReleaseParticleIndex(fx);
-            });
+            const to = enemy.GetAbsOrigin();
+            this.zap(from, to);
             ApplyDamage({
                 victim: enemy,
                 attacker: parent,
                 damage: dmg,
                 damage_type: DamageTypes.MAGICAL,
             });
+            from = to;
         }
+
+        if (hits === 0 && target.IsAlive()) {
+            // Nobody else nearby: the bolt still strikes the primary target.
+            this.zap(heroOrigin, origin);
+            ApplyDamage({
+                victim: target,
+                attacker: parent,
+                damage: dmg,
+                damage_type: DamageTypes.MAGICAL,
+            });
+        }
+    }
+
+    /** Visible lightning arc from one point to another. */
+    private zap(from: Vector, to: Vector): void {
+        const fx = ParticleManager.CreateParticle(
+            "particles/items_fx/chain_lightning.vpcf",
+            ParticleAttachment.WORLDORIGIN,
+            undefined,
+        );
+        ParticleManager.SetParticleControl(fx, 0, Vector(from.x, from.y, from.z + 40));
+        ParticleManager.SetParticleControl(fx, 1, Vector(to.x, to.y, to.z + 40));
+        Timers.CreateTimer(0.6, () => {
+            ParticleManager.DestroyParticle(fx, false);
+            ParticleManager.ReleaseParticleIndex(fx);
+        });
     }
 }
 

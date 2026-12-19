@@ -45,12 +45,16 @@ try {
 
 // The server moves the hero to the centre of the map at run start; a server-side
 // CenterCameraOnUnit does not move the local client camera, so lock it here.
+let lastCameraHero = -1;
 function LockCameraOnHero(): void {
     const playerId = Players.GetLocalPlayer();
     const heroIndex = Players.GetPlayerHeroEntityIndex(playerId);
     if (heroIndex !== undefined && heroIndex !== null && heroIndex >= 0) {
-        GameUI.SetCameraTarget(heroIndex);
-        return;
+        // Re-target when the hero entity changes (OnRestart replaces the hero).
+        if (heroIndex !== lastCameraHero) {
+            lastCameraHero = heroIndex;
+            GameUI.SetCameraTarget(heroIndex);
+        }
     }
     $.Schedule(0.5, LockCameraOnHero);
 }
@@ -111,14 +115,7 @@ function OnState(state: RogueHudState): void {
 
     ($("#WaveLabel") as LabelPanel).text = "" + state.wave;
     ($("#KillsLabel") as LabelPanel).text = "" + state.kills;
-    ($("#LevelLabel") as LabelPanel).text = "" + state.level;
     ($("#TimeLabel") as LabelPanel).text = formatTime(state.time ?? 0);
-
-    const need = Math.max(1, state.xpNeed ?? 1);
-    const pct = Math.max(0, Math.min(100, ((state.xp ?? 0) / need) * 100));
-    const fill = $("#XpFill") as Panel;
-    fill.style.width = pct + "%";
-    ($("#XpLabel") as LabelPanel).text = (state.xp ?? 0) + " / " + need;
 
     // Wave / boss announcements
     if (lastWave > 0 && state.wave > lastWave) {
@@ -141,11 +138,11 @@ function OnState(state: RogueHudState): void {
             "存活 " + formatTime(state.time ?? 0) +
             "  ·  波次 " + state.wave +
             "  ·  击杀 " + state.kills +
-            "  ·  等级 " + state.level;
+            "  ·  英雄等级 " + (state.heroLevel ?? 1);
     } else {
         overlay.AddClass("Hidden");
         // A fresh run: make sure any stale overlay is gone.
-        if (state.wave === 1 && state.kills === 0 && state.level === 1) {
+        if (state.wave === 1 && state.kills === 0) {
             HideOffer();
         }
     }

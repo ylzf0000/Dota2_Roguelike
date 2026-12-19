@@ -28,12 +28,8 @@ interface RogueHudState {
     wave: number;
     /** Enemies killed this run. */
     kills: number;
-    /** Rogue level (not the native Dota hero level). */
-    level: number;
-    /** XP collected toward the next level. */
-    xp: number;
-    /** XP needed to reach the next level. */
-    xpNeed: number;
+    /** Native Dota hero level (shown only on the game-over screen). */
+    heroLevel: number;
     /** Living enemies. */
     alive: number;
     /** 1 while a boss is alive. */

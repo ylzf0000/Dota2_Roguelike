@@ -98,3 +98,12 @@
 - **饰品**：用户确认要的是 **亚达兰封锁舰传说**（Tales of the Ardalan Interdictor）。上一轮换 KV 没生效的原因是 **注释里写了中文**（KV 解析失败 → 回退到旧外观）；改成纯 ASCII 注释后重启生效（紫色科幻装甲 / 等离子枪）。ItemDefs：14971 武器 / 14968 头 / 14970 肩 / 14969 臂 / 14972 背。
 - **验证**：addon_build OK；重启后截图：顶栏只剩 波次/击杀/等级/XP/时间（无金币、无商店按钮），右下原生金币；英雄模型 = Ardalan；F4 原生商店；右键买铁树枝干成功；OnRestart 后 gold=0、物品清空、in0=true、trig=1。
 - 更新 docs 截图（gameplay/shop/upgrade-pick）与 README/AGENTS/STATUS。
+
+### Session 7（2026-12-19，用户反馈 6 条）
+- **1 去迷雾**：configure() 里 mode.SetFogOfWarDisabled(true)（并保留 SetUnseenFogOfWarEnabled(false)）→ 截图确认全图可见。
+- **2 连锁闪电**：实测它其实在触发（每 4 次攻击，Lv1 dmg 95、hits 2/5；ApplyDamage 生效）——只是没有可见特效/常因目标已死提前 return。重写 modifier_rogue_chain：不再要求 target 存活（用其最后的坐标）、改用 particles/items_fx/chain_lightning.vpcf（WORLDORIGIN + 控制点 0=起点 / 1=终点）画闪电弧、**附近没有其他敌人时电击当前目标**（保证始终有伤害反馈）。Precache 换成 chain_lightning.vpcf；升级描述同步。
+- **3 外观混穿**：确认玩家自己装备的饰品（例如 Muh Keen Gun）会叠到英雄身上（死亡日志里可见 machine_gun_charlie 的死亡粒子）。尝试："DisableWearables" "1" → 玩家饰品没了但也听不到 AttachWearables（裸默认模型）→ 已撤回；dota_clientside_wearables 0 无效；当前版本 hero 没有 dota_item_wearable 子实体（GetChildren/FirstMoveChild 只有技能）→ 老 CosmeticLib 不适用。**未解决**。
+- **4 通用商店**：GameRules:SetUseUniversalShopMode(true) → 野外/神秘商店物品也能买。
+- **5 原生经验/等级**：删除 SetCustomXPRequiredToReachNextLevel(999999999) + SetUseCustomHeroLevels(true)（这些把原生等级锁在 1）；删除自建 level/xp/xpNeeded/gainXp，改 checkHeroLevelUp() 每 tick 看 hero:GetLevel()，每升 1 级 pendingOffers += 1 → 三选一。实测 5 杀后 hero level 1→2、XP 285、offering=true、pendingOffers=1、HP 620（升级回血 10%）。OnRestart 改用 PlayerResource:ReplaceHeroWith(0, HERO_NAME, 0, 0) 换新英雄（level 1、XP 0、清技能点）旧英雄 RemoveSelf()；lastHeroLevel = hero:GetLevel()。StartGame 不再 SetAbilityPoints(0)（原生技能点可用）。
+- **6 删除顶栏等级**：去掉 #LevelLabel 的「等级」StatBox 与 #XpBar/#XpFill/#XpLabel（hud.xml + hud.css + hud.ts 的 OnState）；RogueHudState 删 level/xp/xpNeed，加 heroLevel（只在死亡结算里显示「英雄等级」）。顶栏现在只有 波次/击杀/时间。hud.ts 的 fresh-run 判定改为 wave==1 && kills==0。
+- **相机 bug**：OnRestart 用 ReplaceHeroWith 之后英雄实体换了 → LockCameraOnHero 改为每 0.5s 轮询、heroIndex 变了就重设 GameUI.SetCameraTarget（之前只设一次）。

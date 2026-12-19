@@ -23,7 +23,6 @@ const ARENA_HALF = 5000;
 
 interface EnemyInfo {
     unit: CDOTA_BaseNPC;
-    xp: number;
     boss: boolean;
 }
 
@@ -37,8 +36,8 @@ export class GameMode {
     private spawnElapsed = 0;
     private runTime = 0;
     private kills = 0;
-    private level = 1;
-    private xp = 0;
+    /** Native hero level last seen; every increase grants an upgrade pick. */
+    private lastHeroLevel = 1;
     private gameOver = false;
     private started = false;
     private offering = false;
@@ -51,7 +50,7 @@ export class GameMode {
     private autoAttackElapsed = 0;
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
-        PrecacheResource("particle", "particles/units/heroes/hero_zuus/zuus_arc_lightning.vpcf", context);
+        PrecacheResource("particle", "particles/items_fx/chain_lightning.vpcf", context);
     }
 
     public static Activate(this: void) {
@@ -81,14 +80,16 @@ export class GameMode {
         // Force the roguelike hero: no hero-selection screen, no bots.
         mode.SetCustomGameForceHero(HERO_NAME);
         mode.SetFixedRespawnTime(99999);
-        mode.SetUnseenFogOfWarEnabled(false);
 
-        // We run our own XP/level system; keep the native hero at level 1 by making
-        // every native level threshold unreachable.
-        const xpTable: Record<number, number> = {};
-        for (let i = 1; i <= 30; i++) xpTable[i] = 999999999;
-        mode.SetCustomXPRequiredToReachNextLevel(xpTable);
-        mode.SetUseCustomHeroLevels(true);
+        // No fog of war: the whole arena is visible (unseen + shroud fog both off).
+        mode.SetUnseenFogOfWarEnabled(false);
+        mode.SetFogOfWarDisabled(true);
+
+        // Native hero XP/levels are used (kills grant Dota XP, the hero levels up
+        // and every level-up gives a roguelike upgrade pick).
+        // Universal shop mode: every Dota item (incl. side shop / secret shop
+        // items) can be bought from any shop once the hero is in shop range.
+        GameRules.SetUseUniversalShopMode(true);
 
         GameRules.SetCustomGameTeamMaxPlayers(DotaTeam.GOODGUYS, 1);
         GameRules.SetCustomGameTeamMaxPlayers(DotaTeam.BADGUYS, 1);
@@ -139,7 +140,7 @@ export class GameMode {
         CenterCameraOnUnit(PLAYER_ID, hero);
         this.center = hero.GetAbsOrigin();
 
-        hero.SetAbilityPoints(0);
+        this.lastHeroLevel = hero.GetLevel();
         hero.SetGold(0, false);
         if (hero.FindModifierByName("modifier_rogue_base") === undefined) {
             hero.AddNewModifier(hero, undefined, "modifier_rogue_base", {});
@@ -172,6 +173,10 @@ export class GameMode {
 
         // While a level-up choice is open, the arena is frozen (enemies stunned,
         // spawning and wave timer paused).
+        if (this.offering) return;
+
+        // Native hero level-ups (from kill XP) queue roguelike upgrade offers.
+        this.checkHeroLevelUp();
         if (this.offering) return;
 
         this.runTime += TICK;
@@ -271,7 +276,7 @@ export class GameMode {
 
     private spawnBoss(): void {
         const unitName = this.bossUnitForWave(this.wave);
-        this.spawnEnemy(unitName, true, 15 + this.wave);
+        this.spawnEnemy(unitName, true);
     }
 
     private pickUnitType(): string {
@@ -292,8 +297,7 @@ export class GameMode {
 
         for (let i = 0; i < count; i++) {
             const unitName = this.pickUnitType();
-            const xp = unitName === "npc_dota_neutral_gnoll_assassin" ? 2 : 1;
-            this.spawnEnemy(unitName, false, xp);
+            this.spawnEnemy(unitName, false);
         }
     }
 
@@ -313,7 +317,7 @@ export class GameMode {
         return Vector(x, y, origin.z);
     }
 
-    private spawnEnemy(unitName: string, boss: boolean, xp: number): void {
+    private spawnEnemy(unitName: string, boss: boolean): void {
         const hero = this.hero;
         if (!hero) return;
 
@@ -343,7 +347,7 @@ export class GameMode {
             Position: hero.GetAbsOrigin(),
         });
 
-        this.enemies.push({ unit, xp, boss });
+        this.enemies.push({ unit, boss });
         if (boss) this.bossActive = true;
         this.publishState();
     }
@@ -375,7 +379,6 @@ export class GameMode {
             if (info.boss) {
                 hero.Heal(hero.GetMaxHealth() * 0.25, undefined);
             }
-            this.gainXp(info.xp);
         }
 
         this.publishState();
@@ -398,22 +401,19 @@ export class GameMode {
     // XP / levels / upgrade offers
     // ------------------------------------------------------------------
 
-    private xpNeeded(): number {
-        return 3 + this.level * 2;
-    }
-
-    private gainXp(amount: number): void {
-        this.xp += amount;
-        let leveled = false;
-        while (this.xp >= this.xpNeeded()) {
-            this.xp -= this.xpNeeded();
-            this.level += 1;
-            this.pendingOffers += 1;
-            leveled = true;
-        }
-        if (leveled) {
-            const hero = this.hero;
-            if (hero && hero.IsAlive()) hero.Heal(hero.GetMaxHealth() * 0.1, undefined);
+    /**
+     * Native Dota hero levels: kills grant native XP automatically, and every
+     * level the hero gains queues one roguelike upgrade pick (like before, but
+     * driven by the real hero level instead of a custom XP counters).
+     */
+    private checkHeroLevelUp(): void {
+        const hero = this.hero;
+        if (!hero) return;
+        const level = hero.GetLevel();
+        if (level > this.lastHeroLevel) {
+            this.pendingOffers += level - this.lastHeroLevel;
+            this.lastHeroLevel = level;
+            if (hero.IsAlive()) hero.Heal(hero.GetMaxHealth() * 0.1, undefined);
             this.tryOffer();
         }
     }
@@ -567,8 +567,6 @@ export class GameMode {
         this.offeredIds = [];
         this.pendingOffers = 0;
         this.upgradeLevels = {};
-        this.level = 1;
-        this.xp = 0;
         this.kills = 0;
         this.wave = 1;
         this.waveElapsed = 0;
@@ -577,13 +575,18 @@ export class GameMode {
         this.gameOver = false;
         this.lastPublishSecond = -1;
 
-        const hero = this.hero;
-        if (hero && !hero.IsNull()) {
-            for (const def of UPGRADES) hero.RemoveModifierByName(def.modifier);
-            this.removeAllItems(hero);
-            if (!hero.IsAlive()) {
-                hero.RespawnHero(false, false);
-            }
+        const oldHero = this.hero;
+        if (oldHero && !oldHero.IsNull()) {
+            this.removeAllItems(oldHero);
+        }
+
+        // A fresh native hero for the new run: level 1 again, native XP and
+        // ability levels reset (the old hero kept levelling forever otherwise).
+        const hero = PlayerResource.ReplaceHeroWith(PLAYER_ID, HERO_NAME, 0, 0);
+        if (hero !== undefined && hero !== null) {
+            if (oldHero && !oldHero.IsNull()) oldHero.RemoveSelf();
+            this.hero = hero;
+            this.lastHeroLevel = hero.GetLevel();
             FindClearSpaceForUnit(hero, this.center, true);
             CenterCameraOnUnit(PLAYER_ID, hero);
             if (hero.FindModifierByName("modifier_rogue_base") === undefined) {
@@ -630,9 +633,7 @@ export class GameMode {
         const state: RogueHudState = {
             wave: this.wave,
             kills: this.kills,
-            level: this.level,
-            xp: this.xp,
-            xpNeed: this.xpNeeded(),
+            heroLevel: this.hero ? this.hero.GetLevel() : 1,
             alive: this.enemies.length,
             boss: this.bossActive ? 1 : 0,
             gameOver: this.gameOver ? 1 : 0,

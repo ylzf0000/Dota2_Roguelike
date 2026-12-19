@@ -13,13 +13,14 @@
 
 - 单人游玩（当前为本地工具模式 / 自己开房测试），英雄会自动攻击攻击范围内最近的敌人。
 - 右键移动走位（配合射程/移速强化风筝怪群）。
-- 击杀敌人获得经验（同时有 Dota 原生金币赏金）；升级时弹出 **三选一强化卡**（普通 / 稀有 / 史诗），点击卡牌选择。
+- 击杀敌人获得 **Dota 原生经验**（英雄正常升级，每次升级弹出 **三选一强化卡**，普通 / 稀有 / 史诗）和原生金币赏金。
 - 共 12 个强化，每个最高 5 级，**满级触发"进化"**，获得额外效果。
-- 按 **F4** 打开 **Dota 原生装备商店**，**右键**点装备即可直接购买（原生金币、原生价格，见下文「商店与装备」）。
+- 按 **F4** 打开 **Dota 原生装备商店**，**右键**点装备即可直接购买（原生金币、原生价格；已开启「通用商店」，野外/神秘商店的物品也能买，见下文「商店与装备」）。
 - 每 15 秒进入下一波，每 5 波出现一个 Boss（半人马可汗 / 黑暗巨魔军阀 / 极地熊怪冠军轮换）。
-- 死亡后显示结算面板（存活时间 / 波次 / 击杀 / 等级），点击 **再来一局** 重新开始（清空装备与金币）。
-- 屏幕保留 Dota 原生**人物面板**（狙击手头像 / 血蓝 / 技能栏）、**小地图**、**6 格物品栏**和原生金币显示。
-- 狙击手的外观换成了 Dota 饰品套装 **亚达兰封锁舰传说**（Tales of the Ardalan Interdictor，紫色激光弹道，见下文「外观」）。
+- **全图无迷雾**（`SetFogOfWarDisabled(true)`，整张地图可见）。
+- 死亡后显示结算面板（存活时间 / 波次 / 击杀 / 英雄等级），点击 **再来一局** 重新开始（换新英雄：1 级、清空装备与金币）。
+- 屏幕保留 Dota 原生**人物面板**（狙击手头像 / 血蓝 / 技能栏）、**小地图**、**6 格物品栏**和原生金币显示；自绘顶栏只显示 **波次 / 击杀 / 时间**（原来的「等级」和 XP 条已删除）。
+- 狙击手的外观目标为 Dota 饰品套装 **亚达兰封锁舰传说**（Tales of the Ardalan Interdictor，紫色激光弹道，见下文「外观」）。
 
 ## 强化一览
 
@@ -35,7 +36,7 @@
 | 致命 | 稀有 | 暴击率 +8%（200% 伤害） | 暴击伤害 300% |
 | 嗜血 | 史诗 | 攻击吸血 +5% | 再 +5% 吸血，每次攻击额外回复 1% 最大生命 |
 | 分裂 | 史诗 | 攻击溅射 25%（范围 250） | 范围 400，溅射 +15% |
-| 连锁闪电 | 史诗 | 每 4 次攻击电击 2 个敌人（60+35/级） | 电击 4 个目标，伤害 +50% |
+| 连锁闪电 | 史诗 | 每 4 次攻击电击 2 个敌人（60+35/级，带闪电特效） | 电击 4 个目标，伤害 +50%（身边没有其他敌人时电击当前目标） |
 | 灼烧 | 史诗 | 攻击点燃 3 秒（16/秒/级） | 持续 5 秒，伤害 +50% |
 
 ## 商店与装备（Dota 原生商店）
@@ -44,6 +45,7 @@
 - **购买**：在商店里 **右键**点装备图标即可直接购买（和正常游戏一样；左键是加进快速购买）。
 - **金币**就是 Dota 原生金币：击杀小兵 / 野怪 / Boss 按 Dota 的赏金给钱（引擎计算）。我们的自建顶栏不再显示金币——屏幕右下角那个金色数字才是真的。
 - 可买 Dota 的所有装备，**没有**自定义目录/自定义价格/「每件唯一」「最多 6 件」之类的限制；背包就是原生的 6 格 + 背包栏。
+- **通用商店**：`GameRules:SetUseUniversalShopMode(true)` → **野外商店（边路商店）/ 神秘商店的物品也都能在基地商店买到**（只要在商店范围内）。
 - 原生商店**不暂停**战斗（升级三选一仍会暂停）。
 - **再来一局**会移除身上所有装备并把金币清零。
 - 实现要点：地图 vmap 里加了 `ent_dota_shop`（home 商店、team 2、shopkeeper 模型）；`GameMode.setupNativeShop()` 每次开局/重开调用 `SpawnDOTAShopTriggerRadiusApproximate(Vector(0,0,0), 12000)` 铺一个覆盖全场的大商店触发区 → 英雄始终"在商店范围内"，购买直接进背包。`hud.ts` 的隐藏清单放开了 `INVENTORY_SHOP`、`INVENTORY_GOLD`、`INVENTORY_QUICKBUY`、`SHOP_SUGGESTEDITEMS`、`SHOP_COMMONITEMS`。
@@ -51,8 +53,11 @@
 ## 人物 UI、小地图与外观
 
 - **人物 UI / 小地图 / 物品栏**：`src/panorama/hud.ts` 通过 `GameUI.SetDefaultUIEnabled` 只隐藏原生顶栏、击杀信息等，保留 `ACTION_PANEL`（英雄头像/血蓝/技能）、`ACTION_MINIMAP`（小地图）、`INVENTORY_PANEL`/`INVENTORY_ITEMS`（6 格物品栏）以及原生商店/金币/快速购买的 UI。
+- **顶栏**：只显示 波次 / 击杀 / 时间 —— 原来的自绘「等级」与 XP 条（跟原生等级对不上）已删除；等级看原生英雄面板。
+- **升级**：使用 Dota 原生经验/等级。`GameMode.checkHeroLevelUp()` 每 tick 看 `hero:GetLevel()` 是否上升，升 1 级排 1 次三选一强化卡（`pendingOffers`）。`OnRestart` 用 `PlayerResource:ReplaceHeroWith(...)` 换一个新英雄（回到 1 级，清空 XP / 技能等级），并把旧英雄 `RemoveSelf()`。
 - **小地图**：地图刚克隆模板时没有 overview，已用控制台 `dota_minimap_create` 生成 `content/materials/overviews/rogue_arena.{tga,txt,vmat}` 与 `game/resource/overviews/rogue_arena.txt`（`pos_x -8192, pos_y 8192, scale 16`）。如果小地图再次变空白，重新执行 `dota_minimap_create` 并重载地图即可。
-- **狙击手外观**：`game/scripts/npc/npc_heroes_custom.txt` 覆盖 `npc_dota_hero_sniper`，用 `Creature → AttachWearables → ItemDef` 挂上 **亚达兰封锁舰传说 / Tales of the Ardalan Interdictor** 五件套（ItemDef `14971` 武器 / `14968` 头 / `14970` 肩 / `14969` 臂 / `14972` 背）。换套装 = 改这 5 个 ItemDef（`scripts/items/items_game.txt` 里任意狙击手套装）并**重启游戏**（KV 不能热更）。**注意这个 KV 的注释必须是纯 ASCII**——带中文注释会导致整个覆盖不生效（狙击手悄悄变回旧外观）。
+- **狙击手外观**：`game/scripts/npc/npc_heroes_custom.txt` 覆盖 `npc_dota_hero_sniper`，用 `Creature → AttachWearables → ItemDef` 挂上 **亚达兰封锁舰传说 / Tales of the Ardalan Interdictor** 五件套（ItemDef `14971` 武器 / `14968` 头 / `14970` 肩 / `14969` 臂 / `14972` 背）。换套装 = 改这 5 个 ItemDef（`scripts/items/items_game.txt` 里任意狙击手套装）并**重启游戏**（KV 不能热更）。**注意这个 KV 的注释必须是纯 ASCII**——带中文注释会导致整个覆盖不生效。
+- ⚠️ **已知问题（外观混穿）**：Dota 会把**玩家账号自己装备的狙击手饰品**（比如基恩巨枪 Muh Keen Gun）也套到英雄身上，和 KV 的亚达兰混穿。试过 `"DisableWearables" "1"`：玩家饰品没了，但 `AttachWearables` 也不显示（变成裸默认模型）→ 未采用；`dota_clientside_wearables 0` 与老的 CosmeticLib（靠 `dota_item_wearable` 子实体）在当前版本也无效（现在 hero 没有 wearable 子实体）。临时办法：在 Dota 的 装备/兵器库 里把狙击手的自有饰品卸下；根治方案待查。
 
 ## 环境要求
 

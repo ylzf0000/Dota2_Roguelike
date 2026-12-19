@@ -102,7 +102,7 @@ export const UPGRADES: UpgradeDef[] = [
     {
         id: "chain",
         name: "连锁闪电",
-        desc: "每 4 次攻击向 2 个敌人释放闪电（伤害 60+35/级）。满级进化：4 个目标、伤害 +50%。",
+        desc: "每 4 次攻击向 2 个敌人释放闪电（伤害 60+35/级；身边没有其他敌人时电击当前目标）。满级进化：4 个目标、伤害 +50%。",
         maxLevel: MAX_UPGRADE_LEVEL,
         rarity: 2,
         modifier: "modifier_rogue_chain",
