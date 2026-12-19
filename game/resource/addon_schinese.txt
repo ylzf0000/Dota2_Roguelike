@@ -1,0 +1,8 @@
+﻿"lang"
+{
+	"Language"		"schinese"
+	"Tokens"
+	{
+		"addon_game_name"			"Dota 肉鸽幸存者"
+	}
+}

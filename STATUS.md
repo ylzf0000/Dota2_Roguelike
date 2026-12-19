@@ -164,3 +164,11 @@
 - 上一轮只是把 31 从隐藏列表里删掉，但之前调用过 SetDefaultUIEnabled(31,false) 的禁用状态是持久的（不会因为我们不再调用就自动恢复）→ 用户还是看不到。
 - 修：hud.ts 隐藏循环之后**显式** GameUI.SetDefaultUIEnabled(31, true)（注释写明原因）。
 - 验证：eval 给英雄 CreateItem('item_ultimate_scepter',nil,hero) + AddItem → HasScepter()==true → 截图在技能栏与物品栏之间出现了蓝水晶的 Aghanim 状态图标（之前那张截图该位置没有）。没有 A杖/魔晶时该 UI 本来就不显示。
+
+### Session 17（2026-12-19，发布到 Steam 创意工坊）
+- 元数据：game/addoninfo.txt 补 addontitle「Dota 肉鸽幸存者」/addonauthor ylzf0000/addonversion 1.0.0/addonTagline/addonDescription（中文简介）；新增 game/resource/addon_english.txt、ddon_schinese.txt（addon_game_name，UTF-8 BOM）。
+- 封面：docs/workshop/preview.png（1024x768，截图 + 标题/副标题叠字，System.Drawing 生成）。说明文档 docs/workshop/README.md。
+- **发布流程（已成功）**：杀 dota2 → ddon_launch_tools（-tools -addon dota_roguelike）→ 等 hub 加载 → VConsole 命令 ssetbrowser → Asset Browser (Qt 窗口) 工具栏 Steam 图标 → Workshop Manager → [+] → 「创意工坊发布」对话框：标题/描述 UIAutomation ValuePattern 填入，预览图点浏览按钮 → 文件对话框 Ctrl+V 路径 Enter → 选「公开」radio → 提交 → "物品已成功更新至 Steam 创意工坊！"。
+- **结果**：Workshop ID **3858669969**，链接 https://steamcommunity.com/sharedfiles/filedetails/?id=3858669969 ，标题 "Dota 肉鸽幸存者 — Sniper Roguelike"，公开，文件 ~4.33MB，preview_url 正常。Steam Web API GetPublishedFileDetails 确认 result=1 visibility=0。
+- 抓图坑：Qt 窗口（class Qt5152QWindowIcon，Asset Browser / Workshop Manager / 创意工坊发布）不是 SDL_app；PowerShell 必须 SetProcessDPIAware 才能拿对窗口坐标（否则 rect 会被 /1.5）。窗口比屏幕高时用 UIA（InvokePattern/ValuePattern）避免点不到。
+- 发布生成的 game/dota_addons/vpks/3858669969/ 不在本仓库内（在 Dota 安装目录）。

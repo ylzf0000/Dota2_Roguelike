@@ -1,9 +1,14 @@
 "AddonInfo"
 {
-	"maps"                                      "rogue_arena"
-	"IsPlayable"                                "1"
+	"addontitle"				"Dota 肉鸽幸存者"
+	"addonauthor"				"ylzf0000"
+	"addonversion"			"1.0.0"
+	"addonTagline"			"一个人一把狙，杀穿无尽怪潮！"
+	"addonDescription"		"类《吸血鬼幸存者》的 Dota 2 动作肉鸽：狙击手自动开火，把一波怪全部杀光才能进入下一波。每波结束右侧三选一强化（不暂停游戏），12 种常规强化可升 5 级并满级「进化」；开局还能三选一独特强化：散弹 / 暗杀 / 分裂箭。击杀获得原生经验与金币，F4 打开 Dota 原生商店（右键直接购买装备）。每 5 波 BOSS 来袭，波次越深怪越强、越密。支持原生英雄技能、天赋、A杖与魔晶。 / A Vampire-Survivors-style action roguelike in Dota 2: play Sniper, auto-attack, clear every creep of a wave to advance, pick one of three upgrades (with evolutions) after each wave, draft a unique at the start (Shrapnel / Assassinate / Split Shot), earn native XP & gold, and buy items in the native Dota shop (F4). A boss every 5 waves."
+	"maps"					"rogue_arena"
+	"IsPlayable"				"1"
 	"rogue_arena"
 	{
-		"MaxPlayers"                                "10"
+		"MaxPlayers"		"10"
 	}
 }
