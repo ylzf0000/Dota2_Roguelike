@@ -36,7 +36,7 @@ export const UPGRADES: UpgradeDef[] = [
         id: "attackspeed",
         icon: "s2r://panorama/images/spellicons/furbolg_enrage_attack_speed_png.vtex",
         name: "迅捷",
-        desc: "攻击速度 +20/级。满级进化：再 +40 攻击速度。",
+        desc: "攻击速度 +20/级。满级进化：再 +40 攻击速度，并突破攻速上限。",
         maxLevel: MAX_UPGRADE_LEVEL,
         rarity: 0,
         modifier: "modifier_rogue_attackspeed",
@@ -45,7 +45,7 @@ export const UPGRADES: UpgradeDef[] = [
         id: "movespeed",
         icon: "s2r://panorama/images/items/boots_png.vtex",
         name: "疾风",
-        desc: "移动速度 +20/级。满级进化：再 +40 移动速度。",
+        desc: "移动速度 +20/级。满级进化：再 +40 移动速度，并突破移速上限。",
         maxLevel: MAX_UPGRADE_LEVEL,
         rarity: 0,
         modifier: "modifier_rogue_movespeed",
@@ -182,9 +182,9 @@ export function upgradeEffectText(id: string, lvl: number): string {
         case "damage":
             return "攻击 +" + (lvl * 12 + (evolved ? 30 : 0));
         case "attackspeed":
-            return "攻速 +" + (lvl * 20 + (evolved ? 40 : 0));
+            return "攻速 +" + (lvl * 20 + (evolved ? 40 : 0)) + (evolved ? " · 破上限" : "");
         case "movespeed":
-            return "移速 +" + (lvl * 20 + (evolved ? 40 : 0));
+            return "移速 +" + (lvl * 20 + (evolved ? 40 : 0)) + (evolved ? " · 破上限" : "");
         case "health":
             return "生命 +" + (lvl * 120) + (evolved ? " · 回血+8/s" : "");
         case "regen":

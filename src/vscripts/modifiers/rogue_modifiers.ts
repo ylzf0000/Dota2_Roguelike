@@ -20,20 +20,32 @@ export class modifier_rogue_damage extends BaseModifier {
 @registerModifier()
 export class modifier_rogue_attackspeed extends BaseModifier {
     IsHidden(): boolean { return true; }
-    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ATTACKSPEED_BONUS_CONSTANT]; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [ModifierFunction.ATTACKSPEED_BONUS_CONSTANT, ModifierFunction.IGNORE_ATTACKSPEED_LIMIT];
+    }
     GetModifierAttackSpeedBonus_Constant(): number {
         const lvl = this.GetStackCount();
         return lvl * 20 + (lvl >= MAX_LEVEL ? 40 : 0);
+    }
+    /** 满级进化 → 突破 Dota 的 700 攻速硬上限。 */
+    GetModifierAttackSpeed_Limit(): number {
+        return this.GetStackCount() >= MAX_LEVEL ? 1 : 0;
     }
 }
 
 @registerModifier()
 export class modifier_rogue_movespeed extends BaseModifier {
     IsHidden(): boolean { return true; }
-    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.MOVESPEED_BONUS_CONSTANT]; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [ModifierFunction.MOVESPEED_BONUS_CONSTANT, ModifierFunction.IGNORE_MOVESPEED_LIMIT];
+    }
     GetModifierMoveSpeedBonus_Constant(): number {
         const lvl = this.GetStackCount();
         return lvl * 20 + (lvl >= MAX_LEVEL ? 40 : 0);
+    }
+    /** 满级进化 → 突破 Dota 的 550 移速硬上限。 */
+    GetModifierIgnoreMovespeedLimit(): 0 | 1 {
+        return this.GetStackCount() >= MAX_LEVEL ? 1 : 0;
     }
 }
 

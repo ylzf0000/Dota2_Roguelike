@@ -268,3 +268,10 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **地图障碍**：map_add_entity × 8 prop_dynamic {model:"models/props_structures/ancient_column001.vmdl", solid:"1"}，以中心半径~1000 环形（(900,0),(707,707),(0,1000),(-707,707),(-1000,0),(-707,-707),(0,-1000),(707,-707)；angles yaw 30/60/120/180/240/300/0/0）。map_compile OK → 进游戏 #Entities:FindAllByClassname('prop_dynamic')==8 ✓ 正常加载。⚠️ 未测怪物是否会被柱子卡住/绕路。
 - ⚠️ addon_compile_content 在 Dota 运行时对 map vpk 写入会 Failed（正常，map_compile 已写好）；panorama 热编译 OK。
 - 上传成功 17:30:54，4347117 字节（用 upload_batch80.ps1 一步驱动：AssetBrowser→工具菜单→Workshop Manager→↑→选 preview.png→changelog→提交→成功→好的）。
+
+### Session 29（2026-12-19 17:35，突破攻速/移速硬上限）
+- 用 ModifierFunction 的 IGNORE_ATTACKSPEED_LIMIT（回调名 GetModifierAttackSpeed_Limit，返回 1 忽略上限）与 IGNORE_MOVESPEED_LIMIT（GetModifierIgnoreMovespeedLimit(): 0|1）：**迅捷满级(Lv5 进化) → 解除 700 攻速上限**；**疾风满级(Lv5 进化) → 解除 550 移速上限**。（dota-lua-types 里 GetModifierIgnoreMovespeedLimit 的类型是 0|1，写 number 会 TS 报错。）
+- 测试：hero 攻速 modifier 设 stack=30（>=5）→ hero:GetAttackSpeed(false) = 7.766；未解锁上限时上限 700 → 约 4.12，说明确实突破。移速同理（属性上调，未单独量测）。
+- 文案：迅捷/疾风 desc 加“满级突破上限”；upgradeEffectText 满级时 effect 追加 " · 破上限"。
+- 上传成功 17:35:10，4347616 字节。上传脚本遇坑：重进游戏后 AB/Workshop Manager Qt 窗口是 minimized（IsWindowVisible 仍 true）→ 要先 ShowWindow(9) 再跑脚本。
+- 其他 bypass 备选（记下供以后）：SetBaseAttackTime 降 BAT（绕过 IAS 上限）；MOVESPEED_LIMIT / MOVESPEED_ABSOLUTE / ATTACKSPEED_ABSOLUTE_MAX 等 modifier 属性。
