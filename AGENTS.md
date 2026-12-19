@@ -215,3 +215,6 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - UpgradeDef.icon（s2r 图标）→ 已选强化行与 offer 卡显示图标。
 - 31 = AGHANIMS_STATUS 取消隐藏（A杖/魔晶 UI 可见）。
 
+
+- **【Session 25 关键坑】游廊(非 tools)的 Lua 没有 debug 库**：TSTL sourceMapTraceback 生成的 debug.getinfo 会让 addon_game_mode.lua 直接报 attempt to index global 'debug' 而整个不加载（tools 模式有 debug，所以 tools 测试正常！）。已设 tsconfig tstl.sourceMapTraceback=false + src/vscripts/safe_debug.ts 最小替身（getinfo 'S' 返回 source=modifiers/rogue_modifiers.lua 供 getFileScope 用）。改 Panorama 后记得 addon_compile_content；上传对话框若报错误代码2，检查预览图片是否为空（要重新选 preview.png）。
+

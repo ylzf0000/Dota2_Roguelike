@@ -226,3 +226,16 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 处理：UIA 调空名字的按钮（浏览）→ 弹「选择图片」文件对话框 (#32770) → Set-Clipboard preview 绝对路径 + SendKeys ^v {ENTER} → 预览图回来 → 点「提交」→ 这次成功。
 - staging: game\dota_addons\vpks\3858675797\3858675797.vpk 16:34:12, 4335024 字节；API time_updated=1797666072。验证 staging vpk 的 hud.vxml_c 含 "BOOT"、hud.vjs_c 含 boot。Steam 下载副本会稍后更新。
 - 待用户：从 Steam 重启 Dota → 游廊 v2 → 看屏幕顶部中间黄色字：BOOT ok=1 / BOOT ok=0 <err> / BOOT: no signal。
+
+### Session 25（2026-12-19 16:45，**根因找到并修复：游廊(非 tools) Lua 沙箱没有 debug 库**）
+- BOOT 文字终于显示：BOOT ok=0 ...3858675797.vpk:scripts\vscripts\addon_game_mode.lua:9: attempt to index global 'debug' (a nil value)。
+- 根因：TSTL 的 sourceMapTraceback 在每个模块顶部生成 __TS__SourceMapTraceBack(debug.getinfo(1).short_src, {...})；**Workshop Tools 模式有 debug 库，游廊(非 tools)没有** → 加载 addon_game_mode.lua 第 1 行就炸 → 整个 gamemode 不加载（所以 tools 测试永远正常、游廊永远不行！）。另外 dota_ts_adapter 的 getFileScope 用 debug.getinfo、timers 用 debug.traceback。
+- 修复：
+  1. src/vscripts/tsconfig.json tstl "sourceMapTraceback": false（全模块不再生成 debug 调用）
+  2. 新增 src/vscripts/safe_debug.ts（/** @noSelfInFile */，注意 TSTL 默认给函数加 self！）：当 debug == nil 时装一个最小 debug 替身 —— getinfo(level,"S") 返回 {what:"main", source:"@scripts/vscripts/modifiers/rogue_modifiers.lua"}（供 dota_ts_adapter.getFileScope → LinkLuaModifier 文件名，全部 @registerModifier 都在 rogue_modifiers.ts）、traceback 返回字符串；"f" 查询返回 nil。debug 存在(tools)时不动。
+  3. addon_game_mode.ts 第一行 import "./safe_debug";
+  4. 重新 build → 编译产物已无顶层 debug 调用；重新上传（dialog 选 preview.png！否则错误码2）→ 成功（staging 16:39:14, 4314422 字节）。
+- 验证：**把本地 addon 改名 + tools 以无 -addon 启动 + 控制台 dota_launch_custom_game 3858675797 rogue_arena → eval：started=true, hero=npc_dota_hero_sniper, wave1, state=10** ✓（这正是游廊同款环境：没 debug）。
+  - 注意：tools 用 -addon dota_roguelike 同时挂本地 + 工坊同名 addon 时，会出现 started=false / hero=nil 的怪状态（测试干扰，不是玩家路径）。
+- 仍需：让用户从 Steam 重启 Dota → 游廊 v2 确认。看到 BOOT ok=1（小字在顶部中间）即成功；之后可清掉 BOOT 诊断（去掉 manual pcall 包装 + BootLabel）。
+- 目前 game/scripts/vscripts/addon_game_mode.lua 是**手工 pcall 包装**（build 会覆盖）。
