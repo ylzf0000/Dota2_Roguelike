@@ -14,6 +14,8 @@ interface CustomGameEventDeclarations {
     rogue_restart: RogueRestartEvent;
     /** HUD 的属性药水按钮 → server. */
     rogue_buy_potion: RogueBuyPotionEvent;
+    /** server → HUD：短提示（横幅），例如秘典卷轴升了哪个强化。 */
+    rogue_toast: RogueToastEvent;
 }
 
 // Custom net tables
@@ -96,4 +98,8 @@ interface RogueRestartEvent {}
 interface RogueBuyPotionEvent {
     /** "str" | "agi" | "int" */
     stat: string;
+}
+
+interface RogueToastEvent {
+    text: string;
 }

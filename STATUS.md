@@ -292,3 +292,11 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
   - 自带技能：GameMode 新监听 entity_hurt（event.entindex_attacker==hero && inflictor CDOTABaseAbility.GetAbilityName()=="sniper_assassinate"，0.4s 去抖 lastAssassinateAoe）→ 以 victim 为中心 550 范围同 event.damage 伤害（MAGICAL）+ 粒子。print [roguelike] assassinate AOE dmg=...
   - upgradeEffectText case → "暗杀范围化 · 550 半径 · 同等伤害"。用 equire('roguelike.upgrades').findUpgrade(nil,'assassinate_aoe') + applyUpgrade 验证 modifier 已挂上 ✓（未在真实战斗里验证 entity_hurt 触发路径——等用户反馈）。
 - 上传成功 17:47:03，4358748 字节（succ 窗口 15s 后才出现，脚本没等到但我手动查到并点掉了）。
+
+### Session 32（2026-12-19 18:0x，解锁镜头 + 秘典卷轴提示 + 落雷区特效改闪电；移速复核）
+- 取消镜头锁定：hud.ts 删除 LockCameraOnHero/SetCameraTarget 轮询；gamemode.ts 删除 3 处 CenterCameraOnUnit(PLAYER_ID, hero) → 玩家可自由移动视野。
+- 秘典卷轴：新增事件 ogue_toast {text}（events.d.ts）；applyBossReward reward_scroll 分支 → this.toast("秘典卷轴：<名> LvX → LvY")（无可升→"+300 金币"）；hud.ts GameEvents.Subscribe("rogue_toast", data=>ShowBanner(data.text,false))。
+- #4 "没学散弹也触发被动散弹": 其实是落雷区预警借用了 sniper_shrapnel.vpcf。已换成 8 道从天而降的 chain_lightning（每 0.2s 一道，1.6s）。
+- #1 移速复核（dev eval）：加 modifier_rogue_movespeed stack4 → GetMoveSpeedModifier(285)=365；stack5 → 425；onHeroDeath→revive 后 modifier 仍 stack5、425。**我这边测是正常生效的**，没找到"没加到面板"的代码问题。等用户再确认（也许截图是刚升级瞬间？）。
+- #5 药水：原生商店显示自定义物品做不到（之前试过 ItemPurchasable 等都不列出）。暂保留 HUD 面板（用户嫌丑，待改）。
+- 上传成功（同条目），changelog 写了上述改动。

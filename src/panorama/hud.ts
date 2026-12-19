@@ -47,23 +47,8 @@ try {
     $.Warning("Failed to hide native HUD: " + e);
 }
 
-// The server moves the hero to the centre of the map at run start; a server-side
-// CenterCameraOnUnit does not move the local client camera, so lock it here.
-let lastCameraHero = -1;
-function LockCameraOnHero(): void {
-    const playerId = Players.GetLocalPlayer();
-    const heroIndex = Players.GetPlayerHeroEntityIndex(playerId);
-    if (heroIndex !== undefined && heroIndex !== null && heroIndex >= 0) {
-        // Re-target when the hero entity changes (OnRestart replaces the hero).
-        if (heroIndex !== lastCameraHero) {
-            lastCameraHero = heroIndex;
-            GameUI.SetCameraTarget(heroIndex);
-        }
-    }
-    $.Schedule(0.5, LockCameraOnHero);
-}
-
-LockCameraOnHero();
+// Camera is NOT locked anymore: the player can move the view freely
+// (edge-pan / drag / arrow keys). We no longer call GameUI.SetCameraTarget.
 
 function toArray<T>(obj: Record<number, T> | undefined): T[] {
     const result: T[] = [];
@@ -338,6 +323,10 @@ const initialState = CustomNetTables.GetTableValue("rogue_hud", "state");
 if (initialState) {
     OnState(initialState as RogueHudState);
 }
+
+GameEvents.Subscribe("rogue_toast", data => {
+    ShowBanner(data.text, false);
+});
 
 GameEvents.Subscribe("rogue_offer", data => {
     ShowOffer(data);

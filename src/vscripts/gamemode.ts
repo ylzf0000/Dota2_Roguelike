@@ -225,7 +225,6 @@ export class GameMode {
 
         // Bring the hero to the middle of the flat template map and focus the camera.
         FindClearSpaceForUnit(hero, Vector(0, 0, 0), true);
-        CenterCameraOnUnit(PLAYER_ID, hero);
         this.center = hero.GetAbsOrigin();
 
         this.lastHeroLevel = hero.GetLevel();
@@ -455,16 +454,24 @@ export class GameMode {
         const r = 220 + Math.random() * 420;
         this.hazardPos = Vector(hp.x + Math.cos(ang) * r, hp.y + Math.sin(ang) * r, hp.z);
         this.hazardDelay = 1.6;
-        const warn = ParticleManager.CreateParticle(
-            "particles/units/heroes/hero_sniper/sniper_shrapnel.vpcf",
-            ParticleAttachment.WORLDORIGIN,
-            undefined,
-        );
-        ParticleManager.SetParticleControl(warn, 0, this.hazardPos);
-        Timers.CreateTimer(2.2, () => {
-            ParticleManager.DestroyParticle(warn, false);
-            ParticleManager.ReleaseParticleIndex(warn);
-        });
+        // NOTE: 之前用了 sniper_shrapnel.vpcf 当预警 → 玩家以为是“没学散弹也触发了被动散弹”。
+        // 现在改用从天而降的闪电束预警（每 0.2s 一道，1.6s 共 8 道）。
+        const spot = this.hazardPos;
+        for (let i = 0; i < 8; i++) {
+            Timers.CreateTimer(i * 0.2, () => {
+                const warn = ParticleManager.CreateParticle(
+                    "particles/items_fx/chain_lightning.vpcf",
+                    ParticleAttachment.WORLDORIGIN,
+                    undefined,
+                );
+                ParticleManager.SetParticleControl(warn, 0, Vector(spot.x, spot.y, spot.z + 900));
+                ParticleManager.SetParticleControl(warn, 1, spot);
+                Timers.CreateTimer(0.4, () => {
+                    ParticleManager.DestroyParticle(warn, false);
+                    ParticleManager.ReleaseParticleIndex(warn);
+                });
+            });
+        }
         print("[roguelike] hazard telegraph");
     }
 
@@ -1052,13 +1059,21 @@ export class GameMode {
                 this.upgradeLevels[pick.id] = next;
                 this.applyUpgrade(pick, next);
                 print(`[roguelike] reward scroll -> ${pick.id} Lv${next}`);
+                this.toast(`秘典卷轴：${pick.name} Lv${next - 1} → Lv${next}`);
             } else {
                 hero.SetGold(hero.GetGold() + 300, false);
+                this.toast("秘典卷轴：已没有可升级的强化，+300 金币");
             }
         } else if (id === "reward_life") this.lives = Math.min(MAX_LIVES, this.lives + 1);
         else if (id === "reward_gold") hero.SetGold(hero.GetGold() + 500, false);
         print(`[roguelike] boss reward ${id}`);
         this.publishState();
+    }
+
+    /** 给玩家弹一条 HUD 横幅提示。 */
+    private toast(text: string): void {
+        const player = PlayerResource.GetPlayer(PLAYER_ID);
+        if (player) CustomGameEventManager.Send_ServerToPlayer(player, "rogue_toast", { text });
     }
 
     private applyUpgrade(def: UpgradeDef, level: number): void {
@@ -1126,7 +1141,6 @@ export class GameMode {
 
         hero.RespawnHero(false, false);
         FindClearSpaceForUnit(hero, this.center, true);
-        CenterCameraOnUnit(PLAYER_ID, hero);
         hero.SetHealth(hero.GetMaxHealth());
         hero.SetMana(hero.GetMaxMana());
 
@@ -1197,7 +1211,6 @@ export class GameMode {
             this.hero = hero;
             this.lastHeroLevel = hero.GetLevel();
             FindClearSpaceForUnit(hero, this.center, true);
-            CenterCameraOnUnit(PLAYER_ID, hero);
             if (hero.FindModifierByName("modifier_rogue_base") === undefined) {
                 hero.AddNewModifier(hero, undefined, "modifier_rogue_base", {});
             }
