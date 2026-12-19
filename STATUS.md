@@ -187,3 +187,12 @@
 - 改：game/resource/addon_schinese.txt addon_game_name → "Dota 肉鸽幸存者 v2"；ddon_english.txt → "Dota Roguelike Survivors v2"；game/addoninfo.txt addontitle → "Dota 肉鸽幸存者 v2"、addonversion → 1.0.1。工坊标题改成 "Dota 肉鸽幸存者 v2 — Sniper Roguelike"。
 - 用 Workshop Manager 选中 3858675797 → ↑ → 改标题/更新日志 → 提交 → 成功（这次「原地更新」成功了，ID 不变！）Steam API: title v2, updated, visibility 0, size 4333817。说明之前 error 2 确实只是会话没就绪，等一会再提交就好了。
 - **自动化测试**：在 tools 模式下（有 VConsole）执行 disconnect → dota_launch_custom_game 3858675797 rogue_arena → 日志出现 Roguelike HUD loaded / [roguelike] native shop setup: shops=1 / [roguelike] run started；eval: started=true wave2 kills15 offering=true level3 → 证明工坊 5797 包能正常加载并刷怪/给强化（运行后 dota 进程重启为非 tools（pid 变化，vconsole 关闭））。
+
+### Session 20（2026-12-19，游廊版依旧不加载 — addoninfo 改 KV3 再试）
+- 用户确认进的是 v2（截图：游廊页标题 v2、订阅 1 人），游戏内仍是随机英雄（风暴之灵）、无刷怪无强化。
+- 复核 v2 工坊包：VPK 里 gamemode.lua 存在、require("gamemode") 正确。
+- 试验：把本地 addon 目录临时改名（dota_addons\dota_roguelike → _OFF）后，-tools 无 -addon 启动 → 控制台 dota_launch_custom_game 3858675797 rogue_arena → 日志仍有 [roguelike] run started & eval started=true wave2 offering=true。说明**工坊包本身在 tools 模式 OK**，问题只在非 tools 的游廊启动流程。
+- 对比能正常玩的工坊自定义游戏（1983429858 福佑大乱斗）的 addoninfo：它是 **KV3** 格式：maps 数组、DefaultMap、map_options=[{map=...}]、MinPlayers/MaxPlayers 等；我们的还是老 KV1。→ 把 game/addoninfo.txt 改写成同样的 KV3 schema（maps=rogue_arena, DefaultMap=rogue_arena, map_options…, MinPlayers 1, MaxPlayers 1, TeamCount -1 等）。
+- 重新上传：还是先「发布错误 错误代码 2」，等约 25s 再点提交 → 成功（size 4333277, updated 1797663175, 标题 v2）。更新日志："改用 KV3 格式 addoninfo…"。
+- 待用户验证游廊进 v2 是否正常。
+- 另试过：InitLogFile/AppendToLogFile 在 eval 里调用但没找到输出文件；Dota Lua 里 io/os 为 nil；非 tools 进程 -vconport 29000 不监听；dota_launch_custom_game 必须带 map 参数。
