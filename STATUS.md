@@ -423,7 +423,7 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 最值得学：①数值/文案/标签数据驱动；②先定义战斗语义（「普通攻击 / 攻击命中 / 技能命中 / 控制」FAQ + attack context 符号）；③机制型构筑（条件/叠层/任务/转化/赌注/换福佑）而不是纯数值；④重抽（有代价）+ 品质真权重 + 标签 + 图鉴；⑤按功能拆模块、测试、debug source map。
 - 读代码发现、已在同一 Session 修掉的问题：`rarity` 只上色不参与权重；数值/文案三处重复；分裂箭 `PerformAttack` + 手动 replay 双触发；`lastHeroLevel`、`freezeEnemies`、药水 HUD 事件/字段的死代码；README/AGENTS 旧规则。
 
-**P0–P2 已实现（未上传工坊）**
+**P0–P2 已实现（已按用户授权上传工坊）**
 - **P0 单源/规则**：新增 `src/vscripts/roguelike/upgrade_values.ts`（仅此处写数值）；`upgrades.ts` 改为 `descTemplate + {占位符}` + `tags`，`upgradeDesc(id,lvl)` 统一渲染；modifier 全部 `upgradeNumbers()` 取值。质量权重 `RARITY_WEIGHTS=[5,3,2]`（`draft.ts`）。`docs/rules.md` + HUD「规则」overlay（普通攻击 / 攻击命中 / 触发类 / 分裂箭 / 任务 / 重抽 / 品质 / 词条）；`docs/rules.md` 在游戏内精简显示。
 - **P1 攻击上下文**：`roguelike/attack_context.ts`（`runSplitArrow / isSplitArrow / attackDamageFor`）。`modifier_rogue_u_split` 现在对每支箭只调用一次 `PerformAttack(fakeAttack=true)`（触发攻击特效 + 其余 OnAttackLanded 一次），不再手动 replay；`ApplyDamage(splitDmg)` 补真实 55%+ 箭伤；上下文禁止递归分裂、只认普通攻击的「连击专注」不叠层、吸血/溅射按真实箭伤、暴击不在 split 里重新掷骰。实测：一次主攻击后 focus=1（未加层），chain.attacks 仅 +2（主目标+1 个分裂目标各一次，不是双倍），B 掉 550→512≈55%。
 - **P1 5 个机制型强化**（共 21 个：17 常规 + 3 独特 + 范围处决）：`focus` 连击专注（同目标最多 8 层，+2%/层/级，换目标/3s 清零，普通攻击 only）；`last_stand` 背水一战（<40% 血：攻速 +10/级，承伤 -(10+2×级)%）；`hunter_quest` 猎杀本能（任务 30 杀 → 攻击+30、攻速+20、回 15% 血；build 面板实时 `x/30 ✓`）；`proc_mastery` 触发专精（+20%/级，所有 proc 伤害过 `scaleProcDamage`）；`crit_convert` 暴击转化（每 1% 暴击率 +1% 暴击伤害/级，写入 crit modifier）。
@@ -437,4 +437,5 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - Dota 实机（MCP）：全新重启后 opening 0.5s 内出现且不再被 OnState 的 fresh-run `HideOffer` 误判隐藏（已删那行）；截图确认标签、重抽按钮、规则、图鉴、飘字(73)、build 列表/任务进度。
 - eval 数字：last_stand 低血 AS 1.366→1.466、incoming -12、AS +10，恢复后回 1.366；focus 连击 1→2→换目标回 1；crit lvl5 + crit_convert5 的 crit 返回 3.8（原 3.0，+40% 机会×2%）；hunter 30 杀回 15% 血（400→505）、+30 攻 +20 速；proc_mastery Lv1 把 100 变 120；horde/quota 与 omen 属性走参数。
 - 踩坑：last_stand 首次测试在 attach/detach 瞬间的 stat 回调里遇到 `GetParent()` 非 nil 但 `IsAlive` 方法为 nil → `isLow()` 已加 `IsAlive/IsNull` 存在性 guard，reapply 后无报错；HUD 旧 `if (wave===1&&kills===0) HideOffer()` 与 0.5s opening 冲突 → 删掉，offer 生命周期归 server。
-- 未做（后续）：reroll 按钮的真实鼠标点击（服务端 `OnReroll` 已 eval 测过 free→100金；按钮在截图可见）；本地历史/成就；更多敌人/英雄。**没有上传工坊**。
+- 未做（后续）：reroll 按钮的真实鼠标点击（服务端 `OnReroll` 已 eval 测过 free→100金；按钮在截图可见）；本地历史/成就；更多敌人/英雄。
+- **20:10 用户说「可以发布地图了」后已上传**（Workshop `3858675797`）：标题改为 `Dota 肉鸽幸存者 — Sniper Roguelike`（去掉 v2），描述更新为 21 强化 + 词条 + 重抽版，changelog = Session 50 更新；重新选了 `docs/workshop/preview.png`；成功弹窗「物品已成功更新至 Steam 创意工坊！」；`publish_data.txt` title 新、`publish_time` 20:10:31（本地）、vpk 4,436,277 bytes；Steam Web API 查到 `title` 新、time_updated 20:10:45、visibility 0、file_size 4,436,470。addonversion→1.0.3。**未创建新条目**。

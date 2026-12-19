@@ -226,7 +226,7 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - 最新未发布状态详见 STATUS.md Session 37–49；工坊上次上传是 session 36（shops.txt 版）。
 - 待验证：ability_rogue_bolt 隐藏技能追踪弹、分裂箭 PerformAttack 攻击特效（未测）；属性面板绿字问题未解决。
 
-## Session 50 —— 福佑大乱斗研读 + P0–P2 实现（最新，未上传工坊）
+## Session 50 —— 福佑大乱斗研读 + P0–P2 实现（最新；已获用户授权上传工坊 3858675797）
 - 研读报告：[docs/studies/bless-aram-1983429858.md](docs/studies/bless-aram-1983429858.md)。参考全量目录 `C:\Users\84978\.dota2-workshop-mcp\reflib\items\1983429858\full\`（968 文本；793 Lua 中 468 加密、325 明文）。速记：736 福佑、405 占位符、147 bless modifier、22 通用模板、22 随机事件、36 符文。
 - **规则/数值权威**：[docs/rules.md](docs/rules.md) + `src/vscripts/roguelike/upgrade_values.ts`（数值唯一来源；`upgrades.ts` 的 `descTemplate` 用 `{占位符}` + tags）。**不要**再往 desc 里写死数字。
 - **当前强化** 21 个 = 17 常规 + 3 独特 + 范围处决；新增 `focus`（连击叠层）、`last_stand`（<40% 血条件）、`hunter_quest`（30 杀任务）、`proc_mastery`（触发类 +20%/级）、`crit_convert`（暴击率转暴伤）。稀有度权重 5/3/2（`draft.ts`）；每局 1 次免费重抽（`getRerollCost` 之后 100 金；仅 upgrade/boss 草稿）；10 条每局词条（`run_events.ts`，`modifier_rogue_omen`）。
@@ -235,3 +235,4 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - **新文件**：`roguelike/{upgrade_values,draft,rng,run_events,attack_context}.ts`；`tests/{tsconfig.json,upgrades.test.cjs}`（`npm test` 9/9，已加 CI）；`docs/rules.md`。`doc/studies` 报告。
 - **验证**：build OK；实机截图验过 tags/重抽按钮/规则/图鉴/飘字；eval 验过 last_stand、focus 层数、crit_convert 3.8、hunter_quest 400→505、proc_mastery 100→120。seed 用 `GetSystemTimeMS()`。
 - **踩坑**：last_stand 的 stat 回调在 attach 瞬间可能拿到 `GetParent()` 非 nil 但无 `IsAlive` 方法 → `isLow()` 有存在性 guard；HUD 原来的 `if (wave===1&&kills===0) HideOffer()` 会误杀 0.5s 开的 opening 草稿 → 已删，offer 生命周期归 server；`mcp_eval` 仍要短（>约 700 字符会被丢）。
+- **20:10 已上传**（用户下令后）：Workshop Manager → Re-Upload；UIA set 标题（去掉 v2）/描述/changelog → 预览文件按钮选 `docs/workshop/preview.png`（必须重选）→ 提交 → 成功窗「物品已成功更新至 Steam 创意工坊！」。`publish_data.txt` + Steam API 均确认 title 新、time 20:10:45、公开。addoninfo version 1.0.3。**以后仍要先问用户才能上传**。

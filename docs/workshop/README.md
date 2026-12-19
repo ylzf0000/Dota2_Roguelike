@@ -2,10 +2,11 @@
 
 - **Workshop ID**: `3858675797`
 - **链接**: https://steamcommunity.com/sharedfiles/filedetails/?id=3858675797
-- **标题**: Dota 肉鸽幸存者 v2 — Sniper Roguelike
+- **标题**: Dota 肉鸽幸存者 — Sniper Roguelike
 - **可见性**: 公开
-- **发布**: 2026-12-19 13:34（本地时间）
-- **大小**: ≈4.3 MB
+- **首次发布**: 2026-12-19 13:34（本地时间）
+- **最近更新（addonversion 1.0.3 / Session 50）**: 2026-12-19 20:10:31（本地时间）
+- **大小**: ≈4.44 MB（4,436,277 bytes）
 
 ## 发布材料
 - `game/addoninfo.txt` — addontitle / addonauthor / addonversion / addonTagline / addonDescription
@@ -17,6 +18,8 @@
 2. 启动 Workshop Tools：`dota2.exe -novid -disable_stall_monitor -tools -addon dota_roguelike -console -dev -uidev -vconport 29000`。
 3. 控制台输入 `assetbrowser` 打开 Asset Browser → 工具栏上的 Steam 图标 → 打开 **Workshop Manager**。
 4. 点列表里已发布的条目 → 上传按钮（↑）→ 直接「提交」即可覆盖更新。
+   - 更新时**必须重新选 `docs/workshop/preview.png`**（否则可能报错误代码 2 / 预览为空）；改 changelog；标题可用 UIA ValuePattern 填入。
+   - Session 50 上传时顺带把标题去掉了 v2、把描述更新为 21 强化/机制型/词条/重抽版本。
 5. 上传后 ID 不变；可在 `...\dota 2 beta\game\dota_addons\vpks\3858675797\publish_data.txt` 看最后一次发布信息。
 
 ## 备注
