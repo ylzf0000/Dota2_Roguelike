@@ -337,3 +337,8 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 ### Session 38（本地试玩脚本）
 - 新增仓库根 play_local.bat：用 tools 模式直接启动本地 addon（dota2.exe -tools -addon dota_roguelike ... +dota_launch_custom_game dota_roguelike rogue_arena），不上传工坊。已验证：跑 bat 后 55 秒进图 state=10、debugSdk attached、sniper alive。用法：先关 Dota2 → 双击 play_local.bat。
 
+
+### Session 39（本地，未上传）属性药水：图标 + 描述 + 价格文案
+- 用户截图：商店消耗品里出现药水（消耗品分类生效），但图标是力量手套/敏捷便鞋/智力斗篷、tooltip 只有「技能: 无目标」，没描述没价格。
+- 改：npc_items_custom.txt AbilityTextureName → item_blood_grenade（力量）/ item_enchanted_mango（敏捷）/ item_clarity（智力）；addon_schinese/english.txt 里加 DOTA_Tooltip_Ability_item_rogue_potion_{str,agi,int} 名称 + _Description（描述里写明 自动饮用 +2 永久、价格 200 起每买一次 +25）。
+- 未上传（等用户允许）。

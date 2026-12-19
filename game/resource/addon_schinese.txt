@@ -3,6 +3,11 @@
 	"Language"		"schinese"
 	"Tokens"
 	{
-		"addon_game_name"			"Dota 肉鸽幸存者"
+			"DOTA_Tooltip_Ability_item_rogue_potion_str"			"力量药水"
+		"DOTA_Tooltip_Ability_item_rogue_potion_str_Description"	"<h1>自动饮用</h1>买进背包立刻喝掉：永久 +2 力量。价格 200 金起；同一种药水每买一次，下瓶价格 +25 金（200 → 225 → 250 …）。"
+		"DOTA_Tooltip_Ability_item_rogue_potion_agi"			"敏捷药水"
+		"DOTA_Tooltip_Ability_item_rogue_potion_agi_Description"	"<h1>自动饮用</h1>买进背包立刻喝掉：永久 +2 敏捷。价格 200 金起；同一种药水每买一次，下瓶价格 +25 金（200 → 225 → 250 …）。"
+		"DOTA_Tooltip_Ability_item_rogue_potion_int"			"智力药水"
+		"DOTA_Tooltip_Ability_item_rogue_potion_int_Description"	"<h1>自动饮用</h1>买进背包立刻喝掉：永久 +2 智力。价格 200 金起；同一种药水每买一次，下瓶价格 +25 金（200 → 225 → 250 …）。"	"addon_game_name"			"Dota 肉鸽幸存者"
 	}
 }

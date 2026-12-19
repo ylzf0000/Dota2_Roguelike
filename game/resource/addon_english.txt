@@ -3,6 +3,11 @@
 	"Language"		"English"
 	"Tokens"
 	{
-		"addon_game_name"			"Dota Roguelike Survivors"
+			"DOTA_Tooltip_Ability_item_rogue_potion_str"			"Strength Potion"
+		"DOTA_Tooltip_Ability_item_rogue_potion_str_Description"	"<h1>Auto-drink</h1>Consumed instantly on purchase: permanently +2 Strength. Costs 200 gold; each further potion of the same kind costs +25 more (200 -> 225 -> 250 ...)."
+		"DOTA_Tooltip_Ability_item_rogue_potion_agi"			"Agility Potion"
+		"DOTA_Tooltip_Ability_item_rogue_potion_agi_Description"	"<h1>Auto-drink</h1>Consumed instantly on purchase: permanently +2 Agility. Costs 200 gold; each further potion of the same kind costs +25 more (200 -> 225 -> 250 ...)."
+		"DOTA_Tooltip_Ability_item_rogue_potion_int"			"Intellect Potion"
+		"DOTA_Tooltip_Ability_item_rogue_potion_int_Description"	"<h1>Auto-drink</h1>Consumed instantly on purchase: permanently +2 Intellect. Costs 200 gold; each further potion of the same kind costs +25 more (200 -> 225 -> 250 ...)."	"addon_game_name"			"Dota Roguelike Survivors"
 	}
 }
