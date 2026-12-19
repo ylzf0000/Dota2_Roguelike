@@ -413,3 +413,13 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 4) 用户多次强调研究福佑大乱斗（workshop id 1983429858）的做法（shops.txt 已照抄）。
 
 **工具提示**：上传工坊流程在 session 36 之前记录（addon_launch_tools→assetbrowser→Tools 菜单→Workshop Manager→↑→更新对话框→**必须重选 preview.png**→改 changelog→提交→成功弹窗；上传后要恢复 Steam 启动项 -perfectworld，别留 -condebug）。上传脚本在 %TEMP%\\upload_batch*.ps1（临时）。battle 结束要等 success dialog（有时晚 15–30s 出现）。不要在没被允许时上传。
+
+---
+
+### Session 50（2026-12-19，只研读、未改玩法）—— 福佑大乱斗 1983429858 对照
+- 下载并全量解出参考游戏（968 个文本文件：793 个 Lua 里 468 个是 `GameRules.XDecryptNamed` 运行时解密、325 个明文；数据/本地化/UI/明文 modifier 已读）。全量目录：`C:\Users\84978\.dota2-workshop-mcp\reflib\items\1983429858\full\`（不入库）。
+- 报告：**[docs/studies/bless-aram-1983429858.md](docs/studies/bless-aram-1983429858.md)**（数据统计、做得好的地方、对本项目的逐条对照、P0–P2 路线）。
+- 关键数字：736 条福佑（330 主福佑 + 406 技能强化）；405 个描述占位符 / 2002 次使用；147 个 bless modifier；22 个通用 modifier 模板；36 条符文；22 个随机事件；138 条成就；4 语言。
+- 最值得学：①数值/文案/标签数据驱动；②先定义战斗语义（「普通攻击 / 攻击命中 / 技能命中 / 控制」FAQ + attack context 符号）；③机制型构筑（条件/叠层/任务/转化/赌注/换福佑）而不是纯数值；④重抽（有代价）+ 品质真权重 + 标签 + 图鉴；⑤按功能拆模块、测试、debug source map。
+- 读代码发现的、**尚未修**的本项目问题：`rarity` 只上色不参与权重（offerUpgrade 权重只有 unique 0.6 : 其它 1）；数值/文案写在三处（upgrades.ts desc、upgradeEffectText、modifier 回调）；分裂箭 `PerformAttack` 后又手动 replay `OnAttackLanded`，可能双触发（Session 49 已标未测）；`lastHeroLevel` 只赋值不读、`freezeEnemies` 无调用、药水 HUD Label/事件/state 字段是死代码；README/AGENTS 还写着旧规则（升级给卡、15s 一波、旧 Boss 轮换、选卡暂停）。
+- 本次只新增研读文档与日志，**未改玩法代码，未上传工坊**。

@@ -224,3 +224,8 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - 最新未发布状态详见 STATUS.md Session 37–49；工坊上次上传是 session 36（shops.txt 版）。
 - 待验证：ability_rogue_bolt 隐藏技能追踪弹、分裂箭 PerformAttack 攻击特效（未测）；属性面板绿字问题未解决。
 
+## Session 50（只研读，不改玩法）
+- 已下载并全量解包福佑大乱斗（workshop 1983429858）：`C:\Users\84978\.dota2-workshop-mcp\reflib\items\1983429858\full\`（968 文本；793 Lua 中 468 个 XDecryptNamed 加密，325 个明文）。
+- **先读报告：[docs/studies/bless-aram-1983429858.md](docs/studies/bless-aram-1983429858.md)** —— 参考优点、与本项目对照（含具体行号）、P0–P2 建议。后续排期/改玩法前先看它。
+- 速记：736 福佑（330 主 + 406 技能强化）；405 个描述占位符；147 bless modifier；22 通用模板；22 随机事件；36 符文。可学：数据驱动、FAQ 语义、机制型构筑、重抽/品质/标签/图鉴、模块化+测试。
+- 对照发现（未修）：`rarity` 不参与权重；数值/文案三处重复；分裂箭 PerformAttack + 手动 replay 可能双触发；死代码 lastHeroLevel/freezeEnemies/药水 HUD；README/AGENTS 旧规则未更新。
