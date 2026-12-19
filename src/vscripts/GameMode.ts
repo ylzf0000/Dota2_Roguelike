@@ -46,6 +46,9 @@ export class GameMode {
     /** True until the opening unique-upgrade draft has been picked. */
     private openingPending = false;
     private offeredIds: string[] = [];
+    /** Last offer payload; re-sent while offering so a late-loading HUD still sees it. */
+    private offerOptions: RogueOfferOption[] = [];
+    private offerResendElapsed = 0;
     private upgradeLevels: Record<string, number> = {};
     private bossActive = false;
     private lastPublishSecond = -1;
@@ -261,6 +264,16 @@ export class GameMode {
             }
         }
 
+        // Re-send the current offer every 2s until picked: the Panorama HUD may
+        // only subscribe to "rogue_offer" some seconds after the game starts.
+        if (this.offering && this.offerOptions.length > 0) {
+            this.offerResendElapsed = (this.offerResendElapsed ?? 0) + TICK;
+            if (this.offerResendElapsed >= 2) {
+                this.offerResendElapsed = 0;
+                this.sendOffer();
+            }
+        }
+
         const sec = Math.floor(this.runTime);
         if (sec !== this.lastPublishSecond) {
             this.lastPublishSecond = sec;
@@ -450,9 +463,18 @@ export class GameMode {
         this.openingPending = true;
         this.offeredIds = ids;
         this.offering = true;
+        this.offerOptions = options;
+        this.offerResendElapsed = 0;
+        this.sendOffer();
+    }
+
+    private sendOffer(): void {
         const player = PlayerResource.GetPlayer(PLAYER_ID);
         if (player) {
-            CustomGameEventManager.Send_ServerToPlayer(player, "rogue_offer", { count: options.length, options });
+            CustomGameEventManager.Send_ServerToPlayer(player, "rogue_offer", {
+                count: this.offerOptions.length,
+                options: this.offerOptions,
+            });
         }
     }
 
@@ -504,11 +526,9 @@ export class GameMode {
 
         this.offeredIds = offered;
         this.offering = true;
-
-        const player = PlayerResource.GetPlayer(PLAYER_ID);
-        if (player) {
-            CustomGameEventManager.Send_ServerToPlayer(player, "rogue_offer", { count: n, options });
-        }
+        this.offerOptions = options;
+        this.offerResendElapsed = 0;
+        this.sendOffer();
         this.publishState();
     }
 
@@ -537,6 +557,7 @@ export class GameMode {
 
         this.offering = false;
         this.offeredIds = [];
+        this.offerOptions = [];
 
         const player = PlayerResource.GetPlayer(PLAYER_ID);
         if (player) CustomGameEventManager.Send_ServerToPlayer(player, "rogue_offer_clear", {});
