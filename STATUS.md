@@ -315,3 +315,9 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 改：publishState 在 UPGRADES 之后追加 Boss 遗物（RELIC_MODIFIERS reward_relic_* → modifier_rogue_relic_* 的 GetStackCount>0 → owned.push with name/icon/effect RELIC_EFFECTS）。applyBossReward 里 reward_relic_* → toast「获得遗物：黑龙鳞甲 · 护甲 +5」。
 - 诊断：OnPick 里 id=attackspeed/movespeed 时 toast：${def.name} Lv · 攻速 X · 移速 Y · stack N（服务器实测 GetAttackSpeed / GetMoveSpeedModifier / modifier GetStackCount）→ 等用户截图告诉我们到底是服务器没加上还是面板没显示。
 - 上传成功 18:28:14，4363005 字节。dev 运行正常。
+
+### Session 35（2026-12-19 18:36，HUD 绿色「攻速/移速（含强化加成）」行）
+- 用户确认：服务器 GetAttackSpeed=1.566（含 +20）但 Dota 原生属性面板「攻击速度 137」只算 100+敏捷 → 面板不会把 Lua modifier 的攻速加成算进去。用户要求面板显示对（并要绿字加成）。
+- 改：RogueHudState 新增 atkSpd = round(GetAttackSpeed(false)*100)、moveSpd = round(GetMoveSpeedModifier(GetBaseMoveSpeed(), false))（server 每 tick publishState）；hud.xml 顶部加 #StatsLabel（margin-top 86, 居中, 字体17 绿色 #7bff9d）；hud.ts OnState 文本 攻速 {atkSpd} · 移速 {moveSpd}（含强化加成）；CSS .StatsLabel。
+- 这就是「绿字」显示：数值是服务器实测含 modifier 的正确值。
+- 上传：18:36:20 staging 4363929；提交后进度窗一直「正在提交至创意工坊」，等了几十秒还没出成功窗（API time 18:37 已有变化 size 4363201 → 应已生效）。下次确认。

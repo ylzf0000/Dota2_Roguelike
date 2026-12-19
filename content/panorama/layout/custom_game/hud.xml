@@ -26,6 +26,9 @@
             <Label id="TimeLabel" class="TimeLabel" text="00:00" />
         </Panel>
 
+        <!-- Server-measured real stats (includes Lua modifier bonuses the native tooltip misses) -->
+        <Label id="StatsLabel" class="StatsLabel" text="" />
+
         <!-- Always-available quick restart button (top-right corner) -->
         <Button id="QuickRestartButton" class="QuickRestartButton" hittest="true" onactivate="OnRestartClicked()">
             <Label text="重开" />

@@ -108,6 +108,8 @@ function OnState(state: RogueHudState): void {
     ($("#KillsLabel") as LabelPanel).text = "" + state.kills;
     ($("#TimeLabel") as LabelPanel).text = formatTime(state.time ?? 0);
     ($("#LivesLabel") as LabelPanel).text = "" + (state.lives ?? 3);
+    const statsLabel = $("#StatsLabel") as LabelPanel;
+    if (statsLabel) statsLabel.text = "攻速 " + (state.atkSpd ?? 0) + " · 移速 " + (state.moveSpd ?? 0) + "（含强化加成）";
     const potStr = $("#PotionStrLabel") as LabelPanel;
     if (potStr) potStr.text = "力量药水  " + (state.potionStr ?? 200) + " 金";
     const potAgi = $("#PotionAgiLabel") as LabelPanel;

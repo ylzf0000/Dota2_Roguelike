@@ -48,6 +48,9 @@ interface RogueHudState {
     potionStr: number;
     potionAgi: number;
     potionInt: number;
+    /** server 实测：攻击速度(100+IAS) 与 移动速度（含 Lua modifier 加成）。 */
+    atkSpd: number;
+    moveSpd: number;
     /** 1 after the player died (game-over screen). */
     gameOver: number;
     /** Seconds survived this run. */

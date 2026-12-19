@@ -1341,6 +1341,8 @@ export class GameMode {
             potionStr: 200 + 25 * (this.potionBought["str"] ?? 0),
             potionAgi: 200 + 25 * (this.potionBought["agi"] ?? 0),
             potionInt: 200 + 25 * (this.potionBought["int"] ?? 0),
+            atkSpd: heroRef ? Math.round(heroRef.GetAttackSpeed(false) * 100) : 0,
+            moveSpd: heroRef ? Math.round(heroRef.GetMoveSpeedModifier(heroRef.GetBaseMoveSpeed(), false)) : 0,
             gameOver: this.gameOver ? 1 : 0,
             time: Math.floor(this.runTime),
         };
