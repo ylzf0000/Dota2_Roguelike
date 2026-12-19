@@ -23,7 +23,7 @@
         </Panel>
 
         <!-- Chosen upgrades list (left side, read only) -->
-        <Panel id="BuildPanel" class="BuildPanel Hidden" hittest="false">
+        <Panel id="BuildPanel" class="BuildPanel Hidden" hittest="true">
             <Label class="BuildTitle" text="已选强化" />
             <Panel id="BuildList" class="BuildList" />
         </Panel>

@@ -121,7 +121,7 @@ export const UPGRADES: UpgradeDef[] = [
     {
         id: "unique_shrapnel",
         name: "散弹",
-        desc: "独特强化：攻击时有 20% 概率触发散弹 —— 对目标周围 350 范围内的敌人造成 60% 攻击伤害。",
+        desc: "独特强化：攻击有 20% 概率在目标处降下榴霰弹。伤害与范围跟随你的【榴霰弹】技能等级；未学该技能时只有 1 级数值的一半。",
         maxLevel: 1,
         rarity: 2,
         modifier: "modifier_rogue_u_shrapnel",
@@ -130,7 +130,7 @@ export const UPGRADES: UpgradeDef[] = [
     {
         id: "unique_assassinate",
         name: "暗杀",
-        desc: "独特强化：攻击时有 20% 概率触发暗杀 —— 对目标造成 200 + 300% 攻击力的额外魔法伤害。",
+        desc: "独特强化：攻击有 20% 概率触发暗杀。伤害跟随你的【暗杀】技能等级；未学该技能时只有 1 级数值的一半。",
         maxLevel: 1,
         rarity: 2,
         modifier: "modifier_rogue_u_assassinate",

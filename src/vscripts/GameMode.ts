@@ -713,7 +713,7 @@ export class GameMode {
         const levels = this.upgradeLevels ?? {};
         for (const def of UPGRADES) {
             const lv = levels[def.id] ?? 0;
-            if (lv > 0) owned.push({ id: def.id, name: def.name, level: lv, rarity: def.rarity });
+            if (lv > 0) owned.push({ id: def.id, name: def.name, level: lv, rarity: def.rarity, desc: def.desc });
         }
         const state: RogueHudState = {
             wave: this.wave,

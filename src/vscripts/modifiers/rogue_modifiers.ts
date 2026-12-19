@@ -354,6 +354,19 @@ export class modifier_rogue_creep extends BaseModifier {
 // Unique opening-draft modifiers (max level 1, only from the opening draft)
 // ---------------------------------------------------------------------------
 
+/**
+ * Value of a native hero ability, for the passive procs:
+ *  - ability learned (level > 0): its special value at that level
+ *  - not learned: half of the level-1 value
+ */
+function abilityScaledValue(hero: CDOTA_BaseNPC_Hero, abilityName: string, key: string): number {
+    const ability = hero.FindAbilityByName(abilityName);
+    if (!ability) return 0;
+    const lvl = ability.GetLevel();
+    if (lvl > 0) return ability.GetLevelSpecialValueFor(key, lvl);
+    return ability.GetLevelSpecialValueFor(key, 1) * 0.5;
+}
+
 @registerModifier()
 export class modifier_rogue_u_shrapnel extends BaseModifier {
     IsHidden(): boolean { return true; }
@@ -378,11 +391,16 @@ export class modifier_rogue_u_shrapnel extends BaseModifier {
             ParticleManager.DestroyParticle(fx, false);
             ParticleManager.ReleaseParticleIndex(fx);
         });
+        // Numbers follow the hero's own native Shrapnel ability (learned level;
+        // if not learned → half of the level-1 value).
+        const hero = parent as CDOTA_BaseNPC_Hero;
+        const dmg = abilityScaledValue(hero, "sniper_shrapnel", "shrapnel_damage");
+        const radius = abilityScaledValue(hero, "sniper_shrapnel", "radius") || 400;
         const enemies = FindUnitsInRadius(
             parent.GetTeamNumber(),
             pos,
             undefined,
-            350,
+            radius,
             UnitTargetTeam.ENEMY,
             UnitTargetType.BASIC | UnitTargetType.HERO,
             UnitTargetFlags.NONE,
@@ -391,9 +409,9 @@ export class modifier_rogue_u_shrapnel extends BaseModifier {
         );
         for (const enemy of enemies) {
             if (!enemy.IsAlive()) continue;
-            ApplyDamage({ victim: enemy, attacker: parent, damage: event.damage * 0.6, damage_type: DamageTypes.PHYSICAL });
+            ApplyDamage({ victim: enemy, attacker: parent, damage: dmg, damage_type: DamageTypes.PHYSICAL });
         }
-        print("[roguelike] proc shrapnel");
+        print(`[roguelike] proc shrapnel dmg=${dmg} r=${radius}`);
     }
 }
 
@@ -421,7 +439,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         );
         ParticleManager.SetParticleControl(line, 0, Vector(from.x, from.y, from.z + 80));
         ParticleManager.SetParticleControl(line, 1, Vector(pos.x, pos.y, pos.z + 60));
-        Timers.CreateTimer(1.2, () => {
+        Timers.CreateTimer(1.5, () => {
             ParticleManager.DestroyParticle(line, false);
             ParticleManager.ReleaseParticleIndex(line);
         });
@@ -430,14 +448,39 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
             ParticleAttachment.ABSORIGIN_FOLLOW,
             target,
         );
-        Timers.CreateTimer(1.2, () => {
+        Timers.CreateTimer(1.5, () => {
             ParticleManager.DestroyParticle(sparks, false);
             ParticleManager.ReleaseParticleIndex(sparks);
         });
+        // Extra flash: a bright bolt tracer + a hit explosion on the victim.
+        const bolt = ParticleManager.CreateParticle(
+            "particles/items_fx/chain_lightning.vpcf",
+            ParticleAttachment.WORLDORIGIN,
+            undefined,
+        );
+        ParticleManager.SetParticleControl(bolt, 0, Vector(from.x, from.y, from.z + 80));
+        ParticleManager.SetParticleControl(bolt, 1, Vector(pos.x, pos.y, pos.z + 60));
+        Timers.CreateTimer(1.5, () => {
+            ParticleManager.DestroyParticle(bolt, false);
+            ParticleManager.ReleaseParticleIndex(bolt);
+        });
+        const boom = ParticleManager.CreateParticle(
+            "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf",
+            ParticleAttachment.ABSORIGIN_FOLLOW,
+            target,
+        );
+        Timers.CreateTimer(1.5, () => {
+            ParticleManager.DestroyParticle(boom, false);
+            ParticleManager.ReleaseParticleIndex(boom);
+        });
+        // Numbers follow the hero's own native Assassinate ability (learned
+        // level; if not learned → half of the level-1 value).
+        const hero = parent as CDOTA_BaseNPC_Hero;
+        const dmg = abilityScaledValue(hero, "sniper_assassinate", "damage");
         if (target.IsAlive()) {
-            ApplyDamage({ victim: target, attacker: parent, damage: 200 + event.damage * 3, damage_type: DamageTypes.MAGICAL });
+            ApplyDamage({ victim: target, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
         }
-        print("[roguelike] proc assassinate");
+        print(`[roguelike] proc assassinate dmg=${dmg}`);
     }
 }
 

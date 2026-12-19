@@ -121,13 +121,20 @@ function OnState(state: RogueHudState): void {
     const buildList = $("#BuildList") as Panel;
     if (buildList) {
         const ups = toArray(
-            state.upgrades as unknown as Record<number, { name: string; level: number }>,
+            state.upgrades as unknown as Record<number, { name: string; level: number; desc?: string }>,
         );
         buildList.RemoveAndDeleteChildren();
         for (const up of ups) {
             const row = $.CreatePanel("Label", buildList, "") as LabelPanel;
             row.AddClass("BuildItem");
             row.text = up.name + "  Lv" + up.level;
+            const tip = up.name + "  Lv" + up.level + "\n" + (up.desc ?? "");
+            row.SetPanelEvent("onmouseover", () => {
+                $.DispatchEvent("DOTAShowTextTooltip", row, tip);
+            });
+            row.SetPanelEvent("onmouseout", () => {
+                $.DispatchEvent("DOTAHideTextTooltip");
+            });
         }
         const buildPanel = $("#BuildPanel") as Panel;
         if (buildPanel) buildPanel.SetHasClass("Hidden", ups.length === 0);

@@ -135,3 +135,11 @@
 - 用户反馈：进下一波时地图上剩下的怪会突然全死，很奇怪。
 - 改为**杀光才进下一波**：waveQuota = WAVE_QUOTA_BASE(10) + wave*WAVE_QUOTA_PER_WAVE(5)，waveSpawned 统计；spawnGroup 不超过剩余配额、删掉 SPAWN_GRACE / waveElapsed；onTick 里 waveQuota>0 && waveSpawned>=waveQuota && enemies.length===0 → onWaveCleared() → wave+1 → onWaveStart()（重设 quota/waveSpawned=0）。删掉 onWaveCleared 里的 clearEnemiesNoReward()。WAVE_DURATION 常量删掉；StartGame / OnRestart 设 quota。
 - 实测：wave1 quota15 spawned15 剩5只时仍是 wave1；全杀完 → wave2（quota20）。注意 script_reload 后老实例没有 quota 字段（waveQuota=0 会卡住），需要 dota_restart_game。
+
+### Session 13（2026-12-19，暗杀可见性 + 数值沿用原生技能 + 悬停提示）
+- **数值沿用原生技能**：新增 helper bilityScaledValue(hero, abilityName, key)：ability 等级>0 → GetLevelSpecialValueFor(key, level)；未学 → GetLevelSpecialValueFor(key,1)*0.5。
+  - 散弹：sniper_shrapnel 的 shrapnel_damage（30 45 60 75）+ adius（400 425 450 475）替代原来的 60% 攻击/350 固定范围。
+  - 暗杀：sniper_assassinate 的 damage（300 400 500）替代 200+3×攻击。实测 console：proc assassinate dmg=400（该局暗杀 2 级）。
+  - 升级描述同步："伤害跟随你的【榴霰弹】/【暗杀】技能等级，未学只有 1 级的一半"。
+- **暗杀特效**：做可视性测试（临时把 DestroyParticle timer 改 30s）发现 line/sparks 很淡、几乎看不到 → 又加了 particles/items_fx/chain_lightning.vpcf 弹道线（控制点 0→1）+ sniper_base_attack_explosion.vpcf 命中爆炸；测试完把 timer 全部改回 1.5s。仍待用户确认是否够显眼。
+- **已选强化悬停提示**：RogueHudUpgrade.desc 加进 state；hud.ts 每行 SetPanelEvent("onmouseover") → $.DispatchEvent("DOTAShowTextTooltip", row, name+lv+desc)，onmouseout → DOTAHideTextTooltip；#BuildPanel hittest=true。

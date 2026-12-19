@@ -195,3 +195,9 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 3. 表现：隐藏原生击杀信息与右上角 FPS/PING 面板、血条/受击反馈、音效、粒子、受击数字；饰品套装做局内切换或可选列表（需 `ReplaceHeroWith` 或换 KV 重启）。
 4. 系统：存档/解锁（`scaffold_save_codes` 可用）、难度选择、无尽模式排行榜。
 5. 工程：git 提交习惯、README/STATUS/AGENTS 保持更新、MCP 修补记录。
+
+## 9. Session 13 增量（2026-12-19）
+- 独特强化数值：bilityScaledValue(hero, abilityName, key)（已学→该等级特殊值；未学→1级值×0.5）。散弹用 sniper_shrapnel 的 shrapnel_damage+radius；暗杀用 sniper_assassinate 的 damage。
+- 已选强化悬停：DOTAShowTextTooltip / DOTAHideTextTooltip（row onmouseover/onmouseout），state.upgrades 带 desc。
+- 暗杀 VFX：line+sparks 之外加了 chain_lightning 线 + sniper_base_attack_explosion。
+

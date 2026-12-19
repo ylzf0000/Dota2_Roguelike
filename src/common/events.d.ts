@@ -47,6 +47,8 @@ interface RogueHudUpgrade {
     name: string;
     level: number;
     rarity: number;
+    /** Tooltip text (hovering the "已选强化" row). */
+    desc: string;
 }
 
 interface RogueOfferOption {
