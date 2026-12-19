@@ -617,6 +617,8 @@ export class modifier_rogue_u_split extends BaseModifier {
             if (!enemy.IsAlive()) continue;
             n += 1;
             const splitDmg = event.damage * splitFactor;
+            // 让每支分裂箭也走一次真正的攻击结算（这样黯灭等攻击特效/法球也会对每个目标生效）。
+            (parent as CDOTA_BaseNPC).PerformAttack(enemy, true, true, true, true, true, true, false);
             ApplyDamage({ victim: enemy, attacker: parent, damage: splitDmg, damage_type: DamageTypes.PHYSICAL });
             // 每根分裂箭都有一发看得见的弹道 —— 用该英雄自己的普攻弹道（GetRangedProjectileName），
             // 狙击手就是 sniper_base_attack.vpcf；以后换别的英雄也自动用它自己的。

@@ -386,3 +386,9 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 用户：放暗杀时初始位置一直有个光点。原因：sniper_assassinate_line/light/glow 等弹道粒子以 WORLDORIGIN CP0=起点 创建并留 1.6s。
 - 改：rogue_modifiers.ts 里所有暗杀相关 Timers.CreateTimer(1.6/1.5) → 0.45s（3+4 处），缩短光点留存。
 
+
+### Session 48（本地未上传）分裂箭要能触发攻击特效（黯灭等）
+- 用户：分裂箭每支都应触发攻击特效（黯灭→多支红弹道），现在只有 1 支。
+- 原因：modifier_rogue_u_split 一直是手动 ApplyDamage(65%) + 手动重放 modifier_rogue_* 的 OnAttackLanded，不会走物品/法球类攻击特效。
+- 改：每个 split 目标加了 (parent as CDOTA_BaseNPC).PerformAttack(enemy, true, true, true, true, true, true, false)（useCastAttackOrb=true…fakeAttack=true? 最后 neverMiss=false）→ 期望触发黯灭等。未测。可能副作用：与手动 replay 重复触发 Rogue modifier。
+
