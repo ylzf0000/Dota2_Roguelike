@@ -363,3 +363,9 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 ### Session 43（本地未上传）被动暗杀 VFX 再增强：加 startpoint/startpoint_light/rings 粒子 + ScreenShake(22,100,0.4s,3000)
 - 在 passive 的粒子组里加了 sniper_assassinate_startpoint{, _light}/rings；EmitSound 后加 ScreenShake(pos,22,100,0.4,3000,0,true)；Precache 同步。
 
+
+### Session 44（本地未上传）被动暗杀：概率 20→25% + 去掉前摇粒子 + 伤害与弹道同刻
+- chance: 25 + 3*(lvl-1)（原来是 20+3*(lvl-1)）。upgrades.ts unique_assassinate 的 desc 与 upgradeEffectText 同步改成 25%。
+- 去掉带前摇/瞄准动画的粒子 sniper_assassinate.vpcf、startpoint、startpoint_light、rings（只保留 line, line_b, line_c, light, glow 这些瞬发弹道）。
+- 伤害不再 OnAttackLanded 立刻结算：Timers.CreateTimer(0.12, ...) 同刻 ApplyDamage（含范围处决的 AOE）→ 弹道到达同时扣血。
+

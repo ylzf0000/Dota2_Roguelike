@@ -462,7 +462,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         // very attack that procs. Requiring IsAlive made 暗杀 never trigger.
         // Level (stack count): chance 20 + 3 per extra level, damage ×(1 + 0.2·(lv-1)).
         const lvl = Math.max(1, this.GetStackCount());
-        if (RandomInt(1, 100) > 20 + 3 * (lvl - 1)) return;
+        if (RandomInt(1, 100) > 25 + 3 * (lvl - 1)) return;
         const pos = target.GetAbsOrigin();
         const from = parent.GetAbsOrigin();
         // VISUAL: golden sniper line from Sniper to the victim + impact sparks.
@@ -516,11 +516,10 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         const fromPt = Vector(from.x, from.y, from.z + 80);
         const toPt = Vector(pos.x, pos.y, pos.z + 60);
         for (const pName of [
-            "particles/units/heroes/hero_sniper/sniper_assassinate.vpcf",
             "particles/units/heroes/hero_sniper/sniper_assassinate_line_b.vpcf",
             "particles/units/heroes/hero_sniper/sniper_assassinate_line_c.vpcf",
             "particles/units/heroes/hero_sniper/sniper_assassinate_light.vpcf",
-            "particles/units/heroes/hero_sniper/sniper_assassinate_glow.vpcf", "particles/units/heroes/hero_sniper/sniper_assassinate_startpoint.vpcf", "particles/units/heroes/hero_sniper/sniper_assassinate_startpoint_light.vpcf", "particles/units/heroes/hero_sniper/sniper_assassinate_rings.vpcf",
+            "particles/units/heroes/hero_sniper/sniper_assassinate_glow.vpcf",
         ]) {
             const fx = ParticleManager.CreateParticle(pName, ParticleAttachment.WORLDORIGIN, undefined);
             ParticleManager.SetParticleControl(fx, 0, fromPt);
@@ -540,33 +539,33 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
                 ParticleManager.ReleaseParticleIndex(hitFx);
             });
         }
-        // Numbers follow the hero's own native Assassinate ability (learned
-        // level; if not learned → half of the level-1 value).
         const hero = parent as CDOTA_BaseNPC_Hero;
         const dmg = abilityScaledValue(hero, "sniper_assassinate", "damage") * (1 + 0.2 * (lvl - 1));
-        if (target.IsAlive()) {
-            ApplyDamage({ victim: target, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
-        }
-        // 「范围处决」强化：对目标周围 550 范围内的其它敌人也造成同等伤害。
-        if (hero.FindModifierByName("modifier_rogue_assassinate_aoe") !== undefined) {
-            const area = FindUnitsInRadius(
-                parent.GetTeamNumber(),
-                pos,
-                undefined,
-                550,
-                UnitTargetTeam.ENEMY,
-                UnitTargetType.BASIC | UnitTargetType.HERO,
-                UnitTargetFlags.NONE,
-                FindOrder.ANY,
-                false,
-            );
-            for (const other of area) {
-                if (!other || other.IsNull() || other === target || !other.IsAlive()) continue;
-                // 给范围内每个敌人各打一发暗杀弹道（从狙击手 → 该敌人）。
-                fxAssassinateBeam(parent.GetAbsOrigin(), other.GetAbsOrigin());
-                ApplyDamage({ victim: other, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
+        // 弹道 0.12s 后到达 → 同一刻结算伤害（之前立刻扣血，观感上是“先掉血、弹道后到”）。
+        Timers.CreateTimer(0.12, () => {
+            if (target && !target.IsNull() && target.IsAlive()) {
+                ApplyDamage({ victim: target, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
             }
-        }
+            if (hero.FindModifierByName("modifier_rogue_assassinate_aoe") !== undefined) {
+                const area = FindUnitsInRadius(
+                    parent.GetTeamNumber(),
+                    pos,
+                    undefined,
+                    550,
+                    UnitTargetTeam.ENEMY,
+                    UnitTargetType.BASIC | UnitTargetType.HERO,
+                    UnitTargetFlags.NONE,
+                    FindOrder.ANY,
+                    false,
+                );
+                for (const other of area) {
+                    if (!other || other.IsNull() || other === target || !other.IsAlive()) continue;
+                    // 给范围内每个敌人各打一发暗杀弹道（从狙击手 → 该敌人）。
+                    fxAssassinateBeam(parent.GetAbsOrigin(), other.GetAbsOrigin());
+                    ApplyDamage({ victim: other, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
+                }
+            }
+        });
         print(`[roguelike] proc assassinate dmg=${dmg}`);
     }
 }

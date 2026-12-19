@@ -146,7 +146,7 @@ export const UPGRADES: UpgradeDef[] = [
         id: "unique_assassinate",
         icon: "s2r://panorama/images/spellicons/sniper_assassinate_png.vtex",
         name: "暗杀",
-        desc: "独特强化（可升级）：攻击有 20% 概率触发暗杀。伤害跟随【暗杀】技能等级（未学=1级的一半）。每级：触发率 +3%、伤害 +20%。",
+        desc: "独特强化（可升级）：攻击有 25% 概率触发暗杀。伤害跟随【暗杀】技能等级（未学=1级的一半）。每级：触发率 +3%、伤害 +20%。",
         maxLevel: MAX_UPGRADE_LEVEL,
         rarity: 2,
         modifier: "modifier_rogue_u_assassinate",
@@ -215,7 +215,7 @@ export function upgradeEffectText(id: string, lvl: number): string {
         case "unique_shrapnel":
             return "触发 " + (20 + 3 * (lvl - 1)) + "% · 伤×" + (1 + 0.2 * (lvl - 1)).toFixed(2);
         case "unique_assassinate":
-            return "触发 " + (20 + 3 * (lvl - 1)) + "% · 伤×" + (1 + 0.2 * (lvl - 1)).toFixed(2);
+            return "触发 " + (25 + 3 * (lvl - 1)) + "% · 伤×" + (1 + 0.2 * (lvl - 1)).toFixed(2);
         case "unique_split":
             return "分裂 " + (2 + Math.floor((lvl - 1) / 2)) + "个 · " + Math.round((0.55 + 0.05 * (lvl - 1)) * 100) + "%伤";
         case "assassinate_aoe":
