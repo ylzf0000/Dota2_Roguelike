@@ -300,3 +300,12 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - #1 移速复核（dev eval）：加 modifier_rogue_movespeed stack4 → GetMoveSpeedModifier(285)=365；stack5 → 425；onHeroDeath→revive 后 modifier 仍 stack5、425。**我这边测是正常生效的**，没找到"没加到面板"的代码问题。等用户再确认（也许截图是刚升级瞬间？）。
 - #5 药水：原生商店显示自定义物品做不到（之前试过 ItemPurchasable 等都不列出）。暂保留 HUD 面板（用户嫌丑，待改）。
 - 上传成功（同条目），changelog 写了上述改动。
+
+### Session 33（2026-12-19 18:20，修「迅捷/疾风升级了但面板没加上」）
+- 用户截图对比：迅捷 Lv1→Lv2 后 攻击速度 314→319，只涨敏捷带来的 +5，迅捷的 +20 没进去（应是 334）。玩家确认：三选一选出来的、没死过。
+- dev 里直接 applyUpgrade 1→2 是正常的。怀疑与上一版给 attackspeed/movespeed 的 DeclareFunctions 里加了 IGNORE_ATTACKSPEED_LIMIT/IGNORE_MOVESPEED_LIMIT 有关（或 SetStackCount 在已存在 modifier 上没刷新）→ 两处一起改：
+  1) **还原** modifier_rogue_attackspeed / movespeed 只声明 ATTACKSPEED_BONUS_CONSTANT / MOVESPEED_BONUS_CONSTANT（去掉 IGNORE 声明与回调）。
+  2) 新增独立标记 modifier modifier_rogue_as_uncap（IGNORE_ATTACKSPEED_LIMIT → GetModifierAttackSpeed_Limit()=1）与 modifier_rogue_ms_uncap（IGNORE_MOVESPEED_LIMIT → GetModifierIgnoreMovespeedLimit():0|1=1）；在 applyUpgrade 里 level>=5 且 id=attackspeed/movespeed 时 AddNewModifier（已存在就不加）。
+  3) applyUpgrade 改成每次先 RemoveModifierByName(def.modifier) 再 AddNewModifier+SetStackCount(level) → 强制引擎重算。
+- dev 验证（重开档）：0→1→2 攻速 1.302→1.502→1.702 ✓（+20/+20）；升到 5 → 2.702 且 modifier_rogue_as_uncap=1 ✓。
+- 上传成功 18:20:25（size 4360806）；succ 窗口稍晚出现已点掉。

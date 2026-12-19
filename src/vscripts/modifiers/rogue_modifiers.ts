@@ -20,32 +20,20 @@ export class modifier_rogue_damage extends BaseModifier {
 @registerModifier()
 export class modifier_rogue_attackspeed extends BaseModifier {
     IsHidden(): boolean { return true; }
-    DeclareFunctions(): ModifierFunction[] {
-        return [ModifierFunction.ATTACKSPEED_BONUS_CONSTANT, ModifierFunction.IGNORE_ATTACKSPEED_LIMIT];
-    }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ATTACKSPEED_BONUS_CONSTANT]; }
     GetModifierAttackSpeedBonus_Constant(): number {
         const lvl = this.GetStackCount();
         return lvl * 20 + (lvl >= MAX_LEVEL ? 40 : 0);
-    }
-    /** 满级进化 → 突破 Dota 的 700 攻速硬上限。 */
-    GetModifierAttackSpeed_Limit(): number {
-        return this.GetStackCount() >= MAX_LEVEL ? 1 : 0;
     }
 }
 
 @registerModifier()
 export class modifier_rogue_movespeed extends BaseModifier {
     IsHidden(): boolean { return true; }
-    DeclareFunctions(): ModifierFunction[] {
-        return [ModifierFunction.MOVESPEED_BONUS_CONSTANT, ModifierFunction.IGNORE_MOVESPEED_LIMIT];
-    }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.MOVESPEED_BONUS_CONSTANT]; }
     GetModifierMoveSpeedBonus_Constant(): number {
         const lvl = this.GetStackCount();
         return lvl * 20 + (lvl >= MAX_LEVEL ? 40 : 0);
-    }
-    /** 满级进化 → 突破 Dota 的 550 移速硬上限。 */
-    GetModifierIgnoreMovespeedLimit(): 0 | 1 {
-        return this.GetStackCount() >= MAX_LEVEL ? 1 : 0;
     }
 }
 
@@ -716,4 +704,23 @@ export class modifier_rogue_attr_int extends BaseModifier {
 @registerModifier()
 export class modifier_rogue_assassinate_aoe extends BaseModifier {
     IsHidden(): boolean { return true; }
+}
+
+// ---------------------------------------------------------------------------
+// 满级进化的"破上限"标记 modifier（单独一个，避免把 IGNORE_* 挂在
+// 主属性 modifier 上 — 玩家反馈主加成不生效）。
+// ---------------------------------------------------------------------------
+
+@registerModifier()
+export class modifier_rogue_as_uncap extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.IGNORE_ATTACKSPEED_LIMIT]; }
+    GetModifierAttackSpeed_Limit(): number { return 1; }
+}
+
+@registerModifier()
+export class modifier_rogue_ms_uncap extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.IGNORE_MOVESPEED_LIMIT]; }
+    GetModifierIgnoreMovespeedLimit(): 0 | 1 { return 1; }
 }

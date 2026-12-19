@@ -1080,12 +1080,18 @@ export class GameMode {
         const hero = this.hero;
         if (!hero) return;
 
-        const existing = hero.FindModifierByName(def.modifier);
-        if (existing) {
-            existing.SetStackCount(level);
-        } else {
-            const modifier = hero.AddNewModifier(hero, undefined, def.modifier, {});
-            if (modifier !== undefined) modifier.SetStackCount(level);
+        // 每次升级都先移除再重挂：之前“已有 modifier 上 SetStackCount”在玩家的游廊局里
+        // 似乎没有刷新到面板数值（迅捷 Lv1→Lv2 攻速没变），重挂可以强制引擎重算属性。
+        if (hero.FindModifierByName(def.modifier)) hero.RemoveModifierByName(def.modifier);
+        const modifier = hero.AddNewModifier(hero, undefined, def.modifier, {});
+        if (modifier !== undefined) modifier.SetStackCount(level);
+
+        // 满级「破上限」用独立的标记 modifier（不再塞进主加成的 modifier 里）。
+        if (def.id === "attackspeed" || def.id === "movespeed") {
+            const capName = def.id === "attackspeed" ? "modifier_rogue_as_uncap" : "modifier_rogue_ms_uncap";
+            if (level >= 5 && !hero.FindModifierByName(capName)) {
+                hero.AddNewModifier(hero, undefined, capName, {});
+            }
         }
     }
 
