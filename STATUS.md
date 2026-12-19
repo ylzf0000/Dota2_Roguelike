@@ -333,3 +333,7 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 研究福佑大乱斗（1983429858）：它也用 MODIFIER_PROPERTY_ATTACKSPEED_BONUS_CONSTANT 等同类 modifier 属性；商店靠 scripts/shops.txt；有 scripts/npc/items/items_custom.txt + shops.txt。可借鉴：用 shops.txt 放自定义物品（已在 session36 做）。
 - 被动暗杀 VFX 改回 **暗杀技能自己的粒子**（去掉 chain_lightning 闪电）：sniper_assassinate.vpcf + line_b/line_c/light/glow + endpoint/impact_blood；GameMode.Precache 里加了这些粒子 precache。原来那 6 道闪电 loop 和 3 次 explosion 爆闪删了（bolt block path 改成 sniper_assassinate_line_c.vpcf）。
 - 未上传（遵守用户「我没让你发布你不要擅自发布」）。
+
+### Session 38（本地试玩脚本）
+- 新增仓库根 play_local.bat：用 tools 模式直接启动本地 addon（dota2.exe -tools -addon dota_roguelike ... +dota_launch_custom_game dota_roguelike rogue_arena），不上传工坊。已验证：跑 bat 后 55 秒进图 state=10、debugSdk attached、sniper alive。用法：先关 Dota2 → 双击 play_local.bat。
+
