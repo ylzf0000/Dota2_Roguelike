@@ -347,3 +347,9 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 用户：分裂箭（美杜莎）应该有很多弹道但看不见。原实现直接 ApplyDamage + 只放了 medusa_bow_split_shot 拉弓粒子，没有飞行箭矢。
 - 改：modifier_rogue_u_split 每个被弹射的敌人 → ProjectileManager.CreateTrackingProjectile({Target=enemy, Source=parent, EffectName='particles/units/heroes/hero_medusa/medusa_base_attack.vpcf', iMoveSpeed=1500, bDodgeable=false, bSuppressTargetCheck=true, bProvidesVision=false})（纯视觉，伤害仍立即结算）；Precache 加 medusa_base_attack.vpcf。
 
+
+### Session 41（本地未上传）分裂箭弹道改用英雄自己的普攻弹道
+- 用户：要用英雄自己的弹道，不能用美杜莎的。
+- 改：modifier_rogue_u_split 里 const projFx = parent.GetRangedProjectileName() → CreateTrackingProjectile EffectName=projFx（空则 fallback sniper_base_attack.vpcf）；Precache 把 medusa_base_attack 换成 sniper_base_attack.vpcf。
+- 已验证：dev eval GameRules.Addon.hero:GetRangedProjectileName() == 'particles/units/heroes/hero_sniper/sniper_base_attack.vpcf'。
+

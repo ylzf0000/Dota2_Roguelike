@@ -590,11 +590,13 @@ export class modifier_rogue_u_split extends BaseModifier {
             n += 1;
             const splitDmg = event.damage * splitFactor;
             ApplyDamage({ victim: enemy, attacker: parent, damage: splitDmg, damage_type: DamageTypes.PHYSICAL });
-            // 每根分裂箭都有一发看得见的弹道（美杜莎普攻的那支箭）。
+            // 每根分裂箭都有一发看得见的弹道 —— 用该英雄自己的普攻弹道（GetRangedProjectileName），
+            // 狙击手就是 sniper_base_attack.vpcf；以后换别的英雄也自动用它自己的。
+            const projFx = parent.GetRangedProjectileName();
             ProjectileManager.CreateTrackingProjectile({
                 Target: enemy,
                 Source: parent,
-                EffectName: "particles/units/heroes/hero_medusa/medusa_base_attack.vpcf",
+                EffectName: projFx !== "" ? projFx : "particles/units/heroes/hero_sniper/sniper_base_attack.vpcf",
                 iMoveSpeed: 1500,
                 bDodgeable: false,
                 bSuppressTargetCheck: true,
