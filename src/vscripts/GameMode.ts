@@ -1,5 +1,6 @@
 import { reloadable } from "./lib/tstl-utils";
 import { UPGRADES, UpgradeDef, findUpgrade } from "./roguelike/upgrades";
+import { SHOP_CAPACITY, SHOP_ITEMS, findShopItem } from "./roguelike/shop";
 // Side-effect import: registers every modifier with LinkLuaModifier.
 import "./modifiers/rogue_modifiers";
 
@@ -9,6 +10,8 @@ declare global {
     }
 }
 
+// Sniper key; its cosmetics are attached in game/scripts/npc/npc_heroes_custom.txt
+// (custom games can only override existing heroes, not add new hero keys).
 const HERO_NAME = "npc_dota_hero_sniper";
 const PLAYER_ID: PlayerID = 0;
 const TICK = 0.25;
@@ -22,6 +25,7 @@ const ARENA_HALF = 5000;
 interface EnemyInfo {
     unit: CDOTA_BaseNPC;
     xp: number;
+    gold: number;
     boss: boolean;
 }
 
@@ -47,6 +51,9 @@ export class GameMode {
     private lastPublishSecond = -1;
     private chaseElapsed = 0;
     private autoAttackElapsed = 0;
+    private gold = 0;
+    private ownedItems: Record<string, boolean> = {};
+    private shopOpen = false;
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
         PrecacheResource("particle", "particles/units/heroes/hero_zuus/zuus_arc_lightning.vpcf", context);
@@ -70,6 +77,12 @@ export class GameMode {
         });
         CustomGameEventManager.RegisterListener("rogue_restart", () => {
             this.OnRestart();
+        });
+        CustomGameEventManager.RegisterListener("rogue_shop_toggle", () => {
+            this.OnToggleShop();
+        });
+        CustomGameEventManager.RegisterListener("rogue_buy", (_playerId, data) => {
+            this.OnBuy(data.id);
         });
     }
 
@@ -166,9 +179,9 @@ export class GameMode {
             return;
         }
 
-        // While a level-up choice is open, the arena is frozen (enemies stunned,
-        // spawning and wave timer paused).
-        if (this.offering) return;
+        // While a level-up choice or the shop is open, the arena is frozen
+        // (enemies stunned, spawning and wave timer paused).
+        if (this.offering || this.shopOpen) return;
 
         this.runTime += TICK;
         this.waveElapsed += TICK;
@@ -267,7 +280,8 @@ export class GameMode {
 
     private spawnBoss(): void {
         const unitName = this.bossUnitForWave(this.wave);
-        this.spawnEnemy(unitName, true, 15 + this.wave);
+        // Boss drops a fat pile of gold so it feels worth the fight.
+        this.spawnEnemy(unitName, true, 15 + this.wave, 30 + this.wave * 2);
     }
 
     private pickUnitType(): string {
@@ -288,8 +302,15 @@ export class GameMode {
 
         for (let i = 0; i < count; i++) {
             const unitName = this.pickUnitType();
-            const xp = unitName === "npc_dota_neutral_gnoll_assassin" ? 2 : 1;
-            this.spawnEnemy(unitName, false, xp);
+            let xp = 1;
+            let gold = 4;
+            if (unitName === "npc_dota_neutral_gnoll_assassin") {
+                xp = 2;
+                gold = 7;
+            } else if (unitName === "npc_dota_creep_badguys_ranged") {
+                gold = 5;
+            }
+            this.spawnEnemy(unitName, false, xp, gold);
         }
     }
 
@@ -309,7 +330,7 @@ export class GameMode {
         return Vector(x, y, origin.z);
     }
 
-    private spawnEnemy(unitName: string, boss: boolean, xp: number): void {
+    private spawnEnemy(unitName: string, boss: boolean, xp: number, gold: number): void {
         const hero = this.hero;
         if (!hero) return;
 
@@ -339,7 +360,7 @@ export class GameMode {
             Position: hero.GetAbsOrigin(),
         });
 
-        this.enemies.push({ unit, xp, boss });
+        this.enemies.push({ unit, xp, gold, boss });
         if (boss) this.bossActive = true;
         this.publishState();
     }
@@ -368,6 +389,7 @@ export class GameMode {
         const attacker = EntIndexToHScript(event.entindex_attacker) as CDOTA_BaseNPC | undefined;
         if (attacker === hero) {
             this.kills += 1;
+            this.gold += info.gold;
             if (info.boss) {
                 hero.Heal(hero.GetMaxHealth() * 0.25, undefined);
             }
@@ -419,7 +441,7 @@ export class GameMode {
     }
 
     private tryOffer(): void {
-        if (this.gameOver || this.offering || this.pendingOffers <= 0) return;
+        if (this.gameOver || this.offering || this.shopOpen || this.pendingOffers <= 0) return;
         const hero = this.hero;
         if (!hero || !hero.IsAlive()) return;
 
@@ -547,10 +569,12 @@ export class GameMode {
         this.offering = false;
         this.offeredIds = [];
         this.pendingOffers = 0;
+        this.shopOpen = false;
         this.clearEnemiesNoReward();
 
         const player = PlayerResource.GetPlayer(PLAYER_ID);
         if (player) CustomGameEventManager.Send_ServerToPlayer(player, "rogue_offer_clear", {});
+        this.sendShop();
         print("[roguelike] game over");
         this.publishState();
     }
@@ -562,7 +586,10 @@ export class GameMode {
         this.offering = false;
         this.offeredIds = [];
         this.pendingOffers = 0;
+        this.shopOpen = false;
         this.upgradeLevels = {};
+        this.ownedItems = {};
+        this.gold = 0;
         this.level = 1;
         this.xp = 0;
         this.kills = 0;
@@ -576,6 +603,7 @@ export class GameMode {
         const hero = this.hero;
         if (hero && !hero.IsNull()) {
             for (const def of UPGRADES) hero.RemoveModifierByName(def.modifier);
+            this.removeAllItems(hero);
             if (!hero.IsAlive()) {
                 hero.RespawnHero(false, false);
             }
@@ -588,8 +616,134 @@ export class GameMode {
             hero.SetGold(0, false);
         }
 
+        this.sendShop();
         print("[roguelike] run restarted");
         this.publishState();
+    }
+
+    // ------------------------------------------------------------------
+    // Shop / equipment
+    // ------------------------------------------------------------------
+
+    private ownedCount(): number {
+        let n = 0;
+        for (const _id in this.ownedItems) {
+            if (this.ownedItems[_id]) n += 1;
+        }
+        return n;
+    }
+
+    private removeAllItems(hero: CDOTA_BaseNPC_Hero): void {
+        // Slots 0-5 are the main inventory, 6-8 the backpack.
+        for (let slot = 0; slot < 9; slot++) {
+            const item = hero.GetItemInSlot(slot);
+            if (item && !item.IsNull()) {
+                hero.RemoveItem(item);
+            }
+        }
+    }
+
+    private OnToggleShop(): void {
+        if (!this.started || this.gameOver) return;
+        if (this.shopOpen) {
+            this.closeShop();
+        } else {
+            this.openShop();
+        }
+    }
+
+    private openShop(): void {
+        if (this.shopOpen || this.offering) return;
+        const hero = this.hero;
+        if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+        this.shopOpen = true;
+        this.freezeEnemies(true);
+        this.publishState();
+        this.sendShop();
+        print("[roguelike] shop opened");
+    }
+
+    private closeShop(): void {
+        if (!this.shopOpen) return;
+        this.shopOpen = false;
+        this.freezeEnemies(false);
+        this.publishState();
+        this.sendShop();
+        print("[roguelike] shop closed");
+        if (this.pendingOffers > 0) {
+            Timers.CreateTimer(0.15, () => {
+                this.tryOffer();
+            });
+        }
+    }
+
+    private sendShop(): void {
+        const player = PlayerResource.GetPlayer(PLAYER_ID);
+        if (!player) return;
+        const items: RogueShopItem[] = [];
+        for (const def of SHOP_ITEMS) {
+            items.push({
+                id: def.id,
+                name: def.name,
+                desc: def.desc,
+                price: def.price,
+                icon: def.icon,
+                owned: this.ownedItems[def.id] ? 1 : 0,
+            });
+        }
+        CustomGameEventManager.Send_ServerToPlayer(player, "rogue_shop_update", {
+            open: this.shopOpen ? 1 : 0,
+            gold: this.gold ?? 0,
+            capacity: SHOP_CAPACITY,
+            items,
+        });
+    }
+
+    private OnBuy(id: string): void {
+        if (!this.started || this.gameOver || !this.shopOpen) return;
+        const hero = this.hero;
+        if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+
+        const def = findShopItem(id);
+        if (!def) return;
+        this.ownedItems = this.ownedItems ?? {};
+        this.gold = this.gold ?? 0;
+
+        if (this.ownedItems[def.id]) {
+            print(`[roguelike] buy rejected: already owned ${id}`);
+            this.sendShop();
+            return;
+        }
+        if (this.ownedCount() >= SHOP_CAPACITY) {
+            print(`[roguelike] buy rejected: inventory full (${SHOP_CAPACITY})`);
+            this.sendShop();
+            return;
+        }
+        if (this.gold < def.price) {
+            print(`[roguelike] buy rejected: not enough gold for ${id} (${this.gold}/${def.price})`);
+            this.sendShop();
+            return;
+        }
+
+        const item = CreateItem(def.item, undefined, hero);
+        if (!item || item.IsNull()) {
+            print(`[roguelike] failed to create item ${def.item}`);
+            this.sendShop();
+            return;
+        }
+        const added = hero.AddItem(item);
+        if (!added || added.IsNull()) {
+            print(`[roguelike] failed to add item ${def.item} to inventory`);
+            item.RemoveSelf();
+            this.sendShop();
+            return;
+        }
+
+        this.ownedItems[def.id] = true;
+        this.gold -= def.price;
+        this.publishState();
+        this.sendShop();
+        print(`[roguelike] bought ${def.id} (${def.item}) for ${def.price}; gold left ${this.gold}`);
     }
 
     private publishState(): void {
@@ -603,6 +757,8 @@ export class GameMode {
             boss: this.bossActive ? 1 : 0,
             gameOver: this.gameOver ? 1 : 0,
             time: Math.floor(this.runTime),
+            gold: this.gold ?? 0,
+            shopOpen: this.shopOpen ? 1 : 0,
         };
         CustomNetTables.SetTableValue("rogue_hud", "state", state);
     }
@@ -610,6 +766,10 @@ export class GameMode {
     // Called after script_reload
     public Reload(): void {
         print("[roguelike] script reloaded");
+        // New fields have no value on an instance that predates the reload.
+        this.gold = this.gold ?? 0;
+        this.ownedItems = this.ownedItems ?? {};
+        this.shopOpen = false;
         if (this.hero) {
             // keep the current modifier levels in sync after code changes
             for (const def of UPGRADES) {
@@ -619,5 +779,6 @@ export class GameMode {
             }
         }
         this.publishState();
+        this.sendShop();
     }
 }

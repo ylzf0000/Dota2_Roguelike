@@ -1,0 +1,50 @@
+// Sniper override: attaches a cosmetic item set to the hero.
+//
+// Dota custom games can only override EXISTING heroes, so the key stays
+// "npc_dota_hero_sniper" (GameMode.ts HERO_NAME). Every field that is not
+// listed here keeps the base Sniper values.
+//
+// Current look: "Odogaron Armor" (Monster Hunter collaboration set)
+//   ItemDef 34256 = Garon Rifle        (weapon)
+//   ItemDef 34257 = Odogaron Vambraces  (arms)
+//   ItemDef 34258 = Odogaron Mail       (shoulder)
+//   ItemDef 34259 = Odogaron Helm       (head)
+//   ItemDef 34260 = Odogaron Cape       (back)
+//
+// To switch sets, replace the ItemDef numbers below with another Sniper set's
+// parts (any set from scripts/items/items_game.txt bundled in the Dota VPK),
+// then restart the game (KV changes need a restart, not script_reload).
+
+"DOTAHeroes"
+{
+	"npc_dota_hero_sniper"
+	{
+		"override_hero"		"npc_dota_hero_sniper"
+		"Creature"
+		{
+			"AttachWearables"
+			{
+				"0"
+				{
+					"ItemDef"		"34256"
+				}
+				"1"
+				{
+					"ItemDef"		"34257"
+				}
+				"2"
+				{
+					"ItemDef"		"34258"
+				}
+				"3"
+				{
+					"ItemDef"		"34259"
+				}
+				"4"
+				{
+					"ItemDef"		"34260"
+				}
+			}
+		}
+	}
+}

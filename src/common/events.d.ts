@@ -12,6 +12,9 @@ interface CustomGameEventDeclarations {
     rogue_offer_clear: RogueOfferClearEvent;
     rogue_pick: RoguePickEvent;
     rogue_restart: RogueRestartEvent;
+    rogue_shop_toggle: RogueShopToggleEvent;
+    rogue_buy: RogueBuyEvent;
+    rogue_shop_update: RogueShopUpdateEvent;
 }
 
 // Custom net tables
@@ -42,6 +45,10 @@ interface RogueHudState {
     gameOver: number;
     /** Seconds survived this run. */
     time: number;
+    /** Shop gold collected this run. */
+    gold: number;
+    /** 1 while the shop overlay is open (the arena is paused). */
+    shopOpen: number;
 }
 
 interface RogueOfferOption {
@@ -69,3 +76,30 @@ interface RoguePickEvent {
 }
 
 interface RogueRestartEvent {}
+
+interface RogueShopToggleEvent {}
+
+interface RogueBuyEvent {
+    id: string;
+}
+
+/** One purchasable equipment entry, sent inside rogue_shop_update. */
+interface RogueShopItem {
+    id: string;
+    name: string;
+    desc: string;
+    price: number;
+    /** File name under panorama/images/items/<icon>.png */
+    icon: string;
+    /** 1 when already owned this run. */
+    owned: number;
+}
+
+interface RogueShopUpdateEvent {
+    /** 1 = shop overlay open, 0 = closed. */
+    open: number;
+    gold: number;
+    /** Number of equipment slots. */
+    capacity: number;
+    items: RogueShopItem[];
+}

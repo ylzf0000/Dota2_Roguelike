@@ -23,11 +23,18 @@
                 <Label class="StatCaption" text="等级" />
                 <Label id="LevelLabel" class="StatValue" text="1" />
             </Panel>
+            <Panel class="StatBox GoldBox">
+                <Label class="StatCaption" text="金币" />
+                <Label id="GoldLabel" class="StatValue GoldValue" text="0" />
+            </Panel>
             <Panel id="XpBar" class="XpBar">
                 <Panel id="XpFill" class="XpFill" />
                 <Label id="XpLabel" class="XpLabel" text="0 / 5" />
             </Panel>
             <Label id="TimeLabel" class="TimeLabel" text="00:00" />
+            <Button id="ShopButton" class="ShopButton" hittest="true" onactivate="OnShopClicked()">
+                <Label text="商店 [B]" />
+            </Button>
         </Panel>
 
         <Label id="BannerLabel" class="BannerLabel" text="" />
@@ -37,6 +44,21 @@
             <Panel class="OfferFrame">
                 <Label class="OfferTitle" text="升级！选择一个强化" />
                 <Panel id="OfferCards" class="OfferCards" />
+            </Panel>
+        </Panel>
+
+        <!-- Equipment shop overlay -->
+        <Panel id="ShopOverlay" class="Overlay ShopOverlay Hidden" hittest="true">
+            <Panel class="ShopFrame">
+                <Panel class="ShopHeader">
+                    <Label class="ShopTitle" text="装备商店" />
+                    <Label id="ShopGoldLabel" class="ShopGold" text="金币 0" />
+                    <Button id="ShopCloseButton" class="ShopCloseButton" hittest="true" onactivate="OnShopCloseClicked()">
+                        <Label text="关闭 [B]" />
+                    </Button>
+                </Panel>
+                <Panel id="ShopItems" class="ShopItems" />
+                <Label class="ShopHint" text="点击卡牌购买装备 · 最多 6 件 · 商店打开时战斗暂停 · 重开会清空装备" />
             </Panel>
         </Panel>
 

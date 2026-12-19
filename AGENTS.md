@@ -6,16 +6,20 @@
 ## 0. 一句话
 
 **Dota 2 自定义游戏（类吸血鬼幸存者动作肉鸽，单人 MVP）**：TypeScript（tstl → Lua VScript）+ Panorama HUD，
-使用 Dota 2 Workshop Tools 运行。仓库：<https://github.com/ylzf0000/Dota2_Roguelike>（public，`main`）。
+使用 Dota 2 Workshop Tools 运行。含升级三选一、装备商店（金币购买 Dota 原生装备）、原生人物 HUD/小地图/物品栏，
+狙击手穿着 Odogaron Armor 饰品套装。仓库：<https://github.com/ylzf0000/Dota2_Roguelike>（public，`main`）。
 
 ## 1. 用户已确认的设计方向（不要擅自改）
 
 - 玩法：**类幸存者俯视角动作肉鸽**（自动攻击 + 波次刷怪 + 升级三选一 + 满级进化 + Boss）。
 - 第一版：**单人**（联机以后再说）。
-- 美术：**原生 Dota 英雄 / 单位 / 特效**（不引入原创模型/贴图）。
-- 成长：**数值强化 + 技能进化**（每个强化 5 级，满级触发进化）。
+- 美术：**原生 Dota 英雄 / 单位 / 特效 / 饰品**（不引入原创模型/贴图）。
+- 成长：**数值强化 + 技能进化**（每个强化 5 级，满级触发进化）+ **装备商店**（金币掉落，B 键开关，战斗暂停，6 格装备，重开清空）。
+- UI：**保留原生人物面板（头像/血蓝/技能）与小地图、原生物品栏**（用户要求）；原生顶栏/商店/击杀信息仍隐藏。
+- 外观：**狙击手换 Dota 饰品套装**（用户要求"换上好看的"）；当前 `Odogaron Armor`（Monster Hunter 联动），经 `npc_heroes_custom.txt` 的 `Creature/AttachWearables/ItemDef` 挂载，换套装要改 KV 并重启游戏。
 - 沟通语言：**中文**。
 - 用户希望后续在新会话里以本目录为工作区继续；**任何重要状态/决定/踩坑都要写进本目录的文档**（本文件 / STATUS.md / README.md）。
+- 用户希望 AI 干活时**不长期占用屏幕/抢焦点**（要看剧）：见 §6「无头/后台运行」。
 
 ## 2. 环境事实（本机）
 
@@ -43,43 +47,53 @@
 2. `D:\Github\Dota2_Workshop_MCP\src\dota\launch.ts`：启动参数加 `-disable_stall_monitor`（见踩坑）。
 - 这两处已编译进 `dist/`，MCP node 进程已重启并重连过。改完 MCP 源码要 `npm run build` 并重启其 node 进程（杀进程后 DSH 的 MCP client 会自动重连）。
 
-## 3. 当前状态（MVP 已完成并验证）
+## 3. 当前状态（MVP + 商店 + 人物UI/小地图 + 饰品 均已完成并验证）
 
 **功能完整**：开局强制 Sniper → 传送到地图中心 → 自动攻击 → 2s 间隔刷怪 → 每 15s 下一波 → 每 5 波 Boss
-→ 击杀得经验（自建等级，不依赖原生 Dota 等级）→ 升级弹三选一卡牌 → 点选应用 modifier → 满级进化
-→ 死亡结算面板 → 点"再来一局"重开。HUD 顶栏（波次/击杀/等级/XP/时间）、波次/BOSS 横幅、镜头锁英雄。
+→ 击杀得经验 + 金币（自建等级，不依赖原生 Dota 等级）→ 升级弹三选一卡牌 → 点选应用 modifier → 满级进化
+→ B 键/顶栏按钮开关**装备商店**（暂停战斗，用金币购买 20 种 Dota 原生被动/攻击特效装备，最多 6 件）
+→ 死亡结算面板 → 点"再来一局"重开（清空升级与装备/金币）。
+HUD 顶栏（波次/击杀/等级/金币/XP/时间/商店按钮）、波次/BOSS 横幅、镜头锁英雄；
+原生人物面板（头像/血蓝/技能栏）、小地图、原生 6 格物品栏可见；狙击手穿 Odogaron Armor 饰品套装。
 
-**已实测通过**（MCP 驱动，窗口截图/日志确认）：
+**已实测通过**（MCP 驱动，服务器 Lua + 窗口截图/日志确认）：
 - `dota_doctor` 全 OK、`addon_build` OK、游戏进入 `state=10`（IN_PROGRESS）且 DebugSDK attached。
 - 自动试玩（不操作移动，按优先级选卡）打到 **wave 11 / level 10 / 98 杀**后阵亡；wave 5、wave 10 的 Boss 正常刷出并被击杀。
 - 三选一卡牌 UI（3 张、稀有度边框、Lv.x→x+1/max、描述、进化标记）截图确认；用 `dota_click` 点中卡/左卡都成功触发选卡。
 - 升级 modifier 生效：鹰眼让攻击距离 550→630；体魄让 maxHP 580→700；splash/attackspeed/crit 均可叠层。
-- "再来一局"按钮（`nx=0.5, ny=0.562`）点击成功：清空升级、回第 1 波、满血、英雄回中心。
+- "再来一局"按钮（旧版坐标 `nx=0.5, ny=0.562`）点击成功：清空升级、回第 1 波、满血、英雄回中心。
 - 镜头锁定生效（英雄在屏幕中央）。
+- **商店**：B 键打开成功（`shopOpen=true`）、真实鼠标点击"铁树枝干"卡成功（`gold 24→9`、`item_branches` 进入主物品栏、`ownedItems.branches=true`、卡牌变"已购买"）；金币不足/重复购买/超过 6 格被服务器拒绝；`OnRestart` 清空金币/装备；`OnBuy` 顺序加多个装备生效（maxHP 600 等）。
+- **人物 UI/小地图**：截图确认原生英雄面板（狙击手头像/属性/技能格/HP 580/MP 255）、小地图（绿色地形 + 英雄图标）、原生 6 格物品栏显示已购装备。
+- **饰品**：截图确认狙击手模型变为 Odogaron Armor（蓝/红甲 + 金橙色披风 + Garon 步枪），HUD 肖像/血条小图标随之变化。
 - 随机选卡（regen/burn 等弱卡）+ 不操作移动会较早死（wave 4 左右）——属于选卡/走位差异，不是 bug。
 
-**尚未做**（路线图）：更多主动技能/冲刺、波间商店/遗物、更多敌人与强化、音效、存档解锁、联机；
-隐藏原生击杀信息；更细的数值平衡。
+**尚未做**（路线图）：更多主动技能/冲刺、波间奖励/遗物、更多敌人与强化、音效、存档解锁、联机；
+隐藏原生击杀信息/右上角 FPS-PING 面板；更细的数值平衡；装备出售/合成/更多装备；饰品套装在局内切换。
 
 ## 4. 代码地图
 
 | 路径 | 说明 |
 | --- | --- |
-| `src/vscripts/GameMode.ts` | 主循环：configure/StartGame/onTick/刷怪/Boss/XP/发牌/选卡/死亡/OnRestart/Reload |
+| `src/vscripts/GameMode.ts` | 主循环：configure/StartGame/onTick/刷怪/Boss/XP/金币/发牌/选卡/**商店**/死亡/OnRestart/Reload |
 | `src/vscripts/roguelike/upgrades.ts` | 12 个升级定义（id/name/desc/maxLevel/rarity/modifier），描述会发给客户端 |
+| `src/vscripts/roguelike/shop.ts` | 20 个商店装备目录（id/item/icon/name/desc/price）+ `SHOP_CAPACITY=6` + `findShopItem` |
 | `src/vscripts/modifiers/rogue_modifiers.ts` | 所有 `@registerModifier`：属性 buff、暴击、吸血、分裂、连锁闪电、灼烧、`modifier_rogue_creep`（怪物缩放）、`modifier_rogue_base`（开局基础 buff） |
 | `src/vscripts/addon_game_mode.ts` | 入口：`Activate/Precache` 挂载 + DebugSDK `pcall(require,"mcp_debug")` |
 | `src/vscripts/mcp_debug.lua` | MCP DebugSDK（注册 mcp_ping/state/dump/eval/assert/... 控制台命令）；`scripts/copy-debug.js` 会在 build 时复制到 `game/scripts/vscripts/` |
 | `src/vscripts/lib/` | 模板自带：`dota_ts_adapter.ts`（registerAbility/registerModifier）、`timers.d.ts/.lua`、`tstl-utils.ts`（@reloadable） |
-| `src/common/events.d.ts` | 自定义事件（rogue_offer/rogue_offer_clear/rogue_pick/rogue_restart）与 net table `rogue_hud.state` 的类型 |
-| `src/panorama/hud.ts` | HUD 客户端逻辑（tsc 编到 `content/panorama/scripts/custom_game/hud.js`），含隐藏原生 HUD、镜头锁定、卡牌/结算/顶栏渲染 |
-| `content/panorama/layout/custom_game/hud.xml` | HUD 布局（顶栏/横幅/OfferOverlay/GameOverOverlay） |
-| `content/panorama/styles/custom_game/hud.css` | HUD 样式 |
+| `src/common/events.d.ts` | 自定义事件（rogue_offer/rogue_offer_clear/rogue_pick/rogue_restart/**rogue_shop_toggle/rogue_buy/rogue_shop_update**）与 net table `rogue_hud.state` 的类型（含 `gold`/`shopOpen`） |
+| `src/panorama/hud.ts` | HUD 客户端逻辑（tsc 编到 `content/panorama/scripts/custom_game/hud.js`）：保留原生人物面板/小地图/物品栏，隐藏其它原生 UI；顶栏/卡牌/结算/商店渲染；B 键 `Game.AddCommand` |
+| `content/panorama/layout/custom_game/hud.xml` | HUD 布局（顶栏+金币+商店按钮/横幅/OfferOverlay/**ShopOverlay**/GameOverOverlay） |
+| `content/panorama/styles/custom_game/hud.css` | HUD 样式（含商店 5×4 卡牌网格；**hittest 只能写在 XML 属性，不能写 CSS**） |
 | `content/panorama/layout/custom_game/custom_ui_manifest.xml` | 自定义 UI 入口（manifest.js + hud.xml） |
 | `content/maps/rogue_arena.vmap` | 地图源文件（从官方 `addon_template/maps/template_map.vmap` 克隆；平坦 64×64 瓦片，世界 ±8192，中心 0,0） |
+| `content/materials/overviews/rogue_arena.{tga,txt,vmat}` | 小地图源素材（`dota_minimap_create` 生成；material `ui.vfx` + Texture tga） |
+| `game/resource/overviews/rogue_arena.txt` | 小地图定位（pos_x -8192, pos_y 8192, scale 16，对应世界 ±8192） |
 | `game/scripts/custom_net_tables.txt` | **必须**（KV3 文本）声明 `rogue_hud`，否则 `SetTableValue` 报错 |
+| `game/scripts/npc/npc_heroes_custom.txt` | **Sniper 饰品覆盖**：同 key `npc_dota_hero_sniper` + `override_hero` + `Creature/AttachWearables`（ItemDef 34256/34257/34258/34259/34260 = Odogaron Armor 的武器/臂/肩/头/背） |
 | `game/scripts/npc/…` | `npc_abilities_custom.txt`（当前为空）；`heroes/meepo.kv` 模板遗留 |
-| `game/addoninfo.txt` | 地图登记（`rogue_arena`，MaxPlayers 10） |
+| `game/addoninfo.txt` | 地图登记（`rogue_arena`，MaxPlayers 10）+ **`Default_Keys`：B → `+rogue_toggle_shop`** |
 | `scripts/` | 模板 install/launch/utils（`utils.js` 已优先 `DOTA2_PATH`）+ 新增 `copy-debug.js` |
 | `.github/workflows/ci.yml` | 模板 CI（ubuntu npm ci + build） |
 
@@ -88,6 +102,15 @@
 - **英雄**：`npc_dota_hero_sniper`，开局 `FindClearSpaceForUnit(hero, Vector(0,0,0))`；`modifier_rogue_base` = +15 攻击 / +2 护甲 / +3 回血/秒。
 - **禁用原生等级**：`GetGameModeEntity():SetCustomXPRequiredToReachNextLevel(全部 999999999)` + `SetUseCustomHeroLevels(true)`；自建 XP。
 - **经验**：击杀普通 +1、gnoll +2、Boss +15+wave；`xpNeed(level) = 3 + level*2`；升级治疗 10% maxHP；选卡治疗 10% maxHP。
+- **金币掉落**（每次击杀，仅当击杀者是英雄）：近战 `npc_dota_creep_badguys_melee` +4；远程 `npc_dota_creep_badguys_ranged` +5；gnoll +7；Boss +30 + wave*2。金币是自建字段 `GameMode.gold`（net table `state.gold`），不是 Dota 原生金币。
+- **商店/装备**：`shop.ts` 20 件（id 与价格）：branches 15、gauntlets 25、slippers 25、circlet 30、boots 30、gloves 35、blades_of_attack 35、ring_of_health 60、blade_of_alacrity 70、ogre_axe 70、broadsword 75、lifesteal 80、dragon_lance 130、lesser_crit 150、maelstrom 160、hyperstone 160、demon_edge 190、monkey_king_bar 240、butterfly 260、greater_crit 280。
+  - `SHOP_CAPACITY=6`（主物品栏 6 格）；每件唯一（已购买不可重复买）；`B` 键或顶栏「商店 [B]」按钮切换；`offering || shopOpen` 时 onTick 暂停（并给敌人 `modifier_stunned` 600s）；`rogue_buy` 服务器校验金币/重复/格满后 `CreateItem(def.item, undefined, hero)` + `hero:AddItem(item)`（Dota 原生道具，属性/暴击/闪电链/吸血等由引擎生效）。
+  - `OnRestart` 移除槽位 0..8 的物品、清空 `gold`/`ownedItems`/`shopOpen`；`onHeroDeath` 关闭商店。装备不参与升级三选一，死亡结算无装备统计。
+  - 注意 `item_lifesteal`（吸血面具）在 7.38+ 替代了旧的 `item_morbid_mask`；商店目录用当前 VPK 里存在的物品名。
+- **饰品**：`npc_heroes_custom.txt` 里**必须用已存在的英雄 key**（`npc_dota_hero_sniper`）+ `"override_hero" "npc_dota_hero_sniper"` + `Creature/AttachWearables`；`GameMode.HERO_NAME` 仍是 `npc_dota_hero_sniper`。当前 ItemDef 34256~34260 = Odogaron Armor（Monster Hunter 联动）；换套装：在 `/tmp` 的 `sniper_sets.json` 或 items_game 里查目标套装的 ItemDef，改 KV → `addon_build` → 重启游戏（KV 不能热更）。可用套装（items_game bundle + 本机 VPK 有模型）：Odogaron Armor(34242) / Dreadwood(35569) / Prismatic(35570) / Foxfire(36180) / Ghillied Gunman(21812, spring2021 set) / Deep sea overlord(21517) / Haunted Hunter(22321) / Blacksail Cannoneer(21578) / The Silver Fox(21164) 等。
+- **小地图**：用控制台 `dota_minimap_create` 生成（需地图里有 `dota_minimap_boundary` 实体或 Hammer 编译时勾选 "Create minimap on load"）；会生成 `content/materials/overviews/rogue_arena.{tga,txt,vmat}`、`game/materials/overviews/rogue_arena.vmat_c` + `_tga_*.vtex_c`（编译产物，.gitignore 忽略）、`game/resource/overviews/rogue_arena.txt`（pos_x -8192 / pos_y 8192 / scale 16）。日志里 `PrecacheMinimapResources: couldn't load file resource/overviews/rogue_arena.txt` = 还没有小地图。
+- **HUD net table** `rogue_hud.state = {wave,kills,level,xp,xpNeed,alive,boss,gameOver,time,gold,shopOpen}`；事件见 `events.d.ts`（含 `rogue_shop_update {open,gold,capacity,items[{id,name,desc,price,icon,owned}]}`）。
+  原生 UI 开关用 `GameUI.SetDefaultUIEnabled(数值ID, false)`：**仍隐藏** 0,1,2,6,8,9,10,11,12,13,18,19,20,21,22,23,25,27,28,29,31；**保留可见** 3（ACTION_PANEL 英雄头像/血蓝/技能）、4（ACTION_MINIMAP 小地图）、5（INVENTORY_PANEL 物品栏）、7（INVENTORY_ITEMS 6 格物品）。
 - **波次**：`WAVE_DURATION=15s`，`SPAWN_INTERVAL=2s`，`SPAWN_GRACE=3s`（每波前 3s 不刷），每次刷 `1 + floor(wave/4)`（上限 6，总存活上限 `MAX_ALIVE=45`），`BOSS_EVERY=5`。
   - Boss 轮换：`(wave/5) % 3` → 1: `npc_dota_neutral_centaur_khan`；2: `dark_troll_warlord`；0: `polar_furbolg_champion`；模型 `SetModelScale(1.6)`；缩放 stack = `wave + 2`。
 - **敌人**：近战 `npc_dota_creep_badguys_melee`；wave≥3 有概率 `npc_dota_creep_badguys_ranged`（r≤58 时）；wave≥6 有 18% `npc_dota_neutral_gnoll_assassin`。
@@ -100,53 +123,63 @@
   再生 +4 回血/级（进化 +5）；铁甲 +3 甲/级（进化 +10 甲 +15% 魔抗）；鹰眼 +80 射程/级（进化 +150）；致命 +8% 暴击/级，200%→满级 300%；
   嗜血 5% 吸血/级（满级再 +5% 且每次攻击回 1% maxHP）；分裂 25% 溅射 250 范围/级（满级 400 范围 +15%）；
   连锁闪电 每 4 次攻击电 2 目标 60+35/级（满级 4 目标 +50%）；灼烧 3 秒 16/秒/级（满级 5 秒 +50%）。
-- **HUD net table** `rogue_hud.state = {wave,kills,level,xp,xpNeed,alive,boss,gameOver,time}`；事件见 `events.d.ts`。
-  隐藏原生 UI 用的是 `GameUI.SetDefaultUIEnabled(数值ID, false)`（0,1,2,3,4,5,6,7,8,9,10,11,12,13,18,19,20,21,22,23,25,27,28,29,31）。
 
 ## 6. 工作流程（照着做）
 
 1. 改代码：`src/…`（TS）或 `content/panorama/layout/styles`（XML/CSS）。
 2. 编译：`mcp__dota2__addon_build`（= `npm run build`：tsc panorama + tstl vscripts + copy-debug）。
 3. 热重载 Lua（仅函数体/数值改动）：`mcp__dota2__dota_reload_scripts {build:false}`；KV/结构/新文件变化 → `mcp__dota2__dota_restart_game {map:"rogue_arena"}`。
+   - 实测：Panorama 的 `.xml/.css/.js` 在 tools 模式下**会自动热重载**（控制台出现 `Reload pass 1 / On-demand recompile`），不必重启；KV（`npc_heroes_custom.txt`、`addoninfo.txt`）、地图、新增 Lua 文件/新类结构才需要重启。
 4. 首次启动或重启：`mcp__dota2__addon_launch_custom_game {map:"rogue_arena"}`（启动参数已含 `-disable_stall_monitor`），等待 40–90s，`dota_status` 应显示 `debugSdk: attached`、`state: 10`。
+   - 加载期间可以把窗口最小化（`dota_window {action:"minimize"}`）减少打扰；游戏照样加载，偶发 `dota_status` 里 `debugSdk: not detected`（mcp_state 在最小化时可能不回），用 `dota_lua_eval` 能通就说明没问题。
 5. 调试（DebugSDK 已附加）：
    - `dota_debug_dump {section:"state"}` 看 gameTime/state/玩家。
    - `dota_lua_eval` **片段要短**（太长会被引擎丢弃，日志 `Command too long... ignoring!`）。常用：
-     - 看状态：`local a=GameRules.Addon return {off=a.offering,l=a.level,k=a.kills,w=a.wave,hp=a.hero:GetHealth(),go=a.gameOver,t=a.runTime,n=#a.enemies,b=a.bossActive,xp=a.xp,p=a.pendingOffers}`
+     - 看状态：`local a=GameRules.Addon return {off=a.offering,so=a.shopOpen,l=a.level,k=a.kills,w=a.wave,g=a.gold,hp=a.hero:GetHealth(),go=a.gameOver,t=a.runTime,n=#a.enemies,b=a.bossActive,xp=a.xp,p=a.pendingOffers}`
      - 自动选卡（测试用）：`local a=GameRules.Addon if a.offering then a:OnPick(a.offeredIds[1]) return 'pick:'..a.offeredIds[1] end return 'none'`
+     - 商店测试：`GameRules.Addon.gold=200; GameRules.Addon:OnToggleShop()`；`GameRules.Addon:OnBuy('boots')`；物品栏查看 `local h=GameRules.Addon.hero; {h:GetNumItemsInInventory(), h:GetItemInSlot(0) and h:GetItemInSlot(0):GetName()}`
      - 直接重开：`GameRules.Addon:OnRestart()`
      - 注意 Lua 用冒号：`GameRules:State_Get()`（不是 `GameRules.State_Get()`）。
-   - 日志：`dota_read_console_log {grep:"roguelike"}`（服务端 `print` 以 `[roguelike]` 前缀出现）。
-   - 截图：`dota_screenshot {method:"window"}`（真屏幕像素）；偶发 `Maximum call stack size exceeded` 时改用 PowerShell `CopyFromScreen` 截窗口区域（窗口 rect 一般 `(959,435)` 大小 `1922x1256`）存 PNG 再用 read_image 看。
+   - 日志：`dota_read_console_log {grep:"roguelike"}`（服务端 `print` 以 `[roguelike]` 前缀出现）；控制台缓冲会被后续日志冲掉，重要日志尽快看或看完整尾部。
+   - 截图：`dota_screenshot {method:"window"}`（真屏幕像素）；偶发 `Maximum call stack size exceeded` 时改用 PowerShell `CopyFromScreen` 截窗口区域（窗口 rect 一般 `(959,435)` 大小 `1922x1256`）存 PNG 再用 read_image 看。**注意本机 DPI=150%：PowerShell 进程必须 `SetProcessDPIAware()`，否则窗口坐标/尺寸是虚拟化的（1281x837 而非 1922x1256）**（2026-12-19 踩到）。
 6. 提交：`git add -A; git commit -m "..."; git push`（remote `origin` = <https://github.com/ylzf0000/Dota2_Roguelike.git>，main 已绑定；凭据在 Windows 凭据管理器）。
    - **网络提示（2026-12-18 实测）**：本机直连 `github.com:443` 不通（Connect Timeout）；用本地代理端口 7897 可以：
      `git -c http.proxy=http://127.0.0.1:7897 push`（`ls-remote` 同理）。`api.github.com` 走 Node fetch（`NODE_TLS_REJECT_UNAUTHORIZED=0`）可用。若代理没开就换端口/让用户开代理。
    - 每次大改动后更新 `STATUS.md`（必要时本文件）。
 
-### 窗口焦点 / 点击（本机坑）
-- DSH 的 Harness GUI 是全屏在前时，MCP 的 `dota_focus_window`/`dota_click`/`dota_screenshot` 可能拍到/点到 GUI；Dota 窗口还可能被引擎隐藏（`IsWindowVisible=false`，style 缺 `WS_VISIBLE`）。
-- 可靠的置前办法（PowerShell）：枚举该 pid 下 class=`SDL_app` title=`Dota 2` 的窗口 → `SetWindowLong(GWL_STYLE, style | 0x10000000)` → `SetWindowPos(HWND_TOPMOST, SWP_SHOWWINDOW)` → `ShowWindow(9)` → `AttachThreadInput`(前台线程/目标线程) → `BringWindowToTop` + `SetForegroundWindow` + `SwitchToThisWindow`；然后 `GetForegroundWindow()` 确认是它。之后用 `dota_click {focus:false}` 或先截图确认。
-- 客户端坐标：窗口 `1922x1256` 位于 `(959,435)`，client `1900x1200` 原点 `(970,480)`。卡牌中心：中间卡 `nx=0.5, ny=0.52`，左卡 `nx≈0.331`，右卡 `nx≈0.669`；死亡面板"再来一局"按钮 `nx=0.5, ny≈0.562`。
+### 无头 / 后台运行（用户要干别的事时）
+- **Dota 2 没有可用的无头模式**跑自定义游戏界面：`-tools` 客户端必须渲染；`jpeg` / `screenshot` 控制台命令在本机不产出文件（即使窗口可见）；`PrintWindow`（MCP 的 `method:"print"`）抓到的是黑屏（GPU 视口不重绘）；只剩 `CopyFromScreen` 需要窗口真的在最上面。
+- **推荐流程**：平时 `dota_window {action:"minimize"}`，所有逻辑验证用服务器端 `dota_lua_eval` / 控制台（最小化也能跑，`Timers` 照走，但 `onTick` 在暂停时会冻结… 注意：窗口最小化时游戏仍在运行，状态会随时间变化！）。
+- 需要**截图/真实点击/按键**时：用 `$env:TEMP\dota_shot.ps1`（或 `dota_key.ps1` / `dota_click_test.ps1`，2026-12-19 写在临时目录，重启丢失需重写）：`SetProcessDPIAware()` → 找 pid 下 class `SDL_app`、title 含 `Dota 2` 的窗口 → `ShowWindow(9)` + `SetWindowPos(HWND_TOPMOST, 638,92,1922,1256)`（位置可改，确保整窗在 2560x1440 内；原 `(959,435)` 会超出屏幕底部）→ `AttachThreadInput` + `BringWindowToTop`/`SetForegroundWindow`/`SwitchToThisWindow` + 模拟一次 Alt 键以绕过前台锁 → `Start-Sleep` → `CopyFromScreen` 存 PNG → `ShowWindow(6)` 立刻最小化。每次只占用约 2 秒。
+- 客户端坐标：窗口 `1922x1256` 在 `(638,92)` 时，client `1900x1200` 原点 = 窗口 `(11,45)` 偏移 → 屏幕 `(649,137)`；物理像素 = client 坐标 + 该偏移（CSS px ≈ client px）。旧基准 `(959,435)` → client 原点 `(970,480)`。
+- 真实按键测试：`addoninfo.txt` 的 `Default_Keys` 定义 `B → +rogue_toggle_shop`；客户端 `Game.AddCommand("+rogue_toggle_shop")`；同时注册 `-rogue_toggle_shop` 空回调，否则引擎日志报 `Unknown command '-rogue_toggle_shop'`。
+- 卡牌坐标（1922 窗口，client 1900x1200）：三选一 中卡 `nx=0.5, ny=0.52`、左卡 `nx≈0.331`、右卡 `nx≈0.669`；死亡面板"再来一局" `nx=0.5, ny≈0.562`；商店 5 列×4 行（行高约 182px，列宽约 188px，左上第一张卡中心约 client (544,348) → 2026-12-19 的布局；点击前先截图确认）。
 
 ## 7. 踩坑记录（重要）
 
 - **Stall Detected**：首次加载地图慢时引擎 watch dog 弹隐藏模态框卡住客户端渲染线程（服务器仍在跑 → 游戏时间在走但窗口隐藏/截图黑/`jpeg` 无输出）。`dota_dismiss_dialog` 无效。已用 `-disable_stall_monitor` 解决（MCP 的 launch.ts 已加）。
+- **Panorama 解析错误弹窗**：CSS 里写了 `hittest: true` 会导致 "Error parsing layout and style files / Invalid property name: hittest"。**hittest 只能作为 XML 属性**（`<Panel hittest="true">`），不在 CSS 里写；CSS 里用 `flow-children`、`fill-parent-flow` 等。弹窗可能挡住/影响 UIRoot，看到它要修 CSS 然后等热重载或重启。
+- **自定义英雄 key 不被识别**：`SetCustomGameForceHero("npc_dota_hero_sniper_rogue")` 报 `Unrecognized custom hero name`（`npc_heroes_custom.txt` 里新增 key + override_hero 在当前版本不被英雄列表接受）。**正确做法**：KV 里用已有的 `npc_dota_hero_sniper` 作为 key 并写 `"override_hero" "npc_dota_hero_sniper"`；`GameMode.HERO_NAME` 保持 `npc_dota_hero_sniper`。
+- **英雄饰品 AttachWearables 生效**：同-key override 里加 `"Creature" { "AttachWearables" { "0" { "ItemDef" "34256" } ... } }` 即可；已验证 Odogaron Armor 五件套在局内模型 + HUD 肖像生效（无 KV 报错）。
+- **小地图空白**：模板地图没有 `resource/overviews/rogue_arena.txt`（日志 `PrecacheMinimapResources: couldn't load file resource/overviews/rogue_arena.txt`，小地图是白/黑块）。在运行的游戏里执行控制台 `dota_minimap_create` 会用当前地图生成 `materials/overviews/rogue_arena.*` 与 `resource/overviews/rogue_arena.txt`；重载地图后小地图显示绿色地形 + 英雄图标。生成的 `content/...` 源素材与 `game/resource/overviews/rogue_arena.txt` 要入库；`*.vtex_c`/`*.vmat_c` 被 .gitignore 忽略（本机已编译好，新克隆需 `addon_compile_content`）。
 - **视野限制**：`ExecuteOrderFromTable` 的 `ATTACK_TARGET` 在目标超出我方视野时被拒（`Target can't be seen by the unit's team.`），改用 `MOVE_TO_POSITION`。
 - **tstl + require**：`declare function require(module: string)` 会被编成 `require(nil, "...")` → 必须 `declare function require(this: void, module: string): unknown;` + `pcall(require, "mcp_debug")`。若再次 `addon_attach_debug_sdk`，检查这两行没被写坏。
 - **net table 声明**：`game/scripts/custom_net_tables.txt`（KV3 文本），否则 `Unknown custom nettable`。
 - **modifier 注册**：`GameMode.ts` 顶部需 `import "./modifiers/rogue_modifiers";`（side-effect）才会 `registerModifier`/`LinkLuaModifier`。`script_reload` 后若 `AddNewModifier` 立刻返回 nil，等一帧/重试（注册可能有帧延迟）。
 - **脚本重载**：`GameRules.Addon` 实例状态在 `script_reload` 后保留；新字段要防 nil（用 `?? 0` 或重启游戏）。
+- **`CreateItem` 类型签名**：`CreateItem(itemName, owner: CDOTAPlayerController|nil, purchaser: CDOTA_BaseNPC_Hero|nil)`；给英雄加装备用 `CreateItem(def.item, undefined, hero)` + `hero:AddItem(item)`（tstl 里传 hero 当 owner 会 TS 报错）。
+- **商店/物品栏**：`hero:GetNumItemsInInventory()`、`GetItemInSlot(0..8)`、`RemoveItem(item)` 可用；移除装备要遍历槽位 0..8。`hero:GetMoveSpeed()` 不存在（别在 `mcp_eval` 里用）。
 - **find-steam-app** 会选错 C 盘残缺安装：`scripts/utils.js` 已优先 `DOTA2_PATH`。
 - **`mcp_eval` 命令长**会被引擎丢弃；拆短。
-- **`jpeg`/游戏内截图**：正常渲染时也无新文件时，用窗口截图或 PowerShell `CopyFromScreen`。
+- **`jpeg`/游戏内截图**：控制台 `jpeg` 与 `screenshot` 在本机都不写文件；`dota_screenshot {method:"window"}` 在 DSH GUI 全屏在前时可能拍到 GUI；`PrintWindow` 是黑屏。用上面 §6 的 DPI-aware PowerShell + CopyFromScreen（约 2 秒）。
 - **Dota 工具缓存** `game/tools_thumbnail_cache.sqlite3*` 已在 `.gitignore` 忽略。
 - **`content/`、`game/` 是 junction**：git 会穿透为普通文件跟踪；`game/scripts/vscripts/**.lua` 与 `content/panorama/scripts/custom_game/**.js` 是编译产物已忽略；`content/maps/rogue_arena.vmap`、addoninfo、npc、hud xml/css 等源文件入库。
 - **CI**：`.github/workflows/ci.yml` 用 Node 18 `npm ci --ignore-scripts` + `npm run build`（在 ubuntu 上 `game/` 是普通目录，copy-debug 会拷 mcp_debug.lua）。
 
 ## 8. 下一步建议（按优先级，可和用户商量）
 
-1. 让用户自己玩几把（置前窗口即可），按手感反馈调平衡：前期刷怪节奏、Boss 强度、Sniper 攻速。
-2. 内容：主动技能/冲刺（右键或 Q 触发）、波间奖励/商店、遗物构筑、更多敌人类型（远程/飞行/自爆）、更多强化与进化。
-3. 表现：隐藏原生击杀信息、血条/受击反馈、音效、粒子、受击数字。
+1. 让用户自己玩几把（置前窗口即可），按手感反馈调平衡：前期刷怪节奏、Boss 强度、Sniper 攻速、商店价格/金币掉落。
+2. 内容：主动技能/冲刺（右键或 Q 触发）、遗物构筑、更多敌人类型（远程/飞行/自爆）、更多强化与进化；商店扩展（出售/合成/主动装备/更多商品）。
+3. 表现：隐藏原生击杀信息与右上角 FPS/PING 面板、血条/受击反馈、音效、粒子、受击数字；饰品套装做局内切换或可选列表（需 `ReplaceHeroWith` 或换 KV 重启）。
 4. 系统：存档/解锁（`scaffold_save_codes` 可用）、难度选择、无尽模式排行榜。
 5. 工程：git 提交习惯、README/STATUS/AGENTS 保持更新、MCP 修补记录。

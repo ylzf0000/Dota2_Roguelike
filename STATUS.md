@@ -1,11 +1,12 @@
 # STATUS — 开发状态记录
 
-> 最后更新：2026-12-18
+> 最后更新：2026-12-19
 > 接手请看 [AGENTS.md](AGENTS.md)（AI 工作区指令，含环境/流程/踩坑）；用户向说明看 [README.md](README.md)。
 
 ## 当前状态
 
 - **MVP 完成，MCP 自动化验证通过**（刷怪 → 自动攻击 → 升级三选一 → 选卡 → Boss → 死亡结算 → 重开）。
+- **已追加并验证**：原生人物面板/小地图/6 格物品栏；金币掉落 + 装备商店（B 键/顶栏按钮、20 件 Dota 原生装备、暂停战斗、6 格上限）；狙击手 Odogaron Armor 饰品套装。
 - 仓库在 `D:\Github\Dota2_Roguelike`，已推送到 GitHub：<https://github.com/ylzf0000/Dota2_Roguelike>（`main` 分支）。
 - Dota 2 Workshop MCP 的 `DOTA2_ADDON_DIR` 指向 `D:\Github\Dota2_Roguelike`；`dota_doctor` 正常。
 - 游戏当前版本可在 `dota_launch_custom_game` / `addon_launch_custom_game {map:"rogue_arena"}` 下运行（启动参数带 `-disable_stall_monitor`）。
@@ -22,7 +23,12 @@
 - [x] HUD：顶栏（波次/击杀/等级/XP 条/时间）、波次/BOSS 横幅、三选一 overlay、死亡结算 overlay（存活时间/波次/击杀/等级 + 再来一局按钮）、隐藏原生 HUD、`GameUI.SetCameraTarget` 镜头锁英雄。
 - [x] 死亡 → 清怪 → 结算；"再来一局"（`rogue_restart`）→ `OnRestart` 重置（清升级、RespawnHero、传送回中心、补基础 buff、清怪）。
 - [x] 工具链：MCP 接入 DSH、DebugSDK（`mcp_debug.lua`，`pcall(require,"mcp_debug")`）、`npm run build` 含 `build:debug` 拷贝、Dota tools 缓存 gitignore。
-- [x] 文档：README（玩法/强化表/快速开始/结构）、AGENTS.md（工作区指令/流程/踩坑）、本文件、docs/screenshots 3 张截图。
+- [x] 文档：README（玩法/强化表/商店/快速开始/结构）、AGENTS.md（工作区指令/流程/踩坑）、本文件、docs/screenshots 4 张截图（含新增 shop.jpg）。
+- [x] **人物 UI / 小地图 / 物品栏**：`hud.ts` 的隐藏清单不再隐藏 `ACTION_PANEL(3)`、`ACTION_MINIMAP(4)`、`INVENTORY_PANEL(5)`、`INVENTORY_ITEMS(7)`；仍隐藏原生顶栏/原生商店/击杀信息等。
+- [x] **小地图资源**：控制台 `dota_minimap_create` 生成 `content/materials/overviews/rogue_arena.{tga,txt,vmat}`、编译产物（gitignore）、`game/resource/overviews/rogue_arena.txt`（pos_x -8192 / pos_y 8192 / scale 16）。
+- [x] **金币**：击杀获得（近战 4 / 远程 5 / gnoll 7 / Boss 30+wave*2），自建字段 `gold`，net table 同步。
+- [x] **装备商店**：`src/vscripts/roguelike/shop.ts` 20 件装备；`B` 键（addoninfo Default_Keys → `+rogue_toggle_shop` + `Game.AddCommand`）或顶栏「商店 [B]」按钮开关；`ShopOverlay` 5×4 卡牌（图标/名称/价格/描述/已购买/买不起标红）；打开时 `onTick` 暂停 + 敌人 `modifier_stunned` 600s；`rogue_buy` 服务器校验金币/重复/6 格上限后用 `CreateItem(item, undefined, hero)` + `hero:AddItem` 发装备；买不起/重复/满格拒绝并重新推送商店；`OnRestart` 移除槽位 0..8 物品并清空金币/owned/商店状态；`onHeroDeath` 关闭商店。
+- [x] **狙击手饰品**：`game/scripts/npc/npc_heroes_custom.txt` 同 key `npc_dota_hero_sniper` + `override_hero` + `Creature/AttachWearables` 挂 Odogaron Armor 五件套（ItemDef 34256~34260）；HUD 肖像/血条图标/局内模型均变化。
 
 ## 验证记录（第二轮，均在运行中的游戏里完成）
 
@@ -39,13 +45,21 @@
 - 怪物缩放（`modifier_rogue_creep`，stack=wave，Boss=wave+2）：血量% `(stack-1)*8 - 89`；伤害% `(stack-1)*7 - 65`。
 - 各升级数值：巨力 +12/级（进化 +30）；迅捷 +20 攻速/级（+40）；疾风 +20 移速/级（+40）；体魄 +120 血/级（进化 +8 回血/秒）；再生 +4 回血/级（+5）；铁甲 +3 甲/级（+10 甲/+15% 魔抗）；鹰眼 +80 射程/级（+150）；致命 +8% 暴击（200%→满级 300%）；嗜血 5%/级（满级 +5% + 1% maxHP/次）；分裂 25%/级 250 范围（满级 400 范围 +15%）；连锁闪电 4 次攻击/2 目标 60+35/级（满级 4 目标 +50%）；灼烧 3 秒 16/秒/级（满级 5 秒 +50%）。
 
+## 验证记录（第三轮，2026-12-19，商店/UI/饰品）
+
+- `addon_build` OK；游戏进入 `state=10`，英雄 `npc_dota_hero_sniper` 正常开局（`started=true`、HP 580/600 视装备变化）。
+- **商店逻辑（服务器 Lua 验证）**：`OnToggleShop()` 打开（`shopOpen=true`，暂停）；`gold=300` 时 `OnBuy('boots')/('gloves')/('dragon_lance')` 成功，物品栏 3 件、金币 105；买 260 的蝴蝶被拒（`not enough gold`）、重复买 boots 被拒（`already owned`）；`gold=5000` 再买 3 件到 6 件后，第 7 件 branches 被拒（`inventory full (6)`）；`OnRestart()` 后 `gold=0`、物品栏 0 件、wave=1、level=1、HP 580。
+- **真实 UI 交互**：用 DPI-aware PowerShell 把 Dota 短暂置顶，`keybd_event('B')` 成功打开商店（`shopOpen=true`）；真实鼠标点击商店第一张卡（client 502,317 → 铁树枝干）成功：`gold 24→9`、`item_branches` 进入槽 0、`ownedItems.branches=true`，截图显示卡牌变「已购买」、金币标签更新。
+- **截图确认**：完整 HUD（顶栏含金币与商店按钮、原生英雄面板、绿色小地图 + 英雄图标、6 格物品栏 + 已购树枝干、Odogaron 外观模型）；商店 5×4 网格完整不超屏；选卡覆盖层正常。
+- **踩坑**：CSS 里写 `hittest: true` 会弹出 "Error parsing layout and style files: Invalid property name: hittest"（hittest 只能作 XML 属性）；`npc_heroes_custom.txt` 里新建 hero key 会报 `Unrecognized custom hero name 'npc_dota_hero_sniper_rogue'`，必须覆盖已存在 key。
+
 ## 待办 / 路线图
 
-1. 让用户实际试玩并反馈手感 → 细调前期节奏、Boss 强度、Sniper 攻速（可考虑增加前期射速或暴击率）。
-2. 内容扩展：主动技能 / 冲刺、波间奖励或商店、遗物构筑、更多敌人类型（远程/飞行/自爆/精英）、更多强化与进化、难度选择。
-3. 表现：隐藏原生击杀信息、受击/伤害数字、音效与粒子、血条。
+1. 让用户实际试玩并反馈手感 → 细调前期节奏、Boss 强度、Sniper 攻速、商店价格/金币掉落（可考虑增加前期射速或暴击率）。
+2. 内容扩展：主动技能 / 冲刺、遗物构筑、更多敌人类型（远程/飞行/自爆/精英）、更多强化与进化、难度选择；商店扩展（出售/合成/主动装备/更多商品）。
+3. 表现：隐藏原生击杀信息与右上角 FPS/PING 面板、受击/伤害数字、音效与粒子、血条；饰品套装局内切换/可选列表。
 4. 系统：存档/解锁（MCP 有 `scaffold_save_codes`）、无尽模式、排行榜、联机。
-5. 工程：保持 AGENTS.md / STATUS.md / README.md 更新；每次大改后 `git commit && git push`。
+5. 工程：保持 AGENTS.md / STATUS.md / README.md 更新；每次大改后 `git commit && git push`；**用户要求干活时尽量不长期占用屏幕**（见 AGENTS §6「无头 / 后台运行」）。
 
 ## 历史
 
@@ -64,3 +78,11 @@
 
 ### Session 3（2026-12-18）
 - 把"记忆"落进仓库：新增本文件的当前版与 `AGENTS.md`（工作区自动指令，含环境事实、设计方向、代码地图、数值、工作流程、窗口焦点技巧、踩坑、路线图）。
+
+### Session 4（2026-12-19）
+- 用户反馈 3 件事：没有人物 UI 和小地图；想要商店买装备；想给狙击手换好看的饰品。
+- **人物 UI / 小地图**：查明是 `hud.ts` 的隐藏清单把 `ACTION_PANEL(3)`、`ACTION_MINIMAP(4)`、`INVENTORY_PANEL(5)`、`INVENTORY_ITEMS(7)` 一起隐藏了；改为保留它们，只隐藏顶栏/原生商店/击杀信息等。小地图其实模板地图从未生成 overview；在运行的游戏里执行 `dota_minimap_create` 生成 `materials/overviews/rogue_arena.*` + `resource/overviews/rogue_arena.txt`，重载后显示（绿色地形 + 英雄图标）。
+- **商店**：新增 `src/vscripts/roguelike/shop.ts`（20 件 Dota 原生装备 + 价格）；`GameMode` 加金币掉落、`ownedItems`、`shopOpen`、`OnToggleShop/openShop/closeShop/sendShop/OnBuy/removeAllItems`、`rogue_shop_toggle`/`rogue_buy` 监听，`publishState` 增加 `gold`/`shopOpen`，`OnRestart` 清空装备/金币/商店；`events.d.ts` 增加商店事件/类型；`hud.ts` 加金币显示、`ShopOverlay` 渲染与购买/关闭、商店更新事件订阅、B 键 `Game.AddCommand`（含 `-rogue_toggle_shop` 空回调）；`hud.xml/hud.css` 加金币框、商店按钮、商店 5×4 卡牌面板；`addoninfo.txt` 加 `Default_Keys`（B → `+rogue_toggle_shop`）。
+- **饰品**：新增 `game/scripts/npc/npc_heroes_custom.txt`，同 key 覆盖 `npc_dota_hero_sniper` + `Creature/AttachWearables` 挂 Odogaron Armor 五件套（ItemDef 34256/34257/34258/34259/34260，来自本机 items_game.txt 解析）。先试"新 hero key + override_hero"导致 `Unrecognized custom hero name`，改回同 key 后正常。
+- **验证**：`addon_build` OK；服务器 Lua 验证商店购买/拒绝/6 格上限/重开清空；真实 `B` 键打开商店 + 真实鼠标点击卡片购买成功；截图确认 HUD/小地图/物品栏/饰品/商店/选卡全部正常；更新 docs/screenshots（gameplay/upgrade-pick/shop）与 README/STATUS/AGENTS。
+- **工作方式**：用户问"有没有无头模式"——结论是 Dota 没有可用的无头模式；改为平时最小化窗口用服务器 Lua 验证，仅在截图/点击/按键时用 DPI-aware 的 PowerShell 脚本把窗口置顶约 2 秒再最小化。记录在 AGENTS §6「无头 / 后台运行」。
