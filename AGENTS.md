@@ -201,3 +201,9 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - 已选强化悬停：DOTAShowTextTooltip / DOTAHideTextTooltip（row onmouseover/onmouseout），state.upgrades 带 desc。
 - 暗杀 VFX：line+sparks 之外加了 chain_lightning 线 + sniper_base_attack_explosion。
 
+
+## 10. Session 14 增量（2026-12-19）
+- 追逐：远距离怪用 unit:SetForceAttackTarget(hero)（中性怪 AI 会覆盖 MOVE 命令导致巡逻）。
+- 暗杀音效：EmitSoundOn('Ability.Assassinate', parent) + EmitSoundOn('Hero_Sniper.AssassinateDamage', target)。
+- 分裂箭：命中后 pcall 重放其它 modifier_rogue_* 的 OnAttackLanded（TSTL 只有不加 cast 的 pcall(fn,m,evt) 编译正确；reload 后旧 modifier 实例要重挂）。
+

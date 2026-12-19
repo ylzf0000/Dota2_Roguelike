@@ -473,6 +473,9 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
             ParticleManager.DestroyParticle(boom, false);
             ParticleManager.ReleaseParticleIndex(boom);
         });
+        // Native Assassinate sounds — the exact events the real ability plays.
+        EmitSoundOn("Ability.Assassinate", parent);
+        EmitSoundOn("Hero_Sniper.AssassinateDamage", target);
         // Numbers follow the hero's own native Assassinate ability (learned
         // level; if not learned → half of the level-1 value).
         const hero = parent as CDOTA_BaseNPC_Hero;
@@ -511,7 +514,23 @@ export class modifier_rogue_u_split extends BaseModifier {
             if (n >= 2) break;
             if (!enemy.IsAlive()) continue;
             n += 1;
-            ApplyDamage({ victim: enemy, attacker: parent, damage: event.damage * 0.55, damage_type: DamageTypes.PHYSICAL });
+            const splitDmg = event.damage * 0.55;
+            ApplyDamage({ victim: enemy, attacker: parent, damage: splitDmg, damage_type: DamageTypes.PHYSICAL });
+            // Scepter-style Split Shot: every bounced arrow can also trigger
+            // on-hit attack effects (lifesteal, splash, chain lightning, burn,
+            // shrapnel, assassinate …). Replay our own ON_ATTACK_LANDED
+            // modifiers for this target — split itself is skipped (no recurse).
+            for (const m of parent.FindAllModifiers()) {
+                if (m === this) continue;
+                if (m.GetName().indexOf("modifier_rogue_") !== 0) continue;
+                // NOTE: pcall(fn, self, event) — TSTL's normal method call would
+                // insert its own self and hand the modifier nil (crash).
+                const evt = { attacker: parent, target: enemy, damage: splitDmg };
+                const fn = (m as any)["OnAttackLanded"];
+                if (fn !== undefined) {
+                    pcall(fn, m, evt);
+                }
+            }
             // VISUAL: each bounced hit pops like a sniper bullet impact.
             const hit = ParticleManager.CreateParticle(
                 "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf",

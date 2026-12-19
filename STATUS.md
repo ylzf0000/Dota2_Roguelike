@@ -143,3 +143,10 @@
   - 升级描述同步："伤害跟随你的【榴霰弹】/【暗杀】技能等级，未学只有 1 级的一半"。
 - **暗杀特效**：做可视性测试（临时把 DestroyParticle timer 改 30s）发现 line/sparks 很淡、几乎看不到 → 又加了 particles/items_fx/chain_lightning.vpcf 弹道线（控制点 0→1）+ sniper_base_attack_explosion.vpcf 命中爆炸；测试完把 timer 全部改回 1.5s。仍待用户确认是否够显眼。
 - **已选强化悬停提示**：RogueHudUpgrade.desc 加进 state；hud.ts 每行 SetPanelEvent("onmouseover") → $.DispatchEvent("DOTAShowTextTooltip", row, name+lv+desc)，onmouseout → DOTAHideTextTooltip；#BuildPanel hittest=true。
+
+### Session 14（2026-12-19，巡逻修复 v2 / 暗杀音效 / 分裂箭复刻攻击特效）
+- **巡逻修复 v2**：onTick 追逐循环远距离分支原来是 ExecuteOrderFromTable(MOVE_TO_POSITION)；中性怪（gnoll assassin 等）的 camp/wander AI 会不断覆盖 MOVE 命令 → 在 700~1500 来回“巡逻”。改为 unit.SetForceAttackTarget(hero)（每 0.5s 对 dist > 攻击距离+30 的怪调用）。实测 gnoll 距离 1062→904→735→690 持续靠近（旧版 1035→1125→1203→1469 越走越远）。UnitOrder.ATTACK_TARGET 的数值是 4（不是 3，3 是 ATTACK_MOVE）。SetAggroTarget(hero) 也存在但未采用。
+- **暗杀音效**：用 Dota 原生 soundevent（用 vrf 解 soundevents/game_sounds_heroes/game_sounds_sniper.vsndevts_c 查到的名字）：EmitSoundOn("Ability.Assassinate", parent)（4.13s 枪声）+ EmitSoundOn("Hero_Sniper.AssassinateDamage", target)。TS 里没有 EmitSound 类型，用 EmitSoundOn。
+- **分裂箭 = 美杜莎 A 杖效果**：每个分裂命中后，把英雄身上其它 modifier_rogue_* 的 ON_ATTACK_LANDED 用 pcall(fn, m, {attacker=hero,target=enemy,damage=splitDmg}) 重放一遍 → 吸血/溅射/连锁闪电/灼烧/散弹/暗杀 都能从每个弹道触发（split 自身跳过，防递归）。实测手动调 split OnAttackLanded 后副目标出现 modifier_rogue_burn_dot。
+  - **TSTL 坑**：cb(m, evt) / m.OnAttackLanded(m, evt) / (pcall as any)(...) 都会被 TSTL 编译成额外插一个 self（变成 cb(nil, m, evt)）→ 运行时报 ttempt to index local 'self' (a nil value)。只有**不加 cast 的 pcall(fn, m, evt)** 编译出来是正确的 pcall(fn, m, evt)。
+  - **reload 坑**：script_reload 后已存在的 modifier 实例仍用旧 prototype → 要 RemoveModifierByName + AddNewModifier 重新挂一次才会用新代码。

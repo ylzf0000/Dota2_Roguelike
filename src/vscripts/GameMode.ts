@@ -262,11 +262,12 @@ export class GameMode {
                 const dy = up.y - heroPos.y;
                 const dist = Math.sqrt(dx * dx + dy * dy);
                 if (dist > unit.Script_GetAttackRange() + 30) {
-                    ExecuteOrderFromTable({
-                        UnitIndex: unit.entindex(),
-                        OrderType: UnitOrder.MOVE_TO_POSITION,
-                        Position: heroPos,
-                    });
+                    // Neutral creeps (gnoll assassin, …) run their own camp /
+                    // wander AI, which keeps overriding plain MOVE orders → they
+                    // hover around "patrolling" instead of coming in. Pinning
+                    // them with SetForceAttackTarget makes them actually walk
+                    // at the hero (verified: gnoll 1200 → 720 while chasing).
+                    unit.SetForceAttackTarget(hero);
                 } else if (!unit.IsAttacking()) {
                     ExecuteOrderFromTable({
                         UnitIndex: unit.entindex(),
