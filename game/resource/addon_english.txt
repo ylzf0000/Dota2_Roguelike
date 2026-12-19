@@ -3,6 +3,6 @@
 	"Language"		"English"
 	"Tokens"
 	{
-		"addon_game_name"			"Dota Roguelike Survivors"
+		"addon_game_name"			"Dota Roguelike Survivors v2"
 	}
 }

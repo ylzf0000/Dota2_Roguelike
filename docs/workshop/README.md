@@ -2,7 +2,7 @@
 
 - **Workshop ID**: `3858675797`
 - **链接**: https://steamcommunity.com/sharedfiles/filedetails/?id=3858675797
-- **标题**: Dota 肉鸽幸存者 — Sniper Roguelike
+- **标题**: Dota 肉鸽幸存者 v2 — Sniper Roguelike
 - **可见性**: 公开
 - **发布**: 2026-12-19 13:34（本地时间）
 - **大小**: ≈4.3 MB

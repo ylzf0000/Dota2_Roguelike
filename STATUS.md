@@ -181,3 +181,9 @@
 - 重试新条目成功 → 新工坊 ID **3858675797**（旧 3858669969 含坏版本，已用 Workshop Manager 垃圾桶删除，Steam API 确认 result=9）。新条目 visibility=0（公开），size 4333805，标题不变。
 - 新链接：https://steamcommunity.com/sharedfiles/filedetails/?id=3858675797
 - 另：Workshop Manager 列表的 FileID 状态栏总显示 18446744073709551615（无意义，别依赖）；区分条目看 Date Created。
+
+### Session 19（2026-12-19，改名 v2 方便辨认 + 工坊原地更新成功）
+- 用户仍说游廊版不行（可能进了旧缓存条目，两个条目同名分不清）→ 要求改组名字。
+- 改：game/resource/addon_schinese.txt addon_game_name → "Dota 肉鸽幸存者 v2"；ddon_english.txt → "Dota Roguelike Survivors v2"；game/addoninfo.txt addontitle → "Dota 肉鸽幸存者 v2"、addonversion → 1.0.1。工坊标题改成 "Dota 肉鸽幸存者 v2 — Sniper Roguelike"。
+- 用 Workshop Manager 选中 3858675797 → ↑ → 改标题/更新日志 → 提交 → 成功（这次「原地更新」成功了，ID 不变！）Steam API: title v2, updated, visibility 0, size 4333817。说明之前 error 2 确实只是会话没就绪，等一会再提交就好了。
+- **自动化测试**：在 tools 模式下（有 VConsole）执行 disconnect → dota_launch_custom_game 3858675797 rogue_arena → 日志出现 Roguelike HUD loaded / [roguelike] native shop setup: shops=1 / [roguelike] run started；eval: started=true wave2 kills15 offering=true level3 → 证明工坊 5797 包能正常加载并刷怪/给强化（运行后 dota 进程重启为非 tools（pid 变化，vconsole 关闭））。

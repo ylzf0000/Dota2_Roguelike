@@ -3,6 +3,6 @@
 	"Language"		"schinese"
 	"Tokens"
 	{
-		"addon_game_name"			"Dota 肉鸽幸存者"
+		"addon_game_name"			"Dota 肉鸽幸存者 v2"
 	}
 }
