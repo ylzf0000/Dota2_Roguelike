@@ -57,6 +57,12 @@ export class GameMode {
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
         PrecacheResource("particle", "particles/items_fx/chain_lightning.vpcf", context);
+        // unique upgrade VFX
+        PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_shrapnel.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_assassinate_line.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_assassinate_impact_sparks.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_medusa/medusa_bow_split_shot.vpcf", context);
     }
 
     public static Activate(this: void) {

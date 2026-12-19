@@ -365,9 +365,22 @@ export class modifier_rogue_u_shrapnel extends BaseModifier {
         const target = event.target;
         if (!target || target.IsNull()) return;
         if (RandomInt(1, 100) > 20) return;
+        const pos = target.GetAbsOrigin();
+        // VISUAL: the real Sniper Shrapnel barrage rains shells around the target
+        // (the ability's own vpcf, world anchored at control point 0).
+        const fx = ParticleManager.CreateParticle(
+            "particles/units/heroes/hero_sniper/sniper_shrapnel.vpcf",
+            ParticleAttachment.WORLDORIGIN,
+            undefined,
+        );
+        ParticleManager.SetParticleControl(fx, 0, pos);
+        Timers.CreateTimer(5.0, () => {
+            ParticleManager.DestroyParticle(fx, false);
+            ParticleManager.ReleaseParticleIndex(fx);
+        });
         const enemies = FindUnitsInRadius(
             parent.GetTeamNumber(),
-            target.GetAbsOrigin(),
+            pos,
             undefined,
             350,
             UnitTargetTeam.ENEMY,
@@ -395,6 +408,29 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         const target = event.target;
         if (!target || target.IsNull() || !target.IsAlive()) return;
         if (RandomInt(1, 100) > 20) return;
+        const pos = target.GetAbsOrigin();
+        const from = parent.GetAbsOrigin();
+        // VISUAL: golden sniper line from Sniper to the victim + impact sparks.
+        const line = ParticleManager.CreateParticle(
+            "particles/units/heroes/hero_sniper/sniper_assassinate_line.vpcf",
+            ParticleAttachment.WORLDORIGIN,
+            undefined,
+        );
+        ParticleManager.SetParticleControl(line, 0, Vector(from.x, from.y, from.z + 80));
+        ParticleManager.SetParticleControl(line, 1, Vector(pos.x, pos.y, pos.z + 60));
+        Timers.CreateTimer(1.2, () => {
+            ParticleManager.DestroyParticle(line, false);
+            ParticleManager.ReleaseParticleIndex(line);
+        });
+        const sparks = ParticleManager.CreateParticle(
+            "particles/units/heroes/hero_sniper/sniper_assassinate_impact_sparks.vpcf",
+            ParticleAttachment.ABSORIGIN_FOLLOW,
+            target,
+        );
+        Timers.CreateTimer(1.2, () => {
+            ParticleManager.DestroyParticle(sparks, false);
+            ParticleManager.ReleaseParticleIndex(sparks);
+        });
         ApplyDamage({ victim: target, attacker: parent, damage: 200 + event.damage * 3, damage_type: DamageTypes.MAGICAL });
         print("[roguelike] proc assassinate");
     }
@@ -428,6 +464,28 @@ export class modifier_rogue_u_split extends BaseModifier {
             if (!enemy.IsAlive()) continue;
             n += 1;
             ApplyDamage({ victim: enemy, attacker: parent, damage: event.damage * 0.55, damage_type: DamageTypes.PHYSICAL });
+            // VISUAL: each bounced hit pops like a sniper bullet impact.
+            const hit = ParticleManager.CreateParticle(
+                "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf",
+                ParticleAttachment.ABSORIGIN_FOLLOW,
+                enemy,
+            );
+            Timers.CreateTimer(0.8, () => {
+                ParticleManager.DestroyParticle(hit, false);
+                ParticleManager.ReleaseParticleIndex(hit);
+            });
+        }
+        if (n > 0) {
+            // VISUAL: Medusa split-shot bow flash on the hero.
+            const bow = ParticleManager.CreateParticle(
+                "particles/units/heroes/hero_medusa/medusa_bow_split_shot.vpcf",
+                ParticleAttachment.ABSORIGIN_FOLLOW,
+                parent,
+            );
+            Timers.CreateTimer(0.6, () => {
+                ParticleManager.DestroyParticle(bow, false);
+                ParticleManager.ReleaseParticleIndex(bow);
+            });
         }
     }
 }

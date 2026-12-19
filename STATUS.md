@@ -120,3 +120,9 @@
 - **UI**：#OfferOverlay 从全屏 .Overlay 改成右侧 .OfferDock（宽 360，竖排 3 张卡），不再挡点击；hud.css 重写 offer 段（CardName 22px / Desc 13px）。
 - **巡逻修复**：追逐逻辑改成每 0.5s 对所有怪：距英雄 > 其攻击距离+30 → MOVE_TO_POSITION，否则若未在攻击 → ATTACK_TARGET（之前只在 >650 时下 move，到了就丢命令去闲逛）。
 - 实测：开局右侧 3 张独特卡显示、可点（点了分裂箭 → upgradeLevels.unique_split=1、modifier_rogue_u_split 上身）；点完后波次清怪→第 3 波给新 offer；怪物会围上来打人（截图 HP 613/620）。
+
+### Session 10（2026-12-19，独特强化加真特效）
+- modifier_rogue_u_shrapnel：真实用 particles/units/heroes/hero_sniper/sniper_shrapnel.vpcf（WORLDORIGIN，控制点 0=目标位置，持续 5.0s 后 Destroy）—— 已截图确认（金色炮弹雨）。
+- modifier_rogue_u_assassinate：sniper_assassinate_line.vpcf（WORLDORIGIN，控制点 0=英雄眼睛高度/1=目标）+ sniper_assassinate_impact_sparks.vpcf 附目标（ABSORIGIN_FOLLOW），1.2s。
+- modifier_rogue_u_split：每跳一个目标 → sniper_base_attack_explosion.vpcf 附在敌人；有跳中时英雄身上 particles/units/heroes/hero_medusa/medusa_bow_split_shot.vpcf 0.6s。
+- GameMode.Precache 加这些 particle 路径。**教训**：截图验证限时特效时把 DestroyParticle 的 timer 临时改大（如 30s），验证完改回（shrapnel 5.0s）。mcp_eval 命令 >约 500 字符会被 Command too long... ignoring! 丢，要短。
