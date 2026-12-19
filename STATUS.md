@@ -107,3 +107,9 @@
 - **5 原生经验/等级**：删除 SetCustomXPRequiredToReachNextLevel(999999999) + SetUseCustomHeroLevels(true)（这些把原生等级锁在 1）；删除自建 level/xp/xpNeeded/gainXp，改 checkHeroLevelUp() 每 tick 看 hero:GetLevel()，每升 1 级 pendingOffers += 1 → 三选一。实测 5 杀后 hero level 1→2、XP 285、offering=true、pendingOffers=1、HP 620（升级回血 10%）。OnRestart 改用 PlayerResource:ReplaceHeroWith(0, HERO_NAME, 0, 0) 换新英雄（level 1、XP 0、清技能点）旧英雄 RemoveSelf()；lastHeroLevel = hero:GetLevel()。StartGame 不再 SetAbilityPoints(0)（原生技能点可用）。
 - **6 删除顶栏等级**：去掉 #LevelLabel 的「等级」StatBox 与 #XpBar/#XpFill/#XpLabel（hud.xml + hud.css + hud.ts 的 OnState）；RogueHudState 删 level/xp/xpNeed，加 heroLevel（只在死亡结算里显示「英雄等级」）。顶栏现在只有 波次/击杀/时间。hud.ts 的 fresh-run 判定改为 wave==1 && kills==0。
 - **相机 bug**：OnRestart 用 ReplaceHeroWith 之后英雄实体换了 → LockCameraOnHero 改为每 0.5s 轮询、heroIndex 变了就重设 GameUI.SetCameraTarget（之前只设一次）。
+
+### Session 8（2026-12-19，反馈：怪物不打人 / 太少 / 发布 / 地图单调 / 掉落）
+- **怪物不打人的根因**：不是 AI 坏了，而是英雄的自动攻击辅助范围写的是 Script_GetAttackRange() + 150（比真实射程多 150）。加上原生等级带来的大量强化（尤其鹰眼/攻速）后，远程在 700~1200 距离就把怪点掉了，近战还没走到攻击距离就死 → 玩家看到怪「在逛街」。修复：①自动攻击范围改成 hero.Script_GetAttackRange()（不再 +150）；②modifier_rogue_creep 增加 MOVESPEED_BONUS_PERCENTAGE = +25（怪更快贴脸）；③大量加怪（见下）。实测改动后近战怪贴到 93 距离、英雄 HP 660→651（挨打了），并出现 IsAttacking/攻击目标。
+- **怪物潮**：SPAWN_INTERVAL 2→1、MAX_ALIVE 45→120、新 MAX_PER_GROUP=16、count = 1 + floor(wave/2)（原 1+floor(wave/4)，cap 6）。
+- **沿用**：原生等级下升级很快（7 杀→2 级、12 杀→3 级…），所以三选一卡出现频繁（每次暂停）。这是“打人少”的另一个观感因素（冻结时怪全被 stun）。
+- **未做**：地图装饰（还是平坦草地）；怪物掉落装备；游廊发布（需要 Steam 账号交互，流程见 README/回复）。也试了开关 SetFogOfWarDisabled(false) 排查——不是它导致不打人，最终保留无迷雾。

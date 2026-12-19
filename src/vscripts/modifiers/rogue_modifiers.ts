@@ -320,7 +320,15 @@ export class modifier_rogue_burn_dot extends BaseModifier {
 export class modifier_rogue_creep extends BaseModifier {
     IsHidden(): boolean { return true; }
     DeclareFunctions(): ModifierFunction[] {
-        return [ModifierFunction.EXTRA_HEALTH_PERCENTAGE, ModifierFunction.BASEDAMAGEOUTGOING_PERCENTAGE];
+        return [
+            ModifierFunction.EXTRA_HEALTH_PERCENTAGE,
+            ModifierFunction.BASEDAMAGEOUTGOING_PERCENTAGE,
+            ModifierFunction.MOVESPEED_BONUS_PERCENTAGE,
+        ];
+    }
+    /** Creeps must be able to reach the hero to actually hit him. */
+    GetModifierMoveSpeedBonus_Percentage(): number {
+        return 25;
     }
     GetModifierExtraHealthPercentage(): number {
         const stack = this.GetStackCount();

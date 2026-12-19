@@ -118,12 +118,12 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - **小地图**：用控制台 `dota_minimap_create` 生成（需地图里有 `dota_minimap_boundary` 实体或 Hammer 编译时勾选 "Create minimap on load"）；会生成 `content/materials/overviews/rogue_arena.{tga,txt,vmat}`、`game/materials/overviews/rogue_arena.vmat_c` + `_tga_*.vtex_c`（编译产物，.gitignore 忽略）、`game/resource/overviews/rogue_arena.txt`（pos_x -8192 / pos_y 8192 / scale 16）。日志里 `PrecacheMinimapResources: couldn't load file resource/overviews/rogue_arena.txt` = 还没有小地图。
 - **HUD net table** `rogue_hud.state = {wave,kills,heroLevel,alive,boss,gameOver,time}`；事件见 `events.d.ts`（无 rogue_shop_*）。
   原生 UI 开关用 `GameUI.SetDefaultUIEnabled(数值ID, false)`：**仍隐藏** 0,1,2,9,10,18,19,20,21,22,23,25,27,28,29,31；**保留可见** 3（ACTION_PANEL 英雄头像/血蓝/技能）、4（ACTION_MINIMAP 小地图）、5（INVENTORY_PANEL 物品栏）、7（INVENTORY_ITEMS 6 格物品）、**6 INVENTORY_SHOP**、**8 INVENTORY_QUICKBUY**、**11 INVENTORY_GOLD**、**12 SHOP_SUGGESTEDITEMS**、**13 SHOP_COMMONITEMS**（原生商店相关，Session 6 放开）。
-- **波次**：`WAVE_DURATION=15s`，`SPAWN_INTERVAL=2s`，`SPAWN_GRACE=3s`（每波前 3s 不刷），每次刷 `1 + floor(wave/4)`（上限 6，总存活上限 `MAX_ALIVE=45`），`BOSS_EVERY=5`。
+- **波次**：`WAVE_DURATION=15s`，`SPAWN_INTERVAL=1s`（Session 8 起，原 2），`SPAWN_GRACE=3s`（每波前 3s 不刷），每次刷 `1 + floor(wave/2)`（`MAX_PER_GROUP=16`，总存活上限 `MAX_ALIVE=120`，原 45）——用户要求“像潮水一样”，别调回小数量，`BOSS_EVERY=5`。
   - Boss 轮换：`(wave/5) % 3` → 1: `npc_dota_neutral_centaur_khan`；2: `dark_troll_warlord`；0: `polar_furbolg_champion`；模型 `SetModelScale(1.6)`；缩放 stack = `wave + 2`。
 - **敌人**：近战 `npc_dota_creep_badguys_melee`；wave≥3 有概率 `npc_dota_creep_badguys_ranged`（r≤58 时）；wave≥6 有 18% `npc_dota_neutral_gnoll_assassin`。
-- **`modifier_rogue_creep`（stack=wave，Boss=wave+2）**：血量% = `(stack-1)*8 - 89`；伤害% = `(stack-1)*7 - 65`。（wave1 近战约 60 HP）
+- **`modifier_rogue_creep`（stack=wave，Boss=wave+2）**：血量% = `(stack-1)*8 - 89`；伤害% = `(stack-1)*7 - 65`；**MOVESPEED_BONUS_PERCENTAGE=25**（Session 8 加，让怪贴脸）。（wave1 近战约 60 HP；wave2 16 HP）
 - **敌人移动**：生成时 `ExecuteOrderFromTable({OrderType: UnitOrder.MOVE_TO_POSITION, Position: heroPos})`；每秒对距离 >650 的敌人重新下达；到位后自动攻击。
-- **自动攻击**：`GameMode.onTick` 每 0.3s：若 `!hero.IsAttacking() && !hero.IsMoving()`，在 `hero.Script_GetAttackRange()+150` 内找最近存活敌人发 `ATTACK_TARGET`。
+- **自动攻击**：`GameMode.onTick` 每 0.3s：若 `!hero.IsAttacking() && !hero.IsMoving()`，在 `hero.Script_GetAttackRange()` 内找最近存活敌人发 `ATTACK_TARGET`。**不要再 +150**（Session 8：+150 会让英雄在 700+ 距离把怪点掉，怪永远打不到英雄 → 用户提“怪物不会打我，一直在逛街”）。
 - **选卡冻结**：`offering=true` 时 onTick 直接 return（暂停计时/刷新/波次），并给存活敌人加 `modifier_stunned` 600s；选完移除。
 - **12 个升级（上限 5 级，满级进化）**：
   巨力 +12 攻/级（进化 +30）；迅捷 +20 攻速/级（进化 +40）；疾风 +20 移速/级（进化 +40）；体魄 +120 血/级（进化 +8 回血/秒）；

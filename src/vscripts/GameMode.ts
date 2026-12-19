@@ -15,10 +15,12 @@ const HERO_NAME = "npc_dota_hero_sniper";
 const PLAYER_ID: PlayerID = 0;
 const TICK = 0.25;
 const WAVE_DURATION = 15;
-const SPAWN_INTERVAL = 2;
+const SPAWN_INTERVAL = 1;
 const SPAWN_GRACE = 3;
 const BOSS_EVERY = 5;
-const MAX_ALIVE = 45;
+const MAX_ALIVE = 120;
+/** Max creeps in one spawn pulse (a "wave of the tide"). */
+const MAX_PER_GROUP = 16;
 const ARENA_HALF = 5000;
 
 interface EnemyInfo {
@@ -200,7 +202,9 @@ export class GameMode {
         if (this.autoAttackElapsed >= 0.3) {
             this.autoAttackElapsed = 0;
             if (!hero.IsAttacking() && !hero.IsMoving()) {
-                const range = hero.Script_GetAttackRange() + 150;
+                // Only attack inside the hero's real range: the old +150 made
+                // the hero pick off creeps long before they could ever hit him.
+                const range = hero.Script_GetAttackRange();
                 const hp = hero.GetAbsOrigin();
                 let best: EnemyInfo | undefined = undefined;
                 let bestD = range * range;
@@ -292,8 +296,9 @@ export class GameMode {
         if (this.waveElapsed < SPAWN_GRACE) return;
         if (this.enemies.length >= MAX_ALIVE) return;
 
-        let count = 1 + Math.floor(this.wave / 4);
-        count = Math.min(count, 6, MAX_ALIVE - this.enemies.length);
+        // A proper tide: every second a pulse, growing quickly with the wave.
+        let count = 1 + Math.floor(this.wave / 2);
+        count = Math.min(count, MAX_PER_GROUP, MAX_ALIVE - this.enemies.length);
 
         for (let i = 0; i < count; i++) {
             const unitName = this.pickUnitType();
