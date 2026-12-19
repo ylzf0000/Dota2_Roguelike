@@ -326,3 +326,10 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 用户指出「福佑大乱斗能商店卖自定义物品」。查其 VPK：有 scripts/shops.txt（dota_shops 全店清单，在其 consumables 里加了 item_bless_box_1/2/3 等自定义物品）→ 这才是让自定义物品出现在原生商店的方法（不是 ItemPurchasable）。
 - 用 node vpk 读官方 pak01_dir.vpk 的 scripts/shops.txt（13896 字，608 行）→ 在 consumables 的 item_aghanims_shard 行后插入 item_rogue_potion_str/agi/int 三行 → 写 game/scripts/shops.txt（13394 bytes）。已删 HUD 的 PotionShop 面板（hud.xml 里的块）。tickPotions 仍会自动喝掉背包里的药水并做价格递增（额外扣 bought*25）。
 - 上传成功（成功窗已点掉）。（#1 属性栏绿字仍未解决——已改过一次 HUD 绿字行被用户否决。）
+
+### Session 37（2026-12-19 18:47，**未发布** — 用户禁止擅自上传，等用户同意再上传）
+- 用户要求：标题去掉 v2 → 「Dota 肉鸽幸存者 — Sniper Roguelike」（已改本地 addoninfo addontitle="Dota 肉鸽幸存者"，addonversion 1.0.2，addon_schinese/english addon_game_name 去 v2；**工坊标题要等用户允许才上传**）；暂停擅自发布。
+- 用户指出：Dota 面板只有「三维、攻击力、护甲」这类能白+绿；攻速不能显示加成（引擎如此，福佑大乱斗也是同样 modifier property）→ 接受攻速面板不加，但其它属性面板要展示对。已确认我们的是 STATS_*_BONUS / PREATTACK_BONUS_DAMAGE / PHYSICAL_ARMOR_BONUS / HEALTH_BONUS 标准属性（可绿字）。
+- 研究福佑大乱斗（1983429858）：它也用 MODIFIER_PROPERTY_ATTACKSPEED_BONUS_CONSTANT 等同类 modifier 属性；商店靠 scripts/shops.txt；有 scripts/npc/items/items_custom.txt + shops.txt。可借鉴：用 shops.txt 放自定义物品（已在 session36 做）。
+- 被动暗杀 VFX 改回 **暗杀技能自己的粒子**（去掉 chain_lightning 闪电）：sniper_assassinate.vpcf + line_b/line_c/light/glow + endpoint/impact_blood；GameMode.Precache 里加了这些粒子 precache。原来那 6 道闪电 loop 和 3 次 explosion 爆闪删了（bolt block path 改成 sniper_assassinate_line_c.vpcf）。
+- 未上传（遵守用户「我没让你发布你不要擅自发布」）。

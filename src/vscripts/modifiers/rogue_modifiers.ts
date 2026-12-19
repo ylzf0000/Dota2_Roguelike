@@ -467,7 +467,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         });
         // Extra flash: a bright bolt tracer + a hit explosion on the victim.
         const bolt = ParticleManager.CreateParticle(
-            "particles/items_fx/chain_lightning.vpcf",
+            "particles/units/heroes/hero_sniper/sniper_assassinate_line_c.vpcf",
             ParticleAttachment.WORLDORIGIN,
             undefined,
         );
@@ -489,33 +489,33 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         // Native Assassinate sounds — the exact events the real ability plays.
         EmitSoundOn("Ability.Assassinate", parent);
         EmitSoundOn("Hero_Sniper.AssassinateDamage", target);
-        // 让弹道更醒目：在 0.6 秒内连续闪 6 道闪电束 + 命中点多次爆闪（之前只有 1 道很短的闪电，几乎看不见）。
-        for (let i = 0; i < 6; i++) {
-            Timers.CreateTimer(i * 0.11, () => {
-                const flash = ParticleManager.CreateParticle(
-                    "particles/items_fx/chain_lightning.vpcf",
-                    ParticleAttachment.WORLDORIGIN,
-                    undefined,
-                );
-                ParticleManager.SetParticleControl(flash, 0, Vector(from.x, from.y, from.z + 80));
-                ParticleManager.SetParticleControl(flash, 1, Vector(pos.x, pos.y, pos.z + 60));
-                Timers.CreateTimer(0.7, () => {
-                    ParticleManager.DestroyParticle(flash, false);
-                    ParticleManager.ReleaseParticleIndex(flash);
-                });
+        // 用【暗杀】技能自己的那一整套粒子（不是闪电）：
+        // sniper_assassinate.vpcf 主效果 + line_b / line_c / light / glow 弹道 + endpoint / impact_blood 命中。
+        const fromPt = Vector(from.x, from.y, from.z + 80);
+        const toPt = Vector(pos.x, pos.y, pos.z + 60);
+        for (const pName of [
+            "particles/units/heroes/hero_sniper/sniper_assassinate.vpcf",
+            "particles/units/heroes/hero_sniper/sniper_assassinate_line_b.vpcf",
+            "particles/units/heroes/hero_sniper/sniper_assassinate_line_c.vpcf",
+            "particles/units/heroes/hero_sniper/sniper_assassinate_light.vpcf",
+            "particles/units/heroes/hero_sniper/sniper_assassinate_glow.vpcf",
+        ]) {
+            const fx = ParticleManager.CreateParticle(pName, ParticleAttachment.WORLDORIGIN, undefined);
+            ParticleManager.SetParticleControl(fx, 0, fromPt);
+            ParticleManager.SetParticleControl(fx, 1, toPt);
+            Timers.CreateTimer(1.6, () => {
+                ParticleManager.DestroyParticle(fx, false);
+                ParticleManager.ReleaseParticleIndex(fx);
             });
         }
-        for (let i = 0; i < 3; i++) {
-            Timers.CreateTimer(i * 0.12, () => {
-                const burst = ParticleManager.CreateParticle(
-                    "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf",
-                    ParticleAttachment.ABSORIGIN_FOLLOW,
-                    target,
-                );
-                Timers.CreateTimer(0.8, () => {
-                    ParticleManager.DestroyParticle(burst, false);
-                    ParticleManager.ReleaseParticleIndex(burst);
-                });
+        for (const hitName of [
+            "particles/units/heroes/hero_sniper/sniper_assassinate_endpoint.vpcf",
+            "particles/units/heroes/hero_sniper/sniper_assassinate_impact_blood.vpcf",
+        ]) {
+            const hitFx = ParticleManager.CreateParticle(hitName, ParticleAttachment.ABSORIGIN_FOLLOW, target);
+            Timers.CreateTimer(1.6, () => {
+                ParticleManager.DestroyParticle(hitFx, false);
+                ParticleManager.ReleaseParticleIndex(hitFx);
             });
         }
         // Numbers follow the hero's own native Assassinate ability (learned
