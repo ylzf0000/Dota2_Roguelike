@@ -74,6 +74,23 @@ const START_LIVES = 3;
 const MAX_LIVES = 5;
 const BOSS_SKILL_INTERVAL = 8;
 
+/** Boss 遗物 → 对应的永久 modifier 名（用于在「已选强化」里显示已拿到的遗物）。 */
+const RELIC_MODIFIERS: Record<string, string> = {
+    reward_relic_atk: "modifier_rogue_relic_attack",
+    reward_relic_as: "modifier_rogue_relic_attackspeed",
+    reward_relic_hp: "modifier_rogue_relic_health",
+    reward_relic_regen: "modifier_rogue_relic_regen",
+    reward_relic_armor: "modifier_rogue_relic_armor",
+};
+
+const RELIC_EFFECTS: Record<string, string> = {
+    reward_relic_atk: "攻击 +40",
+    reward_relic_as: "攻速 +30",
+    reward_relic_hp: "生命 +300",
+    reward_relic_regen: "回血 +6/s",
+    reward_relic_armor: "护甲 +5",
+};
+
 @reloadable
 export class GameMode {
     private hero?: CDOTA_BaseNPC_Hero;
@@ -968,6 +985,16 @@ export class GameMode {
         if (this.draftKind === "opening") this.openingPending = false;
 
         print(`[roguelike] picked ${id} -> Lv${next}`);
+        // 诊断：选完攻速/移速后把服务器实测值弹出来（排查“选完数值没变”）。
+        if ((id === "attackspeed" || id === "movespeed") && this.hero) {
+            const hero = this.hero;
+            const st = hero.FindModifierByName(def.modifier);
+            this.toast(
+                `${def.name} Lv${next} · 攻速 ${Math.round(hero.GetAttackSpeed(false) * 1000) / 1000}` +
+                ` · 移速 ${Math.round(hero.GetMoveSpeedModifier(hero.GetBaseMoveSpeed(), false))}` +
+                ` · stack ${st ? st.GetStackCount() : -1}`,
+            );
+        }
         this.finishOffer();
     }
 
@@ -1066,6 +1093,10 @@ export class GameMode {
             }
         } else if (id === "reward_life") this.lives = Math.min(MAX_LIVES, this.lives + 1);
         else if (id === "reward_gold") hero.SetGold(hero.GetGold() + 500, false);
+        if (id.indexOf("reward_relic_") === 0) {
+            const rw = BOSS_REWARDS.find(x => x.id === id);
+            this.toast(`获得遗物：${rw ? rw.name : id} · ${RELIC_EFFECTS[id] ?? ""}`);
+        }
         print(`[roguelike] boss reward ${id}`);
         this.publishState();
     }
@@ -1283,6 +1314,19 @@ export class GameMode {
             if (lv > 0) {
                 const eff = upgradeEffectText(def.id, lv);
                 owned.push({ id: def.id, name: def.name, level: lv, rarity: def.rarity, desc: eff + "\n" + def.desc, icon: def.icon, effect: eff });
+            }
+        }
+        // Boss 遗物也列进「已选强化」面板（之前拿了黑龙鳞甲之类完全看不到）。
+        const heroRef = this.hero;
+        if (heroRef) {
+            for (const rid of Object.keys(RELIC_MODIFIERS)) {
+                const m = heroRef.FindModifierByName(RELIC_MODIFIERS[rid]);
+                if (m && m.GetStackCount() > 0) {
+                    const r = BOSS_REWARDS.find(x => x.id === rid);
+                    if (r) {
+                        owned.push({ id: r.id, name: r.name, level: m.GetStackCount(), rarity: 2, desc: r.desc, icon: r.icon, effect: RELIC_EFFECTS[rid] });
+                    }
+                }
             }
         }
         const state: RogueHudState = {

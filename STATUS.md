@@ -309,3 +309,9 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
   3) applyUpgrade 改成每次先 RemoveModifierByName(def.modifier) 再 AddNewModifier+SetStackCount(level) → 强制引擎重算。
 - dev 验证（重开档）：0→1→2 攻速 1.302→1.502→1.702 ✓（+20/+20）；升到 5 → 2.702 且 modifier_rogue_as_uncap=1 ✓。
 - 上传成功 18:20:25（size 4360806）；succ 窗口稍晚出现已点掉。
+
+### Session 34（2026-12-19 18:28，Boss 遗物不显示 → 列进已选强化 + 领取提示；攻速/移速 诊断 toast）
+- 用户反馈：选了 黑龙鳞甲 没显示（已选强化里没有）；之前 迅捷 Lv2 攻速仍没加上（234 只涨敏捷）。
+- 改：publishState 在 UPGRADES 之后追加 Boss 遗物（RELIC_MODIFIERS reward_relic_* → modifier_rogue_relic_* 的 GetStackCount>0 → owned.push with name/icon/effect RELIC_EFFECTS）。applyBossReward 里 reward_relic_* → toast「获得遗物：黑龙鳞甲 · 护甲 +5」。
+- 诊断：OnPick 里 id=attackspeed/movespeed 时 toast：${def.name} Lv · 攻速 X · 移速 Y · stack N（服务器实测 GetAttackSpeed / GetMoveSpeedModifier / modifier GetStackCount）→ 等用户截图告诉我们到底是服务器没加上还是面板没显示。
+- 上传成功 18:28:14，4363005 字节。dev 运行正常。
