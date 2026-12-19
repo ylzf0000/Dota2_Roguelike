@@ -86,3 +86,7 @@
 - **饰品**：新增 `game/scripts/npc/npc_heroes_custom.txt`，同 key 覆盖 `npc_dota_hero_sniper` + `Creature/AttachWearables` 挂 Odogaron Armor 五件套（ItemDef 34256/34257/34258/34259/34260，来自本机 items_game.txt 解析）。先试"新 hero key + override_hero"导致 `Unrecognized custom hero name`，改回同 key 后正常。
 - **验证**：`addon_build` OK；服务器 Lua 验证商店购买/拒绝/6 格上限/重开清空；真实 `B` 键打开商店 + 真实鼠标点击卡片购买成功；截图确认 HUD/小地图/物品栏/饰品/商店/选卡全部正常；更新 docs/screenshots（gameplay/upgrade-pick/shop）与 README/STATUS/AGENTS。
 - **工作方式**：用户问"有没有无头模式"——结论是 Dota 没有可用的无头模式；改为平时最小化窗口用服务器 Lua 验证，仅在截图/点击/按键时用 DPI-aware 的 PowerShell 脚本把窗口置顶约 2 秒再最小化。记录在 AGENTS §6「无头 / 后台运行」。
+
+### Session 5（2026-12-19）
+- 用户要求“商店用原生 UI”。实验：启用原生商店 HUD 后 \F4\ 能打开完整原生商店（原生金币/价格/商品/tooltip 都正常），但此模板地图里**原生购买走不通**——点商品只进“快速购买”，金币不扣、背包/储藏处无物品、服务器也没有购买事件。试过运行时 home-shop trigger（\IsInRangeOfShop\ 为 true）、运行时 \ent_dota_shop\（不 precache 会断言崩游戏；precache+设血量后能存在）、单击/双击/快速购买树/“全部拿走”均不成交。判断：需要把 \ent_dota_shop\ + \	rigger_shop\ 做进 vmap（Hammer/地图编译）才能用原生商店。实验改动已回滚，仓库仍在 \05471c\（自定义商店 UI 可用）。待用户选 A（继续把原生商店做进地图）/ B（保留自定义商店）。
+- 用户把 MCP 变成自己的 fork：<https://github.com/ylzf0000/Dota2_Workshop_MCP>（fork 自 ex3lite/Dota2_Workshop_MCP）。本地 \origin\ = 用户 fork、\upstream\ = 原仓库；两处修补已提交并推送（\6979479\，Windows/Node 22 \shell:true\ + \-disable_stall_monitor\）。AGENTS §2 已记录：以后 MCP 的修改直接推 \origin main\。

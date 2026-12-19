@@ -1,4 +1,4 @@
-# Dota 2 Roguelike（类幸存者动作肉鸽）
+﻿# Dota 2 Roguelike（类幸存者动作肉鸽）
 
 一个基于 **Dota 2 Workshop Tools**（TypeScript → Lua / Panorama UI）的自定义游戏：自动攻击、波次刷怪、升级三选一、满级进化、装备商店、每 5 波 Boss、死亡重开。
 
@@ -167,5 +167,5 @@ npm run build        # 一键编译（含把 DebugSDK 拷进 game/）
 
 - 基于 [ModDota TypeScriptAddonTemplate](https://github.com/ModDota/TypeScriptAddonTemplate)（MIT）
 - 类型声明：[@moddota/dota-lua-types](https://github.com/ModDota/TypeScriptDeclarations)、[@moddota/panorama-types](https://github.com/ModDota/TypeScriptDeclarations)
-- 由 [Dota2_Workshop_MCP](https://github.com/ex3lite/Dota2_Workshop_MCP) 工具链辅助开发
+- 由 [Dota2_Workshop_MCP](https://github.com/ex3lite/Dota2_Workshop_MCP) 工具链辅助开发（本项目使用其分叉：[ylzf0000/Dota2_Workshop_MCP](https://github.com/ylzf0000/Dota2_Workshop_MCP)）
 - 本仓库采用 MIT License（见 [LICENSE](LICENSE)）

@@ -29,7 +29,7 @@
 | Dota 2 安装 | `D:\SteamLibrary\steamapps\common\dota 2 beta`（C 盘那个 `C:\Program Files (x86)\Steam\...\dota 2 beta` 是残缺目录，**别用**） |
 | 关键程序 | `...\dota 2 beta\game\bin\win64\{dota2.exe, resourcecompiler.exe, vconsole2.exe, dmxconvert.exe}` |
 | Node / npm | Node v22.14.0（要求 ≥18）/ npm 11.15.0 |
-| MCP 仓库 | `D:\Github\Dota2_Workshop_MCP`（已 `npm install` + `npm run build`，入口 `dist\index.js`） |
+| MCP 仓库（**用户自己的 fork**） | 本地 `D:\Github\Dota2_Workshop_MCP`（已 `npm install` + `npm run build`，入口 `dist\index.js`）；GitHub：<https://github.com/ylzf0000/Dota2_Workshop_MCP>（fork 自 `ex3lite/Dota2_Workshop_MCP`）。`origin` = 用户 fork（以后 MCP 的提交都推这里，`main` 已跟踪 `origin/main`）；`upstream` = 原作者 ex3lite。本地 `main` 头 = `6979479`（含下面两处修补，已推送）。 |
 | 本机 Dota 2 的 addon 目录 | `...\game\dota_addons\dota_roguelike` 与 `...\content\dota_addons\dota_roguelike` |
 | 工程内 `game/`、`content/` | 指向上面两个 addon 目录的 **junction**（`scripts/install.js` 创建） |
 | DSH MCP 配置 | `C:\Users\84978\.dsh\profiles\desktop\cordis.patch.yml`（末尾 `- insert: mcp-dota2-workshop`，`serverName: dota2`，`env.DOTA2_PATH`、`env.DOTA2_ADDON_DIR: D:\Github\Dota2_Roguelike`） |
@@ -42,10 +42,12 @@
 `dota_click {nx, ny}`、`dota_focus_window`。
 （还有 `lua_api_search`/`lua_api_get`/`docs_search`/`base_kv_entry`/`vpk_find`/`map_*`/`scaffold_*` 等 100+ 工具。）
 
-### 对 MCP 源码做过的本地修补（MCP 更新/重装后需要重新应用并重新 build）
-1. `D:\Github\Dota2_Workshop_MCP\src\dota\process.ts`：`run()` 里 Windows 下 spawn `.cmd/.bat`（`npm.cmd`）需 `shell: true`，否则 Node 22 报 `EINVAL`（`addon_build` 失效）。
-2. `D:\Github\Dota2_Workshop_MCP\src\dota\launch.ts`：启动参数加 `-disable_stall_monitor`（见踩坑）。
-- 这两处已编译进 `dist/`，MCP node 进程已重启并重连过。改完 MCP 源码要 `npm run build` 并重启其 node 进程（杀进程后 DSH 的 MCP client 会自动重连）。
+### 对 MCP 源码的修补（已在用户 fork 的 `main` 里，commit `6979479`）
+1. `src/dota/process.ts`：`run()` 里 Windows 下 spawn `.cmd/.bat`（`npm.cmd`）需 `shell: true`，否则 Node 22 报 `EINVAL`（`addon_build` 失效）。
+2. `src/dota/launch.ts`：启动参数加 `-disable_stall_monitor`（见踩坑）。
+- 这两处已提交到用户 fork（`ylzf0000/Dota2_Workshop_MCP`）并编译进 `dist/`。**以后改 MCP：直接改 `D:\Github\Dota2_Workshop_MCP` → `npm run build` → `git -c http.proxy=http://127.0.0.1:7897 push origin main`**（`origin` 已是用户 fork，普通 push 即可；不用再动 `upstream`）。要同步原作者更新用 `git -c http.proxy=http://127.0.0.1:7897 fetch upstream` 后 merge/rebase。
+- 改完 MCP 源码要 `npm run build` 并重启其 node 进程（杀进程后 DSH 的 MCP client 会自动重连）；DSH 配置里的路径/入口没变（`D:\Github\Dota2_Workshop_MCP\dist\index.js`）。
+- 若把 fork 重装/重新 clone：`npm install` + `npm run build`；fork 的 `main` 已含上述修补，不用重打。
 
 ## 3. 当前状态（MVP + 商店 + 人物UI/小地图 + 饰品 均已完成并验证）
 
