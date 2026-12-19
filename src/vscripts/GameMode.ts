@@ -48,6 +48,9 @@ export class GameMode {
     private offering = false;
     /** True until the opening unique-upgrade draft has been picked. */
     private openingPending = false;
+    /** Number of upgrade drafts earned while another one was still unpicked.
+     *  They queue up instead of overwriting (顶掉) the current offer. */
+    private pendingOffers = 0;
     private offeredIds: string[] = [];
     /** Last offer payload; re-sent while offering so a late-loading HUD still sees it. */
     private offerOptions: RogueOfferOption[] = [];
@@ -465,8 +468,13 @@ export class GameMode {
      * in the side panel; the game keeps running — no pause.
      */
     private onWaveCleared(): void {
-        if (this.openingPending) return; // opening draft not picked yet
         if (this.wave % GameMode.UPGRADE_EVERY_WAVES !== 0) return;
+        // A draft that is still unpicked must NOT be overwritten: queue it and
+        // show it as soon as the player picks the current one.
+        if (this.openingPending || this.offering) {
+            this.pendingOffers = (this.pendingOffers ?? 0) + 1;
+            return;
+        }
         this.offerUpgrade();
     }
 
@@ -485,6 +493,7 @@ export class GameMode {
                 maxLevel: 1,
                 rarity: def.rarity,
                 evolves: false,
+                icon: def.icon,
             });
         }
         if (options.length === 0) return;
@@ -548,6 +557,7 @@ export class GameMode {
                 maxLevel: def.maxLevel,
                 rarity: def.rarity,
                 evolves: cur + 1 >= def.maxLevel,
+                icon: def.icon,
             });
             offered.push(def.id);
         }
@@ -591,6 +601,12 @@ export class GameMode {
         if (player) CustomGameEventManager.Send_ServerToPlayer(player, "rogue_offer_clear", {});
 
         print(`[roguelike] picked ${id} -> Lv${next}`);
+        // Another draft was earned while this one was still open → show it now
+        // (nothing gets overwritten/lost).
+        if ((this.pendingOffers ?? 0) > 0) {
+            this.pendingOffers -= 1;
+            this.offerUpgrade();
+        }
         this.publishState();
     }
 
@@ -629,6 +645,7 @@ export class GameMode {
         this.offering = false;
         this.offeredIds = [];
         this.openingPending = false;
+        this.pendingOffers = 0;
         this.clearEnemiesNoReward();
 
         const player = PlayerResource.GetPlayer(PLAYER_ID);
@@ -644,6 +661,7 @@ export class GameMode {
         this.offering = false;
         this.offeredIds = [];
         this.openingPending = false;
+        this.pendingOffers = 0;
         this.upgradeLevels = {};
         this.kills = 0;
         this.wave = 1;
@@ -673,6 +691,7 @@ export class GameMode {
             }
             hero.SetHealth(hero.GetMaxHealth());
             hero.SetGold(0, false);
+            this.resetHeroAbilities(hero);
         }
 
         this.setupNativeShop();
@@ -698,6 +717,22 @@ export class GameMode {
         print(`[roguelike] native shop setup: shops=${shops.length}`);
     }
 
+    /**
+     * ReplaceHeroWith gives a level-1 hero but its ability levels (and unspent
+     * ability points) carry over from the previous run — reset them here.
+     * The innate "Keen Scope" stays at level 1.
+     */
+    private resetHeroAbilities(hero: CDOTA_BaseNPC_Hero): void {
+        const count = hero.GetAbilityCount();
+        for (let i = 0; i < count; i++) {
+            const ab = hero.GetAbilityByIndex(i);
+            if (!ab) continue;
+            if (ab.GetAbilityName() === "sniper_keen_scope") continue;
+            if (ab.GetLevel() > 0) ab.SetLevel(0);
+        }
+        hero.SetAbilityPoints(1);
+    }
+
     /** Removes every item the hero carries (used by OnRestart to reset a run). */
     private removeAllItems(hero: CDOTA_BaseNPC_Hero): void {
         // Slots 0-5 are the main inventory, 6-8 the backpack.
@@ -714,7 +749,7 @@ export class GameMode {
         const levels = this.upgradeLevels ?? {};
         for (const def of UPGRADES) {
             const lv = levels[def.id] ?? 0;
-            if (lv > 0) owned.push({ id: def.id, name: def.name, level: lv, rarity: def.rarity, desc: def.desc });
+            if (lv > 0) owned.push({ id: def.id, name: def.name, level: lv, rarity: def.rarity, desc: def.desc, icon: def.icon });
         }
         const state: RogueHudState = {
             wave: this.wave,

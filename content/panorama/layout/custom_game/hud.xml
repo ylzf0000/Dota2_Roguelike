@@ -22,6 +22,11 @@
             <Label id="TimeLabel" class="TimeLabel" text="00:00" />
         </Panel>
 
+        <!-- Always-available quick restart button (top-right corner) -->
+        <Button id="QuickRestartButton" class="QuickRestartButton" hittest="true" onactivate="OnRestartClicked()">
+            <Label text="重开" />
+        </Button>
+
         <!-- Chosen upgrades list (left side, read only) -->
         <Panel id="BuildPanel" class="BuildPanel Hidden" hittest="true">
             <Label class="BuildTitle" text="已选强化" />

@@ -150,3 +150,12 @@
 - **分裂箭 = 美杜莎 A 杖效果**：每个分裂命中后，把英雄身上其它 modifier_rogue_* 的 ON_ATTACK_LANDED 用 pcall(fn, m, {attacker=hero,target=enemy,damage=splitDmg}) 重放一遍 → 吸血/溅射/连锁闪电/灼烧/散弹/暗杀 都能从每个弹道触发（split 自身跳过，防递归）。实测手动调 split OnAttackLanded 后副目标出现 modifier_rogue_burn_dot。
   - **TSTL 坑**：cb(m, evt) / m.OnAttackLanded(m, evt) / (pcall as any)(...) 都会被 TSTL 编译成额外插一个 self（变成 cb(nil, m, evt)）→ 运行时报 ttempt to index local 'self' (a nil value)。只有**不加 cast 的 pcall(fn, m, evt)** 编译出来是正确的 pcall(fn, m, evt)。
   - **reload 坑**：script_reload 后已存在的 modifier 实例仍用旧 prototype → 要 RemoveModifierByName + AddNewModifier 重新挂一次才会用新代码。
+
+### Session 15（2026-12-19，强化队列/悬停闪烁/重开按钮/重开清技能/图标UI/A杖魔晶UI）
+- **强化不再被顶掉**：新增 pendingOffers 计数。onWaveCleared 时若 openingPending || offering 则 pendingOffers += 1 不覆盖当前三选一；OnPick 选完后若 pendingOffers>0 就 -- 并立刻 offerUpgrade() 出下一组。OnRestart/onHeroDeath 清零。实测：opening 未选时 onWaveCleared → pendingOffers=1 仍显示独特三选一；选散弹后立刻弹出排队的 movespeed/health/attackspeed。
+- **悬停闪烁**：服务器每 2s 重发 rogue_offer，hud.ts 的 ShowOffer 之前每次都 RemoveAndDeleteChildren 重建 → hover 断掉。加了 offerSig/offerVisible：相同载荷直接 return。OnState 里已选强化列表同理加 uildSig 只在等级变化时重建（每秒更新一次 state 也会闪 tooltip）。
+- **重开按钮**：hud.xml 加 <Button id="QuickRestartButton" onactivate="OnRestartClicked()">重开</Button>，CSS 放左上 (horizontal-align:left; margin-top:60; margin-left:12)。**先放右上被原生 FPS/PING 浮层挡住点不到** → 挪到左上。dota_click client(58,85) 点中 → runTime=1 kills=0 wave=1。
+- **重开技能残留**：ReplaceHeroWith 后 ability level 与 ability points 会保留（lvl1 但技能 4 级、62 点）。新增 esetHeroAbilities(hero)：遍历 GetAbilityCount()/GetAbilityByIndex(i) 全部 SetLevel(0)（跳过 innate sniper_keen_scope），然后 SetAbilityPoints(1)。实测重开后 shrapnel/headshot/take_aim/assassinate/talents 都是 0，keen_scope 1，pts 1。
+- **UI 图标**：UpgradeDef.icon（s2r://…）。15 个：damage=items/broadsword；attackspeed=furbolg_enrage_attack_speed；movespeed=items/boots；health=magnus_strength_of_joelrak；regen=health_regen；armor=shredder_reactive_armor；range=sniper_take_aim；crit=giant_wolf_critical_strike；lifesteal=leoric_lifesteal_aura；splash=dragon_knight_splash；chain=harpy_storm_chain_lightning；burn=clinkz_burning_barrage；shrapnel=sniper_shrapnel；assassinate=sniper_assassinate；split=medusa_split_shot。state.upgrades 与 offer options 都带 icon；已选强化行 = 图标(30px)+名字+Lv（.BuildRow/.BuildIcon/.BuildLv，hover 有底色，rarity 颜色）；offer 卡改右边 flow：左 58px 图标 + .CardBody 列。
+  - 坑：BuildRow 一开始 width:100% 时整行不显示；改成 BuildList width:100% + BuildRow width:200px 后正常。
+- **A杖魔晶 UI**：NATIVE_UI_ELEMENTS_TO_HIDE 里删掉了 31（DOTA_DEFAULT_UI_AGHANIMS_STATUS）→ 恢复可见。之前是不小心被隐藏的。

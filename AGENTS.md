@@ -207,3 +207,11 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - 暗杀音效：EmitSoundOn('Ability.Assassinate', parent) + EmitSoundOn('Hero_Sniper.AssassinateDamage', target)。
 - 分裂箭：命中后 pcall 重放其它 modifier_rogue_* 的 OnAttackLanded（TSTL 只有不加 cast 的 pcall(fn,m,evt) 编译正确；reload 后旧 modifier 实例要重挂）。
 
+
+## 11. Session 15 增量（2026-12-19）
+- pendingOffers 队列（强化不再被顶掉）；hud 用 signature 缓存避免重复重建（修悬停闪烁）。
+- 左上角 QuickRestartButton 重开按钮（右上角被原生 FPS 浮层吃点击）。
+- OnRestart → resetHeroAbilities：全部 SetLevel(0)（跳过 sniper_keen_scope）+ SetAbilityPoints(1)。
+- UpgradeDef.icon（s2r 图标）→ 已选强化行与 offer 卡显示图标。
+- 31 = AGHANIMS_STATUS 取消隐藏（A杖/魔晶 UI 可见）。
+

@@ -116,7 +116,7 @@
     width: 344px;
     margin: 4px 0px 4px 0px;
     padding: 7px 10px 7px 10px;
-    flow-children: down;
+    flow-children: right;
     background-color: gradient(linear, 0% 0%, 0% 100%, from(#1c2433), to(#0d1118));
     border: 2px solid #5a6a85;
     border-radius: 6px;
@@ -257,10 +257,93 @@
 
 .BuildList {
     flow-children: down;
+    width: 100%;
 }
 
 .BuildItem {
     font-size: 14px;
     color: #dfe8f5;
     margin-top: 1px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Icons + pretty rows + quick restart (Session 15)                    */
+/* ------------------------------------------------------------------ */
+
+.CardIcon {
+    width: 58px;
+    height: 58px;
+    margin-right: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 4px;
+    background-color: rgba(0, 0, 0, 0.3);
+}
+
+.CardBody {
+    flow-children: down;
+    width: fill-parent-flow(1);
+}
+
+.BuildRow {
+    flow-children: right;
+    width: 200px;
+    height: 34px;
+    margin-top: 2px;
+    padding: 0px 2px 0px 2px;
+    border-radius: 3px;
+}
+
+.BuildRow:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.BuildIcon {
+    width: 30px;
+    height: 30px;
+    margin-right: 6px;
+    vertical-align: center;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 3px;
+}
+
+.BuildRow .BuildItem {
+    font-size: 15px;
+    color: #e6eef9;
+    vertical-align: center;
+    margin-top: 0px;
+}
+
+.BuildRow.Rarity1 .BuildItem { color: #9fd0ff; }
+.BuildRow.Rarity2 .BuildItem { color: #e0b0ff; }
+
+.BuildLv {
+    font-size: 12px;
+    color: #ffd76a;
+    vertical-align: center;
+    margin-left: 5px;
+}
+
+.QuickRestartButton {
+    horizontal-align: left;
+    vertical-align: top;
+    margin-top: 60px;
+    margin-left: 12px;
+    padding: 6px 14px 6px 14px;
+    min-width: 84px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#33405a), to(#1a2333));
+    border: 1px solid #c9a45a;
+    border-radius: 5px;
+}
+
+.QuickRestartButton:hover {
+    border-color: #ffe08a;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#4a5e86), to(#26324a));
+}
+
+.QuickRestartButton Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 17px;
+    font-weight: bold;
+    color: #ffe08a;
 }

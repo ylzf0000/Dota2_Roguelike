@@ -49,6 +49,8 @@ interface RogueHudUpgrade {
     rarity: number;
     /** Tooltip text (hovering the "已选强化" row). */
     desc: string;
+    /** Panorama icon path (s2r://…). */
+    icon: string;
 }
 
 interface RogueOfferOption {
@@ -62,6 +64,8 @@ interface RogueOfferOption {
     rarity: number;
     /** True when this pick reaches max level and evolves the upgrade. */
     evolves: boolean;
+    /** Panorama icon path (s2r://…). */
+    icon: string;
 }
 
 interface RogueOfferEvent {

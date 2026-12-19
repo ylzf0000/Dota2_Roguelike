@@ -32,7 +32,7 @@ const NATIVE_UI_ELEMENTS_TO_HIDE = [
     27, // KILLCAM
     28, // FIGHT_RECAP
     29, // TOP_BAR
-    31, // AGHANIMS_STATUS
+    // 31 AGHANIMS_STATUS -> visible (Aghanim's Scepter / Shard status UI)
 ];
 
 try {
@@ -109,6 +109,7 @@ function ShowBanner(text: string, red: boolean): void {
 
 let lastWave = 0;
 let lastBoss = 0;
+let buildSig = "";
 
 function OnState(state: RogueHudState): void {
     if (!state) return;
@@ -117,24 +118,49 @@ function OnState(state: RogueHudState): void {
     ($("#KillsLabel") as LabelPanel).text = "" + state.kills;
     ($("#TimeLabel") as LabelPanel).text = formatTime(state.time ?? 0);
 
-    // Chosen upgrades list (left side)
+    // Chosen upgrades list (left side) — icon + name + level.
     const buildList = $("#BuildList") as Panel;
     if (buildList) {
         const ups = toArray(
-            state.upgrades as unknown as Record<number, { name: string; level: number; desc?: string }>,
+            state.upgrades as unknown as Record<number, {
+                id: string;
+                name: string;
+                level: number;
+                desc?: string;
+                icon?: string;
+                rarity?: number;
+            }>,
         );
-        buildList.RemoveAndDeleteChildren();
-        for (const up of ups) {
-            const row = $.CreatePanel("Label", buildList, "") as LabelPanel;
-            row.AddClass("BuildItem");
-            row.text = up.name + "  Lv" + up.level;
-            const tip = up.name + "  Lv" + up.level + "\n" + (up.desc ?? "");
-            row.SetPanelEvent("onmouseover", () => {
-                $.DispatchEvent("DOTAShowTextTooltip", row, tip);
-            });
-            row.SetPanelEvent("onmouseout", () => {
-                $.DispatchEvent("DOTAHideTextTooltip");
-            });
+        // The state is published every second — only rebuild the rows when the
+        // upgrade levels actually change (otherwise hover/tooltip flickers).
+        let bsig = "";
+        for (const up of ups) bsig += up.id + ":" + up.level + ";";
+        if (bsig !== buildSig) {
+            buildSig = bsig;
+            buildList.RemoveAndDeleteChildren();
+            for (const up of ups) {
+                const row = $.CreatePanel("Panel", buildList, "") as Panel;
+                row.AddClass("BuildRow");
+                row.AddClass("Rarity" + (up.rarity ?? 0));
+                if (up.icon) {
+                    const img = $.CreatePanel("Image", row, "") as ImagePanel;
+                    img.AddClass("BuildIcon");
+                    img.SetImage(up.icon);
+                }
+                const nameLabel = $.CreatePanel("Label", row, "") as LabelPanel;
+                nameLabel.AddClass("BuildItem");
+                nameLabel.text = up.name;
+                const lvLabel = $.CreatePanel("Label", row, "") as LabelPanel;
+                lvLabel.AddClass("BuildLv");
+                lvLabel.text = "Lv" + up.level;
+                const tip = up.name + "  Lv" + up.level + "\n" + (up.desc ?? "");
+                row.SetPanelEvent("onmouseover", () => {
+                    $.DispatchEvent("DOTAShowTextTooltip", row, tip);
+                });
+                row.SetPanelEvent("onmouseout", () => {
+                    $.DispatchEvent("DOTAHideTextTooltip");
+                });
+            }
         }
         const buildPanel = $("#BuildPanel") as Panel;
         if (buildPanel) buildPanel.SetHasClass("Hidden", ups.length === 0);
@@ -177,13 +203,28 @@ function OnState(state: RogueHudState): void {
 
 const RARITY_NAMES = ["普通", "稀有", "史诗"];
 
+let offerSig = "";
+let offerVisible = false;
+
 function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
     const overlay = $("#OfferOverlay") as Panel;
     const cards = $("#OfferCards") as Panel;
-    cards.RemoveAndDeleteChildren();
 
     const options = toArray(data.options as unknown as Record<number, NetworkedData<RogueOfferOption>>);
     const n = data.count || options.length;
+
+    // The server re-sends the same offer every 2s until it is picked. Don't
+    // rebuild identical cards — rebuilding made the hover effect flicker.
+    let sig = n + "|";
+    for (let i = 0; i < n; i++) {
+        const o = options[i] as unknown as { id: string; level: number; evolves?: number };
+        sig += (o ? o.id + ":" + o.level + ":" + (o.evolves ? 1 : 0) : "?") + ";";
+    }
+    if (offerVisible && sig === offerSig) return;
+    offerSig = sig;
+    offerVisible = true;
+
+    cards.RemoveAndDeleteChildren();
 
     for (let i = 0; i < n; i++) {
         const opt = options[i] as unknown as {
@@ -194,6 +235,7 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
             maxLevel: number;
             rarity: number;
             evolves: number;
+            icon?: string;
         };
         if (!opt) continue;
 
@@ -202,24 +244,33 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
         card.AddClass("Rarity" + opt.rarity);
         card.SetHasClass("Evolved", !!opt.evolves);
 
-        const rarity = $.CreatePanel("Label", card, "") as LabelPanel;
+        if (opt.icon) {
+            const icon = $.CreatePanel("Image", card, "") as ImagePanel;
+            icon.AddClass("CardIcon");
+            icon.SetImage(opt.icon);
+        }
+
+        const body = $.CreatePanel("Panel", card, "") as Panel;
+        body.AddClass("CardBody");
+
+        const rarity = $.CreatePanel("Label", body, "") as LabelPanel;
         rarity.AddClass("CardRarity");
         rarity.text = RARITY_NAMES[opt.rarity] || "普通";
 
-        const name = $.CreatePanel("Label", card, "") as LabelPanel;
+        const name = $.CreatePanel("Label", body, "") as LabelPanel;
         name.AddClass("CardName");
         name.text = opt.name;
 
-        const level = $.CreatePanel("Label", card, "") as LabelPanel;
+        const level = $.CreatePanel("Label", body, "") as LabelPanel;
         level.AddClass("CardLevel");
         level.text = "Lv." + opt.level + " → " + (opt.level + 1) + " / " + opt.maxLevel;
 
-        const desc = $.CreatePanel("Label", card, "") as LabelPanel;
+        const desc = $.CreatePanel("Label", body, "") as LabelPanel;
         desc.AddClass("CardDesc");
         desc.text = opt.desc;
 
         if (opt.evolves) {
-            const evo = $.CreatePanel("Label", card, "") as LabelPanel;
+            const evo = $.CreatePanel("Label", body, "") as LabelPanel;
             evo.AddClass("CardEvolve");
             evo.text = "✦ 满级进化 ✦";
         }
@@ -232,12 +283,13 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
 }
 
 function HideOffer(): void {
+    offerVisible = false;
+    offerSig = "";
     const overlay = $("#OfferOverlay") as Panel;
     if (overlay) overlay.AddClass("Hidden");
     const cards = $("#OfferCards") as Panel;
     if (cards) cards.RemoveAndDeleteChildren();
 }
-
 function PickUpgrade(id: string): void {
     HideOffer();
     GameEvents.SendCustomGameEventToServer("rogue_pick", { id });
