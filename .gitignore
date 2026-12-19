@@ -1,4 +1,5 @@
 node_modules
+/tests/.build
 
 /content/panorama/scripts/custom_game/**/*.js
 /game/scripts/vscripts/**/*.lua

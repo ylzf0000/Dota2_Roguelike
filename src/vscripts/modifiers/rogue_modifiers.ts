@@ -1,7 +1,30 @@
 import { BaseModifier, registerModifier } from "../lib/dota_ts_adapter";
+import { attackDamageFor, isSplitArrow, runSplitArrow } from "../roguelike/attack_context";
+import { upgradeNumbers } from "../roguelike/upgrade_values";
 
-/** Reach this stack count (upgrade level) to trigger the evolved effect. */
-const MAX_LEVEL = 5;
+// ---------------------------------------------------------------------------
+// Crit feedback + "attack context" helpers
+// ---------------------------------------------------------------------------
+
+let lastCritTarget: number | undefined;
+let lastCritTime = -100;
+
+/** Called by GameMode.onEntityHurt to decide whether this hit gets a crit popup. */
+export function consumeCritHit(victim: CDOTA_BaseNPC): boolean {
+    if (lastCritTarget === undefined) return false;
+    if (victim.GetEntityIndex() !== lastCritTarget) return false;
+    if (GameRules.GetGameTime() - lastCritTime > 0.4) return false;
+    lastCritTarget = undefined;
+    return true;
+}
+
+/** 触发类伤害的全局放大器：由「触发专精」提供。 */
+export function scaleProcDamage(hero: CDOTA_BaseNPC, amount: number): number {
+    const m = hero.FindModifierByName("modifier_rogue_proc_mastery");
+    if (!m) return amount;
+    const numbers = upgradeNumbers("proc_mastery", m.GetStackCount());
+    return amount * (1 + numbers.bonusPct / 100);
+}
 
 // ---------------------------------------------------------------------------
 // Stat modifiers (stack count = upgrade level). Hidden so the buff bar stays clean.
@@ -12,8 +35,7 @@ export class modifier_rogue_damage extends BaseModifier {
     IsHidden(): boolean { return true; }
     DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.PREATTACK_BONUS_DAMAGE]; }
     GetModifierPreAttack_BonusDamage(): number {
-        const lvl = this.GetStackCount();
-        return lvl * 12 + (lvl >= MAX_LEVEL ? 30 : 0);
+        return upgradeNumbers("damage", this.GetStackCount()).amount;
     }
 }
 
@@ -22,8 +44,7 @@ export class modifier_rogue_attackspeed extends BaseModifier {
     IsHidden(): boolean { return true; }
     DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ATTACKSPEED_BONUS_CONSTANT]; }
     GetModifierAttackSpeedBonus_Constant(): number {
-        const lvl = this.GetStackCount();
-        return lvl * 20 + (lvl >= MAX_LEVEL ? 40 : 0);
+        return upgradeNumbers("attackspeed", this.GetStackCount()).amount;
     }
 }
 
@@ -32,8 +53,7 @@ export class modifier_rogue_movespeed extends BaseModifier {
     IsHidden(): boolean { return true; }
     DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.MOVESPEED_BONUS_CONSTANT]; }
     GetModifierMoveSpeedBonus_Constant(): number {
-        const lvl = this.GetStackCount();
-        return lvl * 20 + (lvl >= MAX_LEVEL ? 40 : 0);
+        return upgradeNumbers("movespeed", this.GetStackCount()).amount;
     }
 }
 
@@ -44,10 +64,10 @@ export class modifier_rogue_health extends BaseModifier {
         return [ModifierFunction.HEALTH_BONUS, ModifierFunction.HEALTH_REGEN_CONSTANT];
     }
     GetModifierHealthBonus(): number {
-        return this.GetStackCount() * 120;
+        return upgradeNumbers("health", this.GetStackCount()).amount;
     }
     GetModifierHealthRegenConstant(): number {
-        return this.GetStackCount() >= MAX_LEVEL ? 8 : 0;
+        return upgradeNumbers("health", this.GetStackCount()).evoRegen;
     }
 }
 
@@ -56,8 +76,7 @@ export class modifier_rogue_regen extends BaseModifier {
     IsHidden(): boolean { return true; }
     DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.HEALTH_REGEN_CONSTANT]; }
     GetModifierHealthRegenConstant(): number {
-        const lvl = this.GetStackCount();
-        return lvl * 4 + (lvl >= MAX_LEVEL ? 5 : 0);
+        return upgradeNumbers("regen", this.GetStackCount()).amount;
     }
 }
 
@@ -68,11 +87,10 @@ export class modifier_rogue_armor extends BaseModifier {
         return [ModifierFunction.PHYSICAL_ARMOR_BONUS, ModifierFunction.MAGICAL_RESISTANCE_BONUS];
     }
     GetModifierPhysicalArmorBonus(): number {
-        const lvl = this.GetStackCount();
-        return lvl * 3 + (lvl >= MAX_LEVEL ? 10 : 0);
+        return upgradeNumbers("armor", this.GetStackCount()).amount;
     }
     GetModifierMagicalResistanceBonus(): number {
-        return this.GetStackCount() >= MAX_LEVEL ? 15 : 0;
+        return upgradeNumbers("armor", this.GetStackCount()).evoMagicResist;
     }
 }
 
@@ -81,8 +99,7 @@ export class modifier_rogue_range extends BaseModifier {
     IsHidden(): boolean { return true; }
     DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ATTACK_RANGE_BONUS]; }
     GetModifierAttackRangeBonus(): number {
-        const lvl = this.GetStackCount();
-        return lvl * 80 + (lvl >= MAX_LEVEL ? 150 : 0);
+        return upgradeNumbers("range", this.GetStackCount()).amount;
     }
 }
 
@@ -113,11 +130,30 @@ export class modifier_rogue_crit extends BaseModifier {
     DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.PREATTACK_CRITICALSTRIKE]; }
     GetModifierPreAttack_CriticalStrike(event: ModifierAttackEvent): number {
         if (!IsServer()) return 0;
-        if (event.attacker !== this.GetParent()) return 0;
+        // Split arrows inherit the primary attack's damage (incl. its crit);
+        // rolling crit again for the synthetic fake attack would just add a
+        // bogus crit sound / popup on the tiny fake damage.
+        if (isSplitArrow()) return 0;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return 0;
         const lvl = this.GetStackCount();
         if (lvl <= 0) return 0;
-        if (RandomInt(1, 100) <= lvl * 8) {
-            return lvl >= MAX_LEVEL ? 3 : 2;
+        const v = upgradeNumbers("crit", lvl);
+        if (RandomInt(1, 100) <= v.chance) {
+            // 「暴击转化」: every 1% crit chance adds extra crit damage.
+            let multPct = v.multPct;
+            const conv = parent.FindModifierByName("modifier_rogue_crit_convert");
+            if (conv) {
+                const perChance = upgradeNumbers("crit_convert", conv.GetStackCount()).perChancePct;
+                multPct += v.chance * perChance;
+            }
+            if (event.target !== undefined && event.target !== null) {
+                lastCritTarget = event.target.GetEntityIndex();
+                lastCritTime = GameRules.GetGameTime();
+            }
+            // 暴击反馈：短促的爆头音效（原生 Hero_Sniper.HeadShot 事件）。
+            EmitSoundOn("Hero_Sniper.HeadShot", parent);
+            return multPct / 100;
         }
         return 0;
     }
@@ -138,8 +174,10 @@ export class modifier_rogue_lifesteal extends BaseModifier {
         const target = event.target;
         if (!target || target.IsNull()) return;
         const lvl = this.GetStackCount();
-        let heal = event.damage * (lvl * 0.05 + (lvl >= MAX_LEVEL ? 0.05 : 0));
-        if (lvl >= MAX_LEVEL) heal += parent.GetMaxHealth() * 0.01;
+        const v = upgradeNumbers("lifesteal", lvl);
+        // Split arrows are fake PerformAttack calls: use the real arrow damage.
+        let heal = attackDamageFor(event.damage) * (v.pct / 100);
+        if (v.evoHealPct > 0) heal += parent.GetMaxHealth() * (v.evoHealPct / 100);
         if (heal > 0 && parent.IsAlive()) parent.Heal(heal, undefined);
     }
 }
@@ -155,8 +193,9 @@ export class modifier_rogue_splash extends BaseModifier {
         const target = event.target;
         if (!target || target.IsNull() || target === parent) return;
         const lvl = this.GetStackCount();
-        const radius = lvl >= MAX_LEVEL ? 400 : 250;
-        const frac = lvl * 0.25 + (lvl >= MAX_LEVEL ? 0.15 : 0);
+        const v = upgradeNumbers("splash", lvl);
+        const radius = v.radius;
+        const frac = v.pct / 100;
         const enemies = FindUnitsInRadius(
             parent.GetTeamNumber(),
             target.GetAbsOrigin(),
@@ -174,7 +213,7 @@ export class modifier_rogue_splash extends BaseModifier {
             ApplyDamage({
                 victim: enemy,
                 attacker: parent,
-                damage: event.damage * frac,
+                damage: scaleProcDamage(parent, attackDamageFor(event.damage) * frac),
                 damage_type: DamageTypes.PHYSICAL,
             });
         }
@@ -201,9 +240,9 @@ export class modifier_rogue_chain extends BaseModifier {
         const origin = target.GetAbsOrigin();
 
         const lvl = this.GetStackCount();
-        const evolved = lvl >= MAX_LEVEL;
-        const jumps = evolved ? 4 : 2;
-        const dmg = (60 + 35 * lvl) * (evolved ? 1.5 : 1);
+        const v = upgradeNumbers("chain", lvl);
+        const jumps = v.jumps;
+        const dmg = v.damage;
 
         const enemies = FindUnitsInRadius(
             parent.GetTeamNumber(),
@@ -230,7 +269,7 @@ export class modifier_rogue_chain extends BaseModifier {
             ApplyDamage({
                 victim: enemy,
                 attacker: parent,
-                damage: dmg,
+                damage: scaleProcDamage(parent, dmg),
                 damage_type: DamageTypes.MAGICAL,
             });
             from = to;
@@ -242,7 +281,7 @@ export class modifier_rogue_chain extends BaseModifier {
             ApplyDamage({
                 victim: target,
                 attacker: parent,
-                damage: dmg,
+                damage: scaleProcDamage(parent, dmg),
                 damage_type: DamageTypes.MAGICAL,
             });
         }
@@ -275,7 +314,7 @@ export class modifier_rogue_burn extends BaseModifier {
         const target = event.target;
         if (!target || target.IsNull() || !target.IsAlive() || target === parent) return;
         const lvl = this.GetStackCount();
-        const duration = lvl >= MAX_LEVEL ? 5 : 3;
+        const duration = upgradeNumbers("burn", lvl).duration;
         const existing = target.FindModifierByName("modifier_rogue_burn_dot");
         if (existing) {
             existing.SetDuration(duration, true);
@@ -299,14 +338,13 @@ export class modifier_rogue_burn_dot extends BaseModifier {
         const parent = this.GetParent();
         if (!parent || parent.IsNull() || !parent.IsAlive()) return;
         const lvl = this.GetStackCount();
-        const evolved = lvl >= MAX_LEVEL;
-        const dps = 16 * lvl * (evolved ? 1.5 : 1);
+        const dps = upgradeNumbers("burn", lvl).dps;
         const caster = this.GetCaster();
         const attacker: CDOTA_BaseNPC = caster ?? parent;
         ApplyDamage({
             victim: parent,
             attacker,
-            damage: dps * 0.5,
+            damage: scaleProcDamage(attacker, dps * 0.5),
             damage_type: DamageTypes.MAGICAL,
         });
     }
@@ -420,9 +458,9 @@ export class modifier_rogue_u_shrapnel extends BaseModifier {
         if (event.attacker !== parent) return;
         const target = event.target;
         if (!target || target.IsNull()) return;
-        // Level (stack count): chance 20 + 3 per extra level, damage ×(1 + 0.2·(lv-1)), radius +8%/lv.
         const lvl = Math.max(1, this.GetStackCount());
-        if (RandomInt(1, 100) > 20 + 3 * (lvl - 1)) return;
+        const v = upgradeNumbers("unique_shrapnel", lvl);
+        if (RandomInt(1, 100) > v.chance) return;
         const pos = target.GetAbsOrigin();
         // VISUAL: the real Sniper Shrapnel barrage rains shells around the target
         // (the ability's own vpcf, world anchored at control point 0).
@@ -439,8 +477,8 @@ export class modifier_rogue_u_shrapnel extends BaseModifier {
         // Numbers follow the hero's own native Shrapnel ability (learned level;
         // if not learned → half of the level-1 value).
         const hero = parent as CDOTA_BaseNPC_Hero;
-        const dmg = abilityScaledValue(hero, "sniper_shrapnel", "shrapnel_damage") * (1 + 0.2 * (lvl - 1));
-        const radius = (abilityScaledValue(hero, "sniper_shrapnel", "radius") || 400) * (1 + 0.08 * (lvl - 1));
+        const dmg = abilityScaledValue(hero, "sniper_shrapnel", "shrapnel_damage") * v.dmgMult;
+        const radius = (abilityScaledValue(hero, "sniper_shrapnel", "radius") || 400) * v.radiusMult;
         // 持续伤害：0 / 0.5 / 1.0 / 1.5 / 2.0 秒 共 5 跳（之前只有第一下）。
         const tickCount = 5;
         for (let i = 0; i < tickCount; i++) {
@@ -458,7 +496,7 @@ export class modifier_rogue_u_shrapnel extends BaseModifier {
                 );
                 for (const enemy of list) {
                     if (!enemy || enemy.IsNull() || !enemy.IsAlive()) continue;
-                    ApplyDamage({ victim: enemy, attacker: parent, damage: dmg, damage_type: DamageTypes.PHYSICAL });
+                    ApplyDamage({ victim: enemy, attacker: parent, damage: scaleProcDamage(parent, dmg), damage_type: DamageTypes.PHYSICAL });
                 }
             });
         }
@@ -479,9 +517,9 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         // NOTE: do not require target.IsAlive() here — ON_ATTACK_LANDED fires
         // after the hit resolved, and with our scaling most creeps die to the
         // very attack that procs. Requiring IsAlive made 暗杀 never trigger.
-        // Level (stack count): chance 20 + 3 per extra level, damage ×(1 + 0.2·(lv-1)).
         const lvl = Math.max(1, this.GetStackCount());
-        if (RandomInt(1, 100) > 25 + 3 * (lvl - 1)) return;
+        const v = upgradeNumbers("unique_assassinate", lvl);
+        if (RandomInt(1, 100) > v.chance) return;
         const pos = target.GetAbsOrigin();
         const from = parent.GetAbsOrigin();
         // VISUAL: golden sniper line from Sniper to the victim + impact sparks.
@@ -559,10 +597,11 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
             });
         }
         const hero = parent as CDOTA_BaseNPC_Hero;
-        const dmg = abilityScaledValue(hero, "sniper_assassinate", "damage") * (1 + 0.2 * (lvl - 1));
+        const dmg = abilityScaledValue(hero, "sniper_assassinate", "damage") * v.dmgMult;
         // 用追踪弹（ProjectileManager.CreateTrackingProjectile + 隐藏技能 ability_rogue_bolt 的
         // OnProjectileHit_ExtraData）→ 伤害只在弹道真正命中目标的那一刻结算（目标逃跑也会追上）。
-        fireAssassinateBolt(hero, target, dmg);
+        const procDmg = scaleProcDamage(hero, dmg);
+        fireAssassinateBolt(hero, target, procDmg);
         if (hero.FindModifierByName("modifier_rogue_assassinate_aoe") !== undefined) {
             const area = FindUnitsInRadius(
                 parent.GetTeamNumber(),
@@ -578,7 +617,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
             for (const other of area) {
                 if (!other || other.IsNull() || other === target || !other.IsAlive()) continue;
                 fxAssassinateBeam(parent.GetAbsOrigin(), other.GetAbsOrigin());
-                fireAssassinateBolt(hero, other, dmg);
+                fireAssassinateBolt(hero, other, procDmg);
             }
         }
         print(`[roguelike] proc assassinate dmg=${dmg}`);
@@ -593,12 +632,14 @@ export class modifier_rogue_u_split extends BaseModifier {
         if (!IsServer()) return;
         const parent = this.GetParent();
         if (event.attacker !== parent) return;
+        // Split arrows are extra attacks: never let them split again.
+        if (isSplitArrow()) return;
         const target = event.target;
         if (!target || target.IsNull()) return;
-        // Level (stack count): targets 2/2/3/3/4, damage 55% + 5% per extra level.
         const lvl = Math.max(1, this.GetStackCount());
-        const maxTargets = 2 + Math.floor((lvl - 1) / 2);
-        const splitFactor = 0.55 + 0.05 * (lvl - 1);
+        const v = upgradeNumbers("unique_split", lvl);
+        const maxTargets = v.targets;
+        const splitFactor = v.factorPct / 100;
         const enemies = FindUnitsInRadius(
             parent.GetTeamNumber(),
             target.GetAbsOrigin(),
@@ -616,9 +657,14 @@ export class modifier_rogue_u_split extends BaseModifier {
             if (n >= maxTargets) break;
             if (!enemy.IsAlive()) continue;
             n += 1;
-            const splitDmg = event.damage * splitFactor;
-            // 让每支分裂箭也走一次真正的攻击结算（这样黯灭等攻击特效/法球也会对每个目标生效）。
-            (parent as CDOTA_BaseNPC).PerformAttack(enemy, true, true, true, true, true, true, false);
+            const splitDmg = attackDamageFor(event.damage) * splitFactor;
+            // 让每支分裂箭走一次 fake PerformAttack：这会正常触发黯灭等攻击特效/法球
+            // 和其余 ON_ATTACK_LANDED 钩子（一次）。上下文让分裂箭不再递归分裂，
+            // 也让只认「普通攻击」的强化忽略它；lifesteal/splash 用真实 splitDmg。
+            runSplitArrow(splitDmg, () => {
+                (parent as CDOTA_BaseNPC).PerformAttack(enemy, true, true, true, true, true, true, false);
+            });
+            // 假攻击本身几乎无伤害：真正的 55%+ 箭伤在这里补上。
             ApplyDamage({ victim: enemy, attacker: parent, damage: splitDmg, damage_type: DamageTypes.PHYSICAL });
             // 每根分裂箭都有一发看得见的弹道 —— 用该英雄自己的普攻弹道（GetRangedProjectileName），
             // 狙击手就是 sniper_base_attack.vpcf；以后换别的英雄也自动用它自己的。
@@ -632,21 +678,6 @@ export class modifier_rogue_u_split extends BaseModifier {
                 bSuppressTargetCheck: true,
                 bProvidesVision: false,
             });
-            // Scepter-style Split Shot: every bounced arrow can also trigger
-            // on-hit attack effects (lifesteal, splash, chain lightning, burn,
-            // shrapnel, assassinate …). Replay our own ON_ATTACK_LANDED
-            // modifiers for this target — split itself is skipped (no recurse).
-            for (const m of parent.FindAllModifiers()) {
-                if (m === this) continue;
-                if (m.GetName().indexOf("modifier_rogue_") !== 0) continue;
-                // NOTE: pcall(fn, self, event) — TSTL's normal method call would
-                // insert its own self and hand the modifier nil (crash).
-                const evt = { attacker: parent, target: enemy, damage: splitDmg };
-                const fn = (m as any)["OnAttackLanded"];
-                if (fn !== undefined) {
-                    pcall(fn, m, evt);
-                }
-            }
             // VISUAL: each bounced hit pops like a sniper bullet impact.
             const hit = ParticleManager.CreateParticle(
                 "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf",
@@ -765,4 +796,198 @@ export class modifier_rogue_ms_uncap extends BaseModifier {
     IsHidden(): boolean { return true; }
     DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.IGNORE_MOVESPEED_LIMIT]; }
     GetModifierIgnoreMovespeedLimit(): 0 | 1 { return 1; }
+}
+
+// ---------------------------------------------------------------------------
+// Session 50 mechanic-first upgrades
+// ---------------------------------------------------------------------------
+
+/**
+ * 连击专注: consecutive hits on the SAME target stack up to 8; each stack
+ * adds extra damage. Switching target or >3s without a hit clears the stacks.
+ * Only ordinary attacks stack (split-arrow extra attacks are ignored).
+ */
+@registerModifier()
+export class modifier_rogue_focus extends BaseModifier {
+    private lastTarget = -1;
+    private lastHitTime = -100;
+    private hits = 0;
+
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ON_ATTACK_LANDED]; }
+
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return;
+        if (isSplitArrow()) return;
+        const target = event.target;
+        if (!target || target.IsNull()) return;
+        const v = upgradeNumbers("focus", this.GetStackCount());
+        const now = GameRules.GetGameTime();
+        const idx = target.GetEntityIndex();
+        if (idx !== this.lastTarget || now - this.lastHitTime > v.window) this.hits = 0;
+        this.lastTarget = idx;
+        this.lastHitTime = now;
+        this.hits = Math.min(this.hits + 1, v.maxStacks);
+        if (target.IsAlive()) {
+            const extra = scaleProcDamage(parent, attackDamageFor(event.damage) * (this.hits * v.perStackPct / 100));
+            if (extra > 0) {
+                ApplyDamage({
+                    victim: target,
+                    attacker: parent,
+                    damage: extra,
+                    damage_type: DamageTypes.PHYSICAL,
+                });
+            }
+        }
+    }
+
+    /** Exposed for future HUD stack chip / debug dumps. */
+    public GetFocusStacks(): number { return this.hits; }
+}
+
+/** 背水一战: below 40% life -> more attack speed and less incoming damage. */
+@registerModifier()
+export class modifier_rogue_last_stand extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [ModifierFunction.INCOMING_DAMAGE_PERCENTAGE, ModifierFunction.ATTACKSPEED_BONUS_CONSTANT];
+    }
+
+    private isLow(): boolean {
+        const p = this.GetParent();
+        if (!p) return false;
+        // Defensive: Dota can invoke stat callbacks while the modifier is
+        // being attached/detached and GetParent() may transiently be invalid.
+        const probe = p as unknown as { IsAlive?: () => boolean; IsNull?: () => boolean };
+        if (probe.IsAlive === undefined || probe.IsNull === undefined) return false;
+        if (probe.IsNull() || !probe.IsAlive()) return false;
+        return p.GetHealth() / Math.max(1, p.GetMaxHealth()) < upgradeNumbers("last_stand", this.GetStackCount()).thresholdPct / 100;
+    }
+
+    GetModifierIncomingDamage_Percentage(_event: ModifierAttackEvent): number {
+        if (!IsServer() || !this.isLow()) return 0;
+        return -upgradeNumbers("last_stand", this.GetStackCount()).drPct;
+    }
+
+    GetModifierAttackSpeedBonus_Constant(): number {
+        if (!this.isLow()) return 0;
+        return upgradeNumbers("last_stand", this.GetStackCount()).asBonus;
+    }
+}
+
+/**
+ * 猎杀本能: quest upgrade (maxLevel 1). GameMode calls OnRogueKill() for every
+ * kill credited to the hero. Progress is shown live in the build panel.
+ */
+@registerModifier()
+export class modifier_rogue_hunter_quest extends BaseModifier {
+    private questKills = 0;
+    private completed = false;
+
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [ModifierFunction.PREATTACK_BONUS_DAMAGE, ModifierFunction.ATTACKSPEED_BONUS_CONSTANT];
+    }
+
+    GetModifierPreAttack_BonusDamage(): number {
+        return this.completed ? upgradeNumbers("hunter_quest", 1).rewardDamage : 0;
+    }
+
+    GetModifierAttackSpeedBonus_Constant(): number {
+        return this.completed ? upgradeNumbers("hunter_quest", 1).rewardAttackSpeed : 0;
+    }
+
+    public OnRogueKill(): void {
+        if (!IsServer() || this.completed) return;
+        this.questKills += 1;
+        const v = upgradeNumbers("hunter_quest", 1);
+        if (this.questKills >= v.questTarget) {
+            this.completed = true;
+            const parent = this.GetParent();
+            if (parent && parent.IsAlive()) parent.Heal(parent.GetMaxHealth() * v.rewardHealPct / 100, undefined);
+            print("[roguelike] quest complete: hunter_quest");
+        }
+    }
+
+    public GetQuestProgress(): number { return this.questKills; }
+    public GetQuestTarget(): number { return upgradeNumbers("hunter_quest", 1).questTarget; }
+    public IsQuestComplete(): boolean { return this.completed; }
+}
+
+/** 触发专精: marker; scaleProcDamage() reads its stack count. */
+@registerModifier()
+export class modifier_rogue_proc_mastery extends BaseModifier {
+    IsHidden(): boolean { return true; }
+}
+
+/** 暴击转化: marker read by modifier_rogue_crit's critical strike callback. */
+@registerModifier()
+export class modifier_rogue_crit_convert extends BaseModifier {
+    IsHidden(): boolean { return true; }
+}
+
+/**
+ * 本局环境词条 (one per run). Its numeric params are read from the
+ * RunOmenDef table passed as AddNewModifier params. All fields default to 0
+ * so stats not used by the current omen contribute nothing.
+ */
+@registerModifier()
+export class modifier_rogue_omen extends BaseModifier {
+    private attackSpeed = 0;
+    private moveSpeed = 0;
+    private attackRange = 0;
+    private armor = 0;
+    private regen = 0;
+    private attackDamage = 0;
+    private damageOutPct = 0;
+    private incomingPct = 0;
+    private lifestealPct = 0;
+
+    IsHidden(): boolean { return true; }
+
+    OnCreated(params: Record<string, number>): void {
+        if (!params) return;
+        this.attackSpeed = params.attackSpeed ?? 0;
+        this.moveSpeed = params.moveSpeed ?? 0;
+        this.attackRange = params.attackRange ?? 0;
+        this.armor = params.armor ?? 0;
+        this.regen = params.regen ?? 0;
+        this.attackDamage = params.attackDamage ?? 0;
+        this.damageOutPct = params.damageOutPct ?? 0;
+        this.incomingPct = params.incomingPct ?? 0;
+        this.lifestealPct = params.lifestealPct ?? 0;
+    }
+
+    DeclareFunctions(): ModifierFunction[] {
+        return [
+            ModifierFunction.ATTACKSPEED_BONUS_CONSTANT,
+            ModifierFunction.MOVESPEED_BONUS_CONSTANT,
+            ModifierFunction.ATTACK_RANGE_BONUS,
+            ModifierFunction.PHYSICAL_ARMOR_BONUS,
+            ModifierFunction.HEALTH_REGEN_CONSTANT,
+            ModifierFunction.PREATTACK_BONUS_DAMAGE,
+            ModifierFunction.TOTALDAMAGEOUTGOING_PERCENTAGE,
+            ModifierFunction.INCOMING_DAMAGE_PERCENTAGE,
+            ModifierFunction.ON_ATTACK_LANDED,
+        ];
+    }
+
+    GetModifierAttackSpeedBonus_Constant(): number { return this.attackSpeed; }
+    GetModifierMoveSpeedBonus_Constant(): number { return this.moveSpeed; }
+    GetModifierAttackRangeBonus(): number { return this.attackRange; }
+    GetModifierPhysicalArmorBonus(): number { return this.armor; }
+    GetModifierHealthRegenConstant(): number { return this.regen; }
+    GetModifierPreAttack_BonusDamage(): number { return this.attackDamage; }
+    GetModifierTotalDamageOutgoing_Percentage(_event: ModifierAttackEvent): number { return this.damageOutPct; }
+    GetModifierIncomingDamage_Percentage(_event: ModifierAttackEvent): number { return this.incomingPct; }
+
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer() || this.lifestealPct <= 0) return;
+        const p = this.GetParent();
+        if (event.attacker !== p) return;
+        const heal = attackDamageFor(event.damage) * this.lifestealPct / 100;
+        if (heal > 0 && p.IsAlive()) p.Heal(heal, undefined);
+    }
 }

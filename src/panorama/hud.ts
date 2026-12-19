@@ -47,8 +47,7 @@ try {
     $.Warning("Failed to hide native HUD: " + e);
 }
 
-// Camera is NOT locked anymore: the player can move the view freely
-// (edge-pan / drag / arrow keys). We no longer call GameUI.SetCameraTarget.
+// Camera is NOT locked anymore: the player can move the view freely.
 
 function toArray<T>(obj: Record<number, T> | undefined): T[] {
     const result: T[] = [];
@@ -59,6 +58,13 @@ function toArray<T>(obj: Record<number, T> | undefined): T[] {
         key++;
     }
     return result;
+}
+
+/** Net tables sometimes deliver JS arrays, sometimes 1..N objects. Accept both. */
+function toList<T>(value: unknown): T[] {
+    if (!value) return [];
+    if (Array.isArray(value)) return value as T[];
+    return toArray<T>(value as Record<number, T>);
 }
 
 function pad2(n: number): string {
@@ -93,80 +99,48 @@ function ShowBanner(text: string, red: boolean): void {
 }
 
 // ---------------------------------------------------------------------------
-// HUD state (net table)
+// HUD state (small net table) + build (separate payload, only when changed)
 // ---------------------------------------------------------------------------
 
 let lastWave = 0;
 let lastBoss = 0;
 let lastLives = 0;
+let lastState: RogueHudState | undefined = undefined;
+let lastBuild: RogueHudUpgrade[] = [];
 let buildSig = "";
+
+function UpdateGameOverBuild(): void {
+    const label = $("#GoBuildLabel") as LabelPanel;
+    if (!label) return;
+    if (!lastState || lastState.gameOver !== 1) {
+        label.text = "";
+        return;
+    }
+    const lines: string[] = [];
+    for (const u of lastBuild) {
+        let line = u.name + "  Lv" + u.level + "  " + (u.effect ?? "");
+        if (u.quest) line += "  [" + u.quest.progress + "/" + u.quest.target + (u.quest.done ? " ✓" : "") + "]";
+        lines.push(line);
+    }
+    label.text = lines.length > 0 ? "本局构筑\n" + lines.join("\n") : "";
+    if (lastState.omenName) {
+        label.text += "\n\n本局词条：" + lastState.omenName + " — " + lastState.omenDesc;
+    }
+}
 
 function OnState(state: RogueHudState): void {
     if (!state) return;
+    lastState = state;
 
     ($("#WaveLabel") as LabelPanel).text = "" + state.wave;
     ($("#KillsLabel") as LabelPanel).text = "" + state.kills;
     ($("#TimeLabel") as LabelPanel).text = formatTime(state.time ?? 0);
     ($("#LivesLabel") as LabelPanel).text = "" + (state.lives ?? 3);
-    const statsLabel = $("#StatsLabel") as LabelPanel;
-    if (statsLabel) statsLabel.text = "攻速 " + (state.atkSpd ?? 0) + " · 移速 " + (state.moveSpd ?? 0) + "（含强化加成）";
-    const potStr = $("#PotionStrLabel") as LabelPanel;
-    if (potStr) potStr.text = "力量药水  " + (state.potionStr ?? 200) + " 金";
-    const potAgi = $("#PotionAgiLabel") as LabelPanel;
-    if (potAgi) potAgi.text = "敏捷药水  " + (state.potionAgi ?? 200) + " 金";
-    const potInt = $("#PotionIntLabel") as LabelPanel;
-    if (potInt) potInt.text = "智力药水  " + (state.potionInt ?? 200) + " 金";
 
-    // Chosen upgrades list (left side) — icon + name + level.
-    const buildList = $("#BuildList") as Panel;
-    if (buildList) {
-        const ups = toArray(
-            state.upgrades as unknown as Record<number, {
-                id: string;
-                name: string;
-                level: number;
-                desc?: string;
-                effect?: string;
-                icon?: string;
-                rarity?: number;
-            }>,
-        );
-        // The state is published every second — only rebuild the rows when the
-        // upgrade levels actually change (otherwise hover/tooltip flickers).
-        let bsig = "";
-        for (const up of ups) bsig += up.id + ":" + up.level + ";";
-        if (bsig !== buildSig) {
-            buildSig = bsig;
-            buildList.RemoveAndDeleteChildren();
-            for (const up of ups) {
-                const row = $.CreatePanel("Panel", buildList, "") as Panel;
-                row.AddClass("BuildRow");
-                row.AddClass("Rarity" + (up.rarity ?? 0));
-                if (up.icon) {
-                    const img = $.CreatePanel("Image", row, "") as ImagePanel;
-                    img.AddClass("BuildIcon");
-                    img.SetImage(up.icon);
-                }
-                const nameLabel = $.CreatePanel("Label", row, "") as LabelPanel;
-                nameLabel.AddClass("BuildItem");
-                nameLabel.text = up.name;
-                const lvLabel = $.CreatePanel("Label", row, "") as LabelPanel;
-                lvLabel.AddClass("BuildLv");
-                lvLabel.text = "Lv" + up.level;
-                const effLabel = $.CreatePanel("Label", row, "") as LabelPanel;
-                effLabel.AddClass("BuildEffect");
-                effLabel.text = up.effect ?? "";
-                const tip = up.name + "  Lv" + up.level + "\n" + (up.desc ?? "");
-                row.SetPanelEvent("onmouseover", () => {
-                    $.DispatchEvent("DOTAShowTextTooltip", row, tip);
-                });
-                row.SetPanelEvent("onmouseout", () => {
-                    $.DispatchEvent("DOTAHideTextTooltip");
-                });
-            }
-        }
-        const buildPanel = $("#BuildPanel") as Panel;
-        if (buildPanel) buildPanel.SetHasClass("Hidden", ups.length === 0);
+    const omenLabel = $("#OmenLabel") as LabelPanel;
+    if (omenLabel) {
+        omenLabel.text = state.omenName ? "本局词条 · " + state.omenName + "：" + state.omenDesc : "";
+        omenLabel.SetHasClass("Hidden", !state.omenName);
     }
 
     // Wave / hero-boss announcements
@@ -196,38 +170,103 @@ function OnState(state: RogueHudState): void {
             "  ·  波次 " + state.wave +
             "  ·  击杀 " + state.kills +
             "  ·  英雄等级 " + (state.heroLevel ?? 1);
+        UpdateGameOverBuild();
     } else {
         overlay.AddClass("Hidden");
-        // A fresh run: make sure any stale overlay is gone.
-        if (state.wave === 1 && state.kills === 0) {
-            HideOffer();
-        }
+        // NOTE: do NOT HideOffer() here based on wave===1 && kills===0 — the
+        // opening draft now opens 0.5s after StartGame, before the first kill.
+        // The server owns offer lifetime (rogue_offer / rogue_offer_clear).
     }
 }
 
+/** Build net table: only rebuilt when its signature changes. */
+function OnBuild(build: RogueHudBuild): void {
+    if (!build) return;
+    const ups = toList<RogueHudUpgrade>(build.upgrades);
+    const sig = (build.signature ?? "") + "|" + ups.length;
+    if (sig === buildSig) return;
+    buildSig = sig;
+    lastBuild = ups;
+
+    const buildList = $("#BuildList") as Panel;
+    if (buildList) {
+        buildList.RemoveAndDeleteChildren();
+        for (const up of ups) {
+            const row = $.CreatePanel("Panel", buildList, "") as Panel;
+            row.AddClass("BuildRow");
+            row.AddClass("Rarity" + (up.rarity ?? 0));
+            if (up.icon) {
+                const img = $.CreatePanel("Image", row, "") as ImagePanel;
+                img.AddClass("BuildIcon");
+                img.SetImage(up.icon);
+            }
+            const nameLabel = $.CreatePanel("Label", row, "") as LabelPanel;
+            nameLabel.AddClass("BuildItem");
+            nameLabel.text = up.name;
+            const lvLabel = $.CreatePanel("Label", row, "") as LabelPanel;
+            lvLabel.AddClass("BuildLv");
+            lvLabel.text = "Lv" + up.level;
+            const effLabel = $.CreatePanel("Label", row, "") as LabelPanel;
+            effLabel.AddClass("BuildEffect");
+            effLabel.text = up.effect ?? "";
+            const tags = toList<string>(up.tags as unknown);
+            const tip = up.name + "  Lv" + up.level + "\n" + (up.desc ?? "")
+                + (tags.length > 0 ? "\n标签：" + tags.join(" / ") : "");
+            row.SetPanelEvent("onmouseover", () => {
+                $.DispatchEvent("DOTAShowTextTooltip", row, tip);
+            });
+            row.SetPanelEvent("onmouseout", () => {
+                $.DispatchEvent("DOTAHideTextTooltip");
+            });
+        }
+    }
+    const buildPanel = $("#BuildPanel") as Panel;
+    if (buildPanel) buildPanel.SetHasClass("Hidden", ups.length === 0);
+    UpdateGameOverBuild();
+}
+
 // ---------------------------------------------------------------------------
-// Level-up offer
+// Offer (three-choose-one, no pause)
 // ---------------------------------------------------------------------------
 
 const RARITY_NAMES = ["普通", "稀有", "史诗"];
 
 let offerSig = "";
 let offerVisible = false;
+let offerCanReroll = false;
+
+function UpdateRerollButton(data: NetworkedData<RogueOfferEvent>): void {
+    const btn = $("#RerollButton") as Button;
+    const lbl = $("#RerollLabel") as LabelPanel;
+    if (!btn || !lbl) return;
+    const cost = data.rerollCost !== undefined ? data.rerollCost : 100;
+    if (cost < 0) {
+        // Opening draft: reroll is not allowed.
+        btn.AddClass("Hidden");
+        offerCanReroll = false;
+        return;
+    }
+    btn.RemoveClass("Hidden");
+    lbl.text = cost === 0 ? "重抽（免费）" : "重抽（" + cost + " 金）";
+    offerCanReroll = !!data.canReroll;
+    btn.SetHasClass("Disabled", !offerCanReroll);
+}
 
 function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
     const overlay = $("#OfferOverlay") as Panel;
     const cards = $("#OfferCards") as Panel;
 
-    const options = toArray(data.options as unknown as Record<number, NetworkedData<RogueOfferOption>>);
+    const options = toList<RogueOfferOption>(data.options as unknown);
     const n = data.count || options.length;
 
-    // The server re-sends the same offer every 2s until it is picked. Don't
-    // rebuild identical cards — rebuilding made the hover effect flicker.
-    let sig = n + "|";
+    // Do not rebuild identical cards (hover flicker); reroll cost/canReroll is
+    // part of the signature so the button label still updates.
+    let sig = n + "|" + (data.rerollCost ?? 0) + "|" + (data.canReroll ? 1 : 0) + "|";
     for (let i = 0; i < n; i++) {
         const o = options[i] as unknown as { id: string; level: number; evolves?: number };
         sig += (o ? o.id + ":" + o.level + ":" + (o.evolves ? 1 : 0) : "?") + ";";
     }
+    UpdateRerollButton(data);
     if (offerVisible && sig === offerSig) return;
     offerSig = sig;
     offerVisible = true;
@@ -235,16 +274,7 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
     cards.RemoveAndDeleteChildren();
 
     for (let i = 0; i < n; i++) {
-        const opt = options[i] as unknown as {
-            id: string;
-            name: string;
-            desc: string;
-            level: number;
-            maxLevel: number;
-            rarity: number;
-            evolves: number;
-            icon?: string;
-        };
+        const opt = options[i];
         if (!opt) continue;
 
         const card = $.CreatePanel("Panel", cards, "OfferCard" + i) as Panel;
@@ -261,11 +291,12 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
         const body = $.CreatePanel("Panel", card, "") as Panel;
         body.AddClass("CardBody");
 
-        const rarity = $.CreatePanel("Label", body, "") as LabelPanel;
+        const titleRow = $.CreatePanel("Panel", body, "") as Panel;
+        titleRow.AddClass("CardTitleRow");
+        const rarity = $.CreatePanel("Label", titleRow, "") as LabelPanel;
         rarity.AddClass("CardRarity");
         rarity.text = RARITY_NAMES[opt.rarity] || "普通";
-
-        const name = $.CreatePanel("Label", body, "") as LabelPanel;
+        const name = $.CreatePanel("Label", titleRow, "") as LabelPanel;
         name.AddClass("CardName");
         name.text = opt.name;
 
@@ -276,6 +307,17 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
         const desc = $.CreatePanel("Label", body, "") as LabelPanel;
         desc.AddClass("CardDesc");
         desc.text = opt.desc;
+
+        const tags = toList<string>(opt.tags as unknown);
+        if (tags.length > 0) {
+            const tagRow = $.CreatePanel("Panel", body, "") as Panel;
+            tagRow.AddClass("CardTags");
+            for (const t of tags) {
+                const tag = $.CreatePanel("Label", tagRow, "") as LabelPanel;
+                tag.AddClass("CardTag");
+                tag.text = t;
+            }
+        }
 
         if (opt.evolves) {
             const evo = $.CreatePanel("Label", body, "") as LabelPanel;
@@ -293,22 +335,148 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
 function HideOffer(): void {
     offerVisible = false;
     offerSig = "";
+    offerCanReroll = false;
     const overlay = $("#OfferOverlay") as Panel;
     if (overlay) overlay.AddClass("Hidden");
     const cards = $("#OfferCards") as Panel;
     if (cards) cards.RemoveAndDeleteChildren();
 }
+
 function PickUpgrade(id: string): void {
     HideOffer();
     GameEvents.SendCustomGameEventToServer("rogue_pick", { id });
+}
+
+function OnRerollClicked(): void {
+    if (!offerCanReroll) return;
+    GameEvents.SendCustomGameEventToServer("rogue_reroll", {});
 }
 
 function OnRestartClicked(): void {
     GameEvents.SendCustomGameEventToServer("rogue_restart", {});
 }
 
-function OnPotionClicked(stat: string): void {
-    GameEvents.SendCustomGameEventToServer("rogue_buy_potion", { stat: stat });
+// ---------------------------------------------------------------------------
+// Rules / FAQ + Codex overlays (pure client-side text)
+// ---------------------------------------------------------------------------
+
+const RULES_TEXT = [
+    "【普通攻击】英雄自己完成的一次完整普攻。暴击、吸血、溅射、连锁闪电、灼烧、榴霰弹、暗杀都从这里触发。",
+    "",
+    "【攻击命中】任何攻击成功命中，包括由强化产生的额外攻击（如分裂箭）。只写「普通攻击」的强化（如连击专注）不会被分裂箭触发。",
+    "",
+    "【触发类伤害】由强化追加的伤害：溅射、连锁闪电、灼烧、榴霰弹、暗杀的额外伤害。它们会受到「触发专精」的加成。",
+    "",
+    "【分裂箭】每支箭造成 55% 起的伤害，会触发一次真正的攻击特效/法球与「攻击命中」类强化；分裂箭本身不会再次分裂。",
+    "",
+    "【连击专注】只有连续普通攻击同一目标才会叠层；换目标或 3 秒未命中清空（最多 8 层）。",
+    "",
+    "【任务】进度从获得该强化的那一刻开始计数，显示在左侧「已选强化」里（如 12/30）。",
+    "",
+    "【重抽】每局默认 1 次免费（「命运宠儿」词条再 +1），之后每次 100 金；只能在普通的升级草稿或 Boss 遗物草稿里重抽。",
+    "",
+    "【稀有度】现在真的影响抽取概率：普通 / 稀有 / 史诗 = 5 / 3 / 2；开局三选一的「独特」强化之后回到池中时权重 ×0.6。",
+    "",
+    "【本局词条】每局开始随机 1 条（显示在顶部）。词条会改变属性、刷怪、金币或重抽次数。",
+].join("\n");
+
+function OnRulesClicked(): void {
+    const overlay = $("#RulesOverlay") as Panel;
+    if (!overlay) return;
+    if (overlay.BHasClass("Hidden")) {
+        const txt = $("#RulesText") as LabelPanel;
+        if (txt) txt.text = RULES_TEXT;
+        overlay.RemoveClass("Hidden");
+    } else {
+        overlay.AddClass("Hidden");
+    }
+}
+
+function OnRulesClose(): void {
+    const overlay = $("#RulesOverlay") as Panel;
+    if (overlay) overlay.AddClass("Hidden");
+}
+
+let codexEntries: RogueCodexEntry[] = [];
+
+function RenderCodex(): void {
+    const list = $("#CodexList") as Panel;
+    if (!list) return;
+    list.RemoveAndDeleteChildren();
+    if (codexEntries.length === 0) {
+        const loading = $.CreatePanel("Label", list, "") as LabelPanel;
+        loading.AddClass("CodexEmpty");
+        loading.text = "图鉴加载中…";
+        return;
+    }
+    for (const e of codexEntries) {
+        const row = $.CreatePanel("Panel", list, "") as Panel;
+        row.AddClass("CodexRow");
+        row.AddClass("Rarity" + (e.rarity ?? 0));
+        if (e.icon) {
+            const img = $.CreatePanel("Image", row, "") as ImagePanel;
+            img.AddClass("CodexIcon");
+            img.SetImage(e.icon);
+        }
+        const body = $.CreatePanel("Panel", row, "") as Panel;
+        body.AddClass("CodexBody");
+        const name = $.CreatePanel("Label", body, "") as LabelPanel;
+        name.AddClass("CodexName");
+        name.text = e.name + "  ·  " + (RARITY_NAMES[e.rarity] || "普通") + "  ·  最高 Lv" + e.maxLevel;
+        const desc = $.CreatePanel("Label", body, "") as LabelPanel;
+        desc.AddClass("CodexDesc");
+        desc.text = e.desc;
+        const tags = toList<string>(e.tags as unknown);
+        if (tags.length > 0) {
+            const tag = $.CreatePanel("Label", body, "") as LabelPanel;
+            tag.AddClass("CodexTags");
+            tag.text = tags.join(" / ");
+        }
+    }
+}
+
+function OnCodexClicked(): void {
+    const overlay = $("#CodexOverlay") as Panel;
+    if (!overlay) return;
+    if (overlay.BHasClass("Hidden")) {
+        RenderCodex();
+        overlay.RemoveClass("Hidden");
+    } else {
+        overlay.AddClass("Hidden");
+    }
+}
+
+function OnCodexClose(): void {
+    const overlay = $("#CodexOverlay") as Panel;
+    if (overlay) overlay.AddClass("Hidden");
+}
+
+// ---------------------------------------------------------------------------
+// Damage numbers
+// ---------------------------------------------------------------------------
+
+let popupCount = 0;
+
+function SpawnPopup(data: RoguePopupEvent): void {
+    if (!data) return;
+    const layer = $("#PopupLayer") as Panel;
+    if (!layer) return;
+    const x = Game.WorldToScreenX(data.x, data.y, data.z);
+    const y = Game.WorldToScreenY(data.x, data.y, data.z);
+    if (!isFinite(x) || !isFinite(y) || x <= 0 || y <= 0) return;
+    if (popupCount > 60) return;
+    popupCount += 1;
+
+    const label = $.CreatePanel("Label", layer, "") as LabelPanel;
+    label.AddClass("DamageNumber");
+    if (data.crit) label.AddClass("Crit");
+    label.text = "" + Math.round(data.amount);
+    label.style.position = Math.round(x) + "px " + Math.round(y) + "px 0px 0px";
+    label.style.opacity = "1";
+    $.Schedule(0.55, () => {
+        label.DeleteAsync(0);
+        popupCount = Math.max(0, popupCount - 1);
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -316,24 +484,33 @@ function OnPotionClicked(stat: string): void {
 // ---------------------------------------------------------------------------
 
 CustomNetTables.SubscribeNetTableListener("rogue_hud", (_table, key, value) => {
-    if (key === "state" && value) {
-        OnState(value as RogueHudState);
-    }
+    if (!value) return;
+    if (key === "state") OnState(value as RogueHudState);
+    else if (key === "build") OnBuild(value as RogueHudBuild);
 });
 
 const initialState = CustomNetTables.GetTableValue("rogue_hud", "state");
-if (initialState) {
-    OnState(initialState as RogueHudState);
-}
+if (initialState) OnState(initialState as RogueHudState);
+const initialBuild = CustomNetTables.GetTableValue("rogue_hud", "build");
+if (initialBuild) OnBuild(initialBuild as RogueHudBuild);
 
 GameEvents.Subscribe("rogue_toast", data => {
     ShowBanner(data.text, false);
 });
-
 GameEvents.Subscribe("rogue_offer", data => {
-    ShowOffer(data);
+    ShowOffer(data as unknown as NetworkedData<RogueOfferEvent>);
 });
-
 GameEvents.Subscribe("rogue_offer_clear", () => {
     HideOffer();
 });
+GameEvents.Subscribe("rogue_popup", data => {
+    SpawnPopup(data as unknown as RoguePopupEvent);
+});
+GameEvents.Subscribe("rogue_codex", data => {
+    codexEntries = toList<RogueCodexEntry>((data as unknown as RogueCodexEvent).entries as unknown);
+    const overlay = $("#CodexOverlay") as Panel;
+    if (overlay && !overlay.BHasClass("Hidden")) RenderCodex();
+});
+
+// Handshake: tell the server we are subscribed. It re-sends the live state/build/offer.
+GameEvents.SendCustomGameEventToServer("rogue_client_ready", {});

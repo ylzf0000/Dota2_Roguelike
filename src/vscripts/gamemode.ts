@@ -1,9 +1,13 @@
 import { reloadable } from "./lib/tstl-utils";
-import { UPGRADES, UpgradeDef, findUpgrade, upgradeEffectText } from "./roguelike/upgrades";
+import { UPGRADES, UpgradeDef, findUpgrade, upgradeEffectText, upgradeDesc, buildCodex } from "./roguelike/upgrades";
 // Side-effect import: registers every modifier with LinkLuaModifier.
-import { fxAssassinateBeam, fireAssassinateBolt } from "./modifiers/rogue_modifiers";
+import { fxAssassinateBeam, fireAssassinateBolt, consumeCritHit, scaleProcDamage } from "./modifiers/rogue_modifiers";
+import { Rng } from "./roguelike/rng";
+import { rollUpgradeOffer } from "./roguelike/draft";
+import { RunOmenDef, rollOmen } from "./roguelike/run_events";
 
 declare function type(this: void, value: unknown): string;
+declare function GetSystemTimeMS(this: void): number;
 
 declare global {
     interface CDOTAGameRules {
@@ -58,6 +62,12 @@ interface BossRewardDef {
     icon: string;
 }
 
+interface PendingPopup {
+    victim: CDOTA_BaseNPC;
+    amount: number;
+    crit: boolean;
+}
+
 /** Boss-kill loot: one of three (draft). */
 const BOSS_REWARDS: BossRewardDef[] = [
     { id: "reward_relic_atk", name: "狂战之刃", desc: "永久：攻击力 +40。", icon: "s2r://panorama/images/items/broadsword_png.vtex" },
@@ -103,8 +113,6 @@ export class GameMode {
     private spawnElapsed = 0;
     private runTime = 0;
     private kills = 0;
-    /** Native hero level last seen; every increase grants an upgrade pick. */
-    private lastHeroLevel = 1;
     private gameOver = false;
     private started = false;
     private offering = false;
@@ -114,9 +122,8 @@ export class GameMode {
      *  They queue up instead of overwriting (顶掉) the current offer. */
     private pendingOffers = 0;
     private offeredIds: string[] = [];
-    /** Last offer payload; re-sent while offering so a late-loading HUD still sees it. */
+    /** Last offer payload; re-sent when the HUD says it is ready (handshake). */
     private offerOptions: RogueOfferOption[] = [];
-    private offerResendElapsed = 0;
     private upgradeLevels: Record<string, number> = {};
     private bossActive = false;
     private bossName = "";
@@ -140,6 +147,17 @@ export class GameMode {
     private pendingBossRewards = 0;
     /** What the currently shown offer is: opening draft / upgrade / boss reward. */
     private draftKind: "none" | "opening" | "upgrade" | "boss" = "none";
+    /** Seedable RNG for drafts & omens; its seed is logged at run start. */
+    private rng: Rng = new Rng(1);
+    private runSeed = 0;
+    /** How many rerolls were used this run (first `getFreeRerolls()` are free). */
+    private rerollsUsed = 0;
+    /** 本局环境词条 — rolled at every run start. */
+    private runOmen?: RunOmenDef;
+    /** Damage numbers queued in onEntityHurt; flushed once per tick. */
+    private pendingPopups: PendingPopup[] = [];
+    /** Signature of the last published build table payload. */
+    private buildSig = "";
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
         PrecacheResource("particle", "particles/items_fx/chain_lightning.vpcf", context);
@@ -187,8 +205,11 @@ export class GameMode {
         CustomGameEventManager.RegisterListener("rogue_restart", () => {
             this.OnRestart();
         });
-        CustomGameEventManager.RegisterListener("rogue_buy_potion", (_playerId, data: { stat: string }) => {
-            this.onBuyPotion(data.stat);
+        CustomGameEventManager.RegisterListener("rogue_reroll", () => {
+            this.OnReroll();
+        });
+        CustomGameEventManager.RegisterListener("rogue_client_ready", () => {
+            this.onClientReady();
         });
     }
 
@@ -258,21 +279,24 @@ export class GameMode {
         this.center = hero.GetAbsOrigin();
 
         if (hero.FindAbilityByName("ability_rogue_bolt") === undefined) hero.AddAbility("ability_rogue_bolt");
-        this.lastHeroLevel = hero.GetLevel();
         hero.SetGold(0, false);
         if (hero.FindModifierByName("modifier_rogue_base") === undefined) {
             hero.AddNewModifier(hero, undefined, "modifier_rogue_base", {});
         }
 
         this.setupNativeShop();
+        this.runSeed = Math.floor((GetSystemTimeMS() + Math.random() * 1000000) % 2000000000) + 1;
+        this.rng = new Rng(this.runSeed);
+        this.rerollsUsed = 0;
+        this.rollRunOmen();
         this.waveQuota = this.quotaForWave(this.wave);
         this.waveSpawned = 0;
 
-        print("[roguelike] run started");
+        print(`[roguelike] run started seed=${this.runSeed}`);
         this.publishState();
-        // Delay a bit: the client Panorama HUD subscribes to "rogue_offer" a
-        // moment after StartGame, so an immediate event would be missed.
-        Timers.CreateTimer(2.0, () => {
+        // The HUD now sends rogue_client_ready after subscribing; this timer
+        // only covers the normal load path (HUD subscribes after StartGame).
+        Timers.CreateTimer(0.5, () => {
             this.offerOpeningDraft();
         });
 
@@ -382,8 +406,6 @@ export class GameMode {
             }
         }
 
-        // Re-send the current offer every 2s until picked: the Panorama HUD may
-        // only subscribe to "rogue_offer" some seconds after the game starts.
         if (this.bossActive) {
             this.bossSkillElapsed = (this.bossSkillElapsed ?? 0) + TICK;
             if (this.bossSkillElapsed >= BOSS_SKILL_INTERVAL) {
@@ -394,14 +416,7 @@ export class GameMode {
 
         this.tickHazard();
         this.tickPotions();
-
-        if (this.offering && this.offerOptions.length > 0) {
-            this.offerResendElapsed = (this.offerResendElapsed ?? 0) + TICK;
-            if (this.offerResendElapsed >= 2) {
-                this.offerResendElapsed = 0;
-                this.sendOffer();
-            }
-        }
+        this.flushPopups();
 
         const sec = Math.floor(this.runTime);
         if (sec !== this.lastPublishSecond) {
@@ -410,12 +425,26 @@ export class GameMode {
         }
     }
 
+    /** Roll this run's environment omen and attach its stat modifier. */
+    private rollRunOmen(): void {
+        const hero = this.hero;
+        if (!hero) return;
+        const omen = rollOmen(this.rng);
+        this.runOmen = omen;
+        hero.AddNewModifier(hero, undefined, "modifier_rogue_omen", omen as unknown as object);
+        print(`[roguelike] omen ${omen.id} (${omen.name})`);
+    }
+
     // ------------------------------------------------------------------
     // Waves and enemies
     // ------------------------------------------------------------------
 
     private quotaForWave(wave: number): number {
-        return WAVE_QUOTA_BASE + wave * WAVE_QUOTA_PER_WAVE;
+        let q = WAVE_QUOTA_BASE + wave * WAVE_QUOTA_PER_WAVE;
+        if (this.runOmen && this.runOmen.hordePct) {
+            q = Math.round(q * (1 + this.runOmen.hordePct / 100));
+        }
+        return q;
     }
 
     /**
@@ -540,28 +569,6 @@ export class GameMode {
             const m = hero.AddNewModifier(hero, undefined, modName, {});
             if (m !== undefined) m.SetStackCount(1);
         }
-    }
-
-    /**
-     * HUD 上的「属性药水」按钮：原生商店列表里不显示自定义物品，
-     * 所以换成自己的小面板购买。价格 = 200 + 25 × 该属性已购次数。
-     */
-    private onBuyPotion(stat: string): void {
-        if (this.gameOver) return;
-        const hero = this.hero;
-        if (!hero || hero.IsNull() || !hero.IsAlive()) return;
-        if (stat !== "str" && stat !== "agi" && stat !== "int") return;
-        const bought = this.potionBought[stat] ?? 0;
-        const cost = 200 + 25 * bought;
-        if (hero.GetGold() < cost) {
-            print(`[roguelike] potion ${stat} too expensive (${cost}) gold=${hero.GetGold()}`);
-            return;
-        }
-        hero.SetGold(hero.GetGold() - cost, false);
-        this.applyPotion(stat);
-        this.potionBought[stat] = bought + 1;
-        print(`[roguelike] bought potion ${stat} +2 for ${cost} (#${bought + 1})`);
-        this.publishState();
     }
 
     private onWaveStart(): void {
@@ -760,8 +767,14 @@ export class GameMode {
         }
         if (attacker === hero) {
             this.kills += 1;
+            this.notifyQuestKill();
+            if (this.runOmen) {
+                const gold = (this.runOmen.killGold ?? 0) + (info.boss ? (this.runOmen.bossKillGold ?? 0) : 0);
+                if (gold > 0) hero.ModifyGold(gold, false, ModifyGoldReason.UNSPECIFIED);
+            }
             if (info.boss) {
                 hero.Heal(hero.GetMaxHealth() * 0.25, undefined);
+                ScreenShake(killed.GetAbsOrigin(), 20, 120, 0.5, 3000, 0, true);
                 // Hero boss killed → a 3-choice boss loot draft.
                 this.pendingBossRewards = (this.pendingBossRewards ?? 0) + 1;
                 print(`[roguelike] boss ${info.bossName ?? ""} killed -> boss reward queued`);
@@ -772,20 +785,26 @@ export class GameMode {
         this.publishState();
     }
 
-    /** 自带技能【暗杀】命中时：若已选「范围处决」→ 对目标周围 550 内其它敌人造成同等伤害（entity_hurt 里 inflictor=技能）。 */
+    /**
+     * Hero damage feedback (floating numbers / crit flag) + the native
+     * Assassinate AOE upgrade. NOTE: popups must run regardless of upgrades.
+     */
     private onEntityHurt(event: EntityHurtEvent): void {
         if (!this.started || this.gameOver) return;
-        if ((this.upgradeLevels["assassinate_aoe"] ?? 0) <= 0) return;
         const hero = this.hero;
         if (!hero || hero.IsNull() || !hero.IsAlive()) return;
         if (event.entindex_attacker !== hero.entindex()) return;
+        const victim = EntIndexToHScript(event.entindex_killed) as CDOTA_BaseNPC | undefined;
+        if (!victim || victim.IsNull()) return;
+        if (event.damage > 0 && victim.GetTeamNumber() !== hero.GetTeamNumber()) {
+            this.queuePopup(victim, event.damage, consumeCritHit(victim));
+        }
+        if ((this.upgradeLevels["assassinate_aoe"] ?? 0) <= 0) return;
         const inflictor = EntIndexToHScript(event.entindex_inflictor);
         if (!inflictor) return;
         const abil = inflictor as unknown as { GetAbilityName?: () => string };
         if (abil.GetAbilityName === undefined) return;
         if (abil.GetAbilityName() !== "sniper_assassinate") return;
-        const victim = EntIndexToHScript(event.entindex_killed);
-        if (!victim) return;
         if (this.runTime - this.lastAssassinateAoe < 0.4) return;
         this.lastAssassinateAoe = this.runTime;
         const pos = victim.GetAbsOrigin();
@@ -800,13 +819,54 @@ export class GameMode {
             FindOrder.ANY,
             false,
         );
+        const aoeDmg = scaleProcDamage(hero, event.damage);
         for (const enemy of enemies) {
             if (!enemy || enemy.IsNull() || enemy === victim || !enemy.IsAlive()) continue;
             // 给范围内每个敌人各打一发暗杀弹道（从英雄 → 该敌人）。
             fxAssassinateBeam(hero.GetAbsOrigin(), enemy.GetAbsOrigin());
-            fireAssassinateBolt(hero, enemy, event.damage);
+            fireAssassinateBolt(hero, enemy, aoeDmg);
         }
         print(`[roguelike] assassinate AOE dmg=${event.damage}`);
+    }
+
+    /** Called for every kill credited to the hero (quest upgrade progress). */
+    private notifyQuestKill(): void {
+        const hero = this.hero;
+        if (!hero) return;
+        const m = hero.FindModifierByName("modifier_rogue_hunter_quest") as unknown as
+            { OnRogueKill?: () => void } | undefined;
+        if (m && m.OnRogueKill) m.OnRogueKill();
+    }
+
+    /** Merge damage instances per victim within the tick; flushed to the HUD. */
+    private queuePopup(victim: CDOTA_BaseNPC, amount: number, crit: boolean): void {
+        for (const p of this.pendingPopups) {
+            if (p.victim === victim) {
+                p.amount += amount;
+                p.crit = p.crit || crit;
+                return;
+            }
+        }
+        if (this.pendingPopups.length < 48) this.pendingPopups.push({ victim, amount, crit });
+    }
+
+    private flushPopups(): void {
+        if (this.pendingPopups.length === 0) return;
+        const list = this.pendingPopups;
+        this.pendingPopups = [];
+        const player = PlayerResource.GetPlayer(PLAYER_ID);
+        if (!player) return;
+        for (const p of list) {
+            if (!p.victim || p.victim.IsNull()) continue;
+            const pos = p.victim.GetAbsOrigin();
+            CustomGameEventManager.Send_ServerToPlayer(player, "rogue_popup", {
+                x: pos.x,
+                y: pos.y,
+                z: pos.z + 120,
+                amount: Math.max(1, Math.round(p.amount)),
+                crit: p.crit ? 1 : 0,
+            });
+        }
     }
 
     private clearEnemiesNoReward(): void {
@@ -837,6 +897,10 @@ export class GameMode {
      * in the side panel; the game keeps running — no pause.
      */
     private onWaveCleared(): void {
+        const hero = this.hero;
+        if (hero && hero.IsAlive() && this.runOmen && (this.runOmen.waveHealPct ?? 0) > 0) {
+            hero.Heal(hero.GetMaxHealth() * (this.runOmen.waveHealPct ?? 0) / 100, undefined);
+        }
         if (this.wave % GameMode.UPGRADE_EVERY_WAVES !== 0) return;
         // A draft that is still unpicked must NOT be overwritten: queue it and
         // show it as soon as the player picks the current one.
@@ -868,12 +932,13 @@ export class GameMode {
             options.push({
                 id: def.id,
                 name: def.name,
-                desc: def.desc,
+                desc: upgradeDesc(def.id, 1),
                 level: 0,
                 maxLevel: def.maxLevel,
                 rarity: def.rarity,
                 evolves: false,
                 icon: def.icon,
+                tags: def.tags,
             });
         }
         if (options.length === 0) return;
@@ -882,16 +947,30 @@ export class GameMode {
         this.offeredIds = ids;
         this.offering = true;
         this.offerOptions = options;
-        this.offerResendElapsed = 0;
         this.sendOffer();
+    }
+
+    private getFreeRerolls(): number {
+        return 1 + (this.runOmen && this.runOmen.extraReroll ? this.runOmen.extraReroll : 0);
+    }
+
+    private getRerollCost(): number {
+        return this.rerollsUsed < this.getFreeRerolls() ? 0 : 100;
     }
 
     private sendOffer(): void {
         const player = PlayerResource.GetPlayer(PLAYER_ID);
         if (player) {
+            const cost = this.getRerollCost();
+            const hero = this.hero;
+            const rerollable = this.draftKind === "upgrade" || this.draftKind === "boss";
+            const canReroll = rerollable
+                && (cost === 0 || (hero !== undefined && hero.GetGold() >= cost));
             CustomGameEventManager.Send_ServerToPlayer(player, "rogue_offer", {
                 count: this.offerOptions.length,
                 options: this.offerOptions,
+                rerollCost: rerollable ? cost : -1,
+                canReroll: canReroll ? 1 : 0,
             });
         }
     }
@@ -905,49 +984,29 @@ export class GameMode {
         const hero = this.hero;
         if (!hero || !hero.IsAlive()) return;
 
-        const pool: { def: UpgradeDef; w: number }[] = [];
-        for (const def of UPGRADES) {
-            if (this.getUpgradeLevel(def.id) >= def.maxLevel) continue;
-            if (def.unique && this.openingPending) continue;
-            // The three "unique" opening upgrades re-enter the pool afterwards
-            // (slightly lower weight) and keep levelling to 5.
-            pool.push({ def, w: def.unique ? 0.6 : 1 });
-        }
-        if (pool.length === 0) {
+        // Pure weighted draft (rarity is a real weight: 5 / 3 / 2).
+        const picked = rollUpgradeOffer(this.upgradeLevels, 3, this.rng);
+        if (picked.length === 0) {
             this.offering = false;
             this.offeredIds = [];
             this.draftKind = "none";
             return;
         }
 
-        const n = Math.min(3, pool.length);
         const options: RogueOfferOption[] = [];
         const offered: string[] = [];
-        for (let i = 0; i < n; i++) {
-            // Weighted random pick.
-            let total = 0;
-            for (const p of pool) total += p.w;
-            let r = Math.random() * total;
-            let pick = pool.length - 1;
-            for (let k = 0; k < pool.length; k++) {
-                r -= pool[k].w;
-                if (r <= 0) {
-                    pick = k;
-                    break;
-                }
-            }
-            const def = pool[pick].def;
-            pool.splice(pick, 1);
+        for (const def of picked) {
             const cur = this.getUpgradeLevel(def.id);
             options.push({
                 id: def.id,
                 name: def.name,
-                desc: def.desc,
+                desc: upgradeDesc(def.id, cur + 1),
                 level: cur,
                 maxLevel: def.maxLevel,
                 rarity: def.rarity,
-                evolves: cur + 1 >= def.maxLevel,
+                evolves: def.maxLevel > 1 && cur + 1 >= def.maxLevel,
                 icon: def.icon,
+                tags: def.tags,
             });
             offered.push(def.id);
         }
@@ -956,7 +1015,6 @@ export class GameMode {
         this.offering = true;
         this.draftKind = "upgrade";
         this.offerOptions = options;
-        this.offerResendElapsed = 0;
         this.sendOffer();
         this.publishState();
     }
@@ -988,19 +1046,11 @@ export class GameMode {
         const next = cur + 1;
         this.upgradeLevels[id] = next;
         this.applyUpgrade(def, next);
+        if (this.hero) EmitSoundOn("Hero_Sniper.TakeAim.Cast", this.hero);
         if (this.draftKind === "opening") this.openingPending = false;
 
         print(`[roguelike] picked ${id} -> Lv${next}`);
-        // 诊断：选完攻速/移速后把服务器实测值弹出来（排查“选完数值没变”）。
-        if ((id === "attackspeed" || id === "movespeed") && this.hero) {
-            const hero = this.hero;
-            const st = hero.FindModifierByName(def.modifier);
-            this.toast(
-                `${def.name} Lv${next} · 攻速 ${Math.round(hero.GetAttackSpeed(false) * 1000) / 1000}` +
-                ` · 移速 ${Math.round(hero.GetMoveSpeedModifier(hero.GetBaseMoveSpeed(), false))}` +
-                ` · stack ${st ? st.GetStackCount() : -1}`,
-            );
-        }
+        if (next >= def.maxLevel) this.toast(`进化：${def.name} 已达 Lv${def.maxLevel}！`);
         this.finishOffer();
     }
 
@@ -1029,7 +1079,7 @@ export class GameMode {
             pool.push(r);
         }
         for (let i = pool.length - 1; i > 0; i--) {
-            const j = RandomInt(0, i);
+            const j = this.rng.int(0, i);
             const tmp = pool[i];
             pool[i] = pool[j];
             pool[j] = tmp;
@@ -1048,6 +1098,7 @@ export class GameMode {
                 rarity: 2,
                 evolves: false,
                 icon: r.icon,
+                tags: ["Boss 遗物"],
             });
             offered.push(r.id);
         }
@@ -1055,9 +1106,42 @@ export class GameMode {
         this.offering = true;
         this.draftKind = "boss";
         this.offerOptions = options;
-        this.offerResendElapsed = 0;
         this.sendOffer();
         this.publishState();
+    }
+
+    /** 重抽：本局前 N 次免费，之后每次 100 金。只在普通的升级/Boss 遗物草稿可用。 */
+    private OnReroll(): void {
+        if (!this.offering || this.gameOver) return;
+        if (this.draftKind !== "upgrade" && this.draftKind !== "boss") return;
+        const hero = this.hero;
+        if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+        const cost = this.getRerollCost();
+        if (cost > 0) {
+            if (hero.GetGold() < cost) {
+                this.toast(`金币不足：重抽需要 ${cost} 金币`);
+                return;
+            }
+            hero.SetGold(hero.GetGold() - cost, false);
+        }
+        this.rerollsUsed += 1;
+        print(`[roguelike] reroll cost=${cost} used=${this.rerollsUsed}`);
+        if (this.draftKind === "boss") this.offerBossReward();
+        else this.offerUpgrade();
+    }
+
+    /** HUD finished subscribing: re-send current state/offer (replaces the 2s polling). */
+    private onClientReady(): void {
+        this.publishState();
+        this.publishBuild(true);
+        if (this.offering && this.offerOptions.length > 0) this.sendOffer();
+        const player = PlayerResource.GetPlayer(PLAYER_ID);
+        if (!player) return;
+        const codex = buildCodex();
+        CustomGameEventManager.Send_ServerToPlayer(player, "rogue_codex", {
+            count: codex.length,
+            entries: codex,
+        });
     }
 
     private addRelic(hero: CDOTA_BaseNPC_Hero, modifierName: string): void {
@@ -1128,18 +1212,6 @@ export class GameMode {
             const capName = def.id === "attackspeed" ? "modifier_rogue_as_uncap" : "modifier_rogue_ms_uncap";
             if (level >= 5 && !hero.FindModifierByName(capName)) {
                 hero.AddNewModifier(hero, undefined, capName, {});
-            }
-        }
-    }
-
-    private freezeEnemies(freeze: boolean): void {
-        for (const info of this.enemies) {
-            const unit = info.unit;
-            if (!unit || unit.IsNull() || !unit.IsAlive()) continue;
-            if (freeze) {
-                unit.AddNewModifier(this.hero, undefined, "modifier_stunned", { duration: 600 });
-            } else {
-                unit.RemoveModifierByName("modifier_stunned");
             }
         }
     }
@@ -1234,12 +1306,17 @@ export class GameMode {
         this.upgradeLevels = {};
         this.kills = 0;
         this.wave = 1;
-        this.waveQuota = this.quotaForWave(1);
         this.waveSpawned = 0;
         this.spawnElapsed = 0;
         this.runTime = 0;
         this.gameOver = false;
         this.lastPublishSecond = -1;
+        this.pendingPopups = [];
+        this.runOmen = undefined;
+        this.buildSig = "";
+        this.rerollsUsed = 0;
+        this.runSeed = Math.floor((GetSystemTimeMS() + Math.random() * 1000000) % 2000000000) + 1;
+        this.rng = new Rng(this.runSeed);
 
         const oldHero = this.hero;
         if (oldHero && !oldHero.IsNull()) {
@@ -1253,7 +1330,6 @@ export class GameMode {
             if (oldHero && !oldHero.IsNull()) oldHero.RemoveSelf();
             this.hero = hero;
             if (hero.FindAbilityByName("ability_rogue_bolt") === undefined) hero.AddAbility("ability_rogue_bolt");
-        this.lastHeroLevel = hero.GetLevel();
             FindClearSpaceForUnit(hero, this.center, true);
             if (hero.FindModifierByName("modifier_rogue_base") === undefined) {
                 hero.AddNewModifier(hero, undefined, "modifier_rogue_base", {});
@@ -1264,8 +1340,10 @@ export class GameMode {
         }
 
         this.setupNativeShop();
+        this.rollRunOmen();
+        this.waveQuota = this.quotaForWave(1);
         this.offerOpeningDraft();
-        print("[roguelike] run restarted");
+        print(`[roguelike] run restarted seed=${this.runSeed}`);
         this.publishState();
     }
 
@@ -1313,45 +1391,97 @@ export class GameMode {
         }
     }
 
-    private publishState(): void {
+    private buildOwned(): RogueHudUpgrade[] {
         const owned: RogueHudUpgrade[] = [];
         const levels = this.upgradeLevels ?? {};
+        const heroRef = this.hero;
         for (const def of UPGRADES) {
             const lv = levels[def.id] ?? 0;
             if (lv > 0) {
-                const eff = upgradeEffectText(def.id, lv);
-                owned.push({ id: def.id, name: def.name, level: lv, rarity: def.rarity, desc: eff + "\n" + def.desc, icon: def.icon, effect: eff });
+                let eff = upgradeEffectText(def.id, lv);
+                let quest: RogueHudQuest | undefined = undefined;
+                if (def.id === "hunter_quest") {
+                    const qm = heroRef ? heroRef.FindModifierByName(def.modifier) as unknown as {
+                        GetQuestProgress?: () => number;
+                        GetQuestTarget?: () => number;
+                        IsQuestComplete?: () => boolean;
+                    } | undefined : undefined;
+                    if (qm && qm.GetQuestProgress && qm.GetQuestTarget) {
+                        const progress = qm.GetQuestProgress();
+                        const target = qm.GetQuestTarget();
+                        const done = qm.IsQuestComplete !== undefined && qm.IsQuestComplete();
+                        quest = { progress, target, done: done ? 1 : 0 };
+                        eff += " · " + progress + "/" + target + (done ? " ✓" : "");
+                    }
+                }
+                owned.push({
+                    id: def.id,
+                    name: def.name,
+                    level: lv,
+                    rarity: def.rarity,
+                    desc: upgradeDesc(def.id, lv),
+                    icon: def.icon,
+                    effect: eff,
+                    tags: def.tags,
+                    quest,
+                });
             }
         }
         // Boss 遗物也列进「已选强化」面板（之前拿了黑龙鳞甲之类完全看不到）。
-        const heroRef = this.hero;
         if (heroRef) {
             for (const rid of Object.keys(RELIC_MODIFIERS)) {
                 const m = heroRef.FindModifierByName(RELIC_MODIFIERS[rid]);
                 if (m && m.GetStackCount() > 0) {
                     const r = BOSS_REWARDS.find(x => x.id === rid);
                     if (r) {
-                        owned.push({ id: r.id, name: r.name, level: m.GetStackCount(), rarity: 2, desc: r.desc, icon: r.icon, effect: RELIC_EFFECTS[rid] });
+                        owned.push({
+                            id: r.id,
+                            name: r.name,
+                            level: m.GetStackCount(),
+                            rarity: 2,
+                            desc: r.desc,
+                            icon: r.icon,
+                            effect: RELIC_EFFECTS[rid],
+                            tags: ["Boss 遗物"],
+                        });
                     }
                 }
             }
         }
+        return owned;
+    }
+
+    /** Build list lives in its own net table payload; only sent when it changes. */
+    private publishBuild(force: boolean): void {
+        const owned = this.buildOwned();
+        let sig = "";
+        for (const u of owned) {
+            sig += u.id + ":" + u.level + ":" + (u.effect ?? "") + ":"
+                + (u.quest ? u.quest.progress + "/" + u.quest.target + "/" + u.quest.done : "") + ";";
+        }
+        if (!force && sig === this.buildSig) return;
+        this.buildSig = sig;
+        const payload: RogueHudBuild = { signature: sig, upgrades: owned };
+        CustomNetTables.SetTableValue("rogue_hud", "build", payload);
+    }
+
+    private publishState(): void {
+        const heroRef = this.hero;
+        this.publishBuild(false);
         const state: RogueHudState = {
             wave: this.wave,
             kills: this.kills,
             heroLevel: this.hero ? this.hero.GetLevel() : 1,
-            upgrades: owned,
             alive: this.enemies.length,
             boss: this.bossActive ? 1 : 0,
             bossName: this.bossName,
             lives: this.lives,
-            potionStr: 200 + 25 * (this.potionBought["str"] ?? 0),
-            potionAgi: 200 + 25 * (this.potionBought["agi"] ?? 0),
-            potionInt: 200 + 25 * (this.potionBought["int"] ?? 0),
             atkSpd: heroRef ? Math.round(heroRef.GetAttackSpeed(false) * 100) : 0,
             moveSpd: heroRef ? Math.round(heroRef.GetMoveSpeedModifier(heroRef.GetBaseMoveSpeed(), false)) : 0,
             gameOver: this.gameOver ? 1 : 0,
             time: Math.floor(this.runTime),
+            omenName: this.runOmen ? this.runOmen.name : "",
+            omenDesc: this.runOmen ? this.runOmen.desc : "",
         };
         CustomNetTables.SetTableValue("rogue_hud", "state", state);
     }
@@ -1367,6 +1497,7 @@ export class GameMode {
                 if (existing) existing.SetStackCount(lvl);
             }
         }
+        this.publishBuild(true);
         this.publishState();
     }
 }

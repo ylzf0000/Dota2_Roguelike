@@ -12,10 +12,16 @@ interface CustomGameEventDeclarations {
     rogue_offer_clear: RogueOfferClearEvent;
     rogue_pick: RoguePickEvent;
     rogue_restart: RogueRestartEvent;
-    /** HUD 的属性药水按钮 → server. */
-    rogue_buy_potion: RogueBuyPotionEvent;
-    /** server → HUD：短提示（横幅），例如秘典卷轴升了哪个强化。 */
+    /** server -> HUD：短提示（横幅） */
     rogue_toast: RogueToastEvent;
+    /** HUD 的重抽按钮 -> server */
+    rogue_reroll: RogueRerollEvent;
+    /** HUD 完成订阅后 -> server：请把当前 offer / 状态补发一遍（不再用 2 秒轮询） */
+    rogue_client_ready: RogueClientReadyEvent;
+    /** server -> HUD：伤害飘字 */
+    rogue_popup: RoguePopupEvent;
+    /** server -> HUD：全部强化图鉴 */
+    rogue_codex: RogueCodexEvent;
 }
 
 // Custom net tables
@@ -24,37 +30,40 @@ interface CustomNetTableDeclarations {
 }
 
 interface RogueHudTables {
+    /** Small, changes every second (time) — no upgrade arrays here. */
     state: RogueHudState;
+    /** Big payload, only re-published when the build actually changes. */
+    build: RogueHudBuild;
 }
 
 interface RogueHudState {
-    /** Current wave number. */
     wave: number;
-    /** Enemies killed this run. */
     kills: number;
     /** Native Dota hero level (shown only on the game-over screen). */
     heroLevel: number;
-    /** Upgrades picked this run (for the "已选强化" list on the left side). */
-    upgrades: RogueHudUpgrade[];
-    /** Living enemies. */
     alive: number;
-    /** 1 while a boss is alive. */
     boss: number;
-    /** Display name of the living hero boss ("" when none). */
     bossName: string;
-    /** "三条命": lives left (death takes one, at 0 the run ends). */
     lives: number;
-    /** 属性药水当前价格（随购买次数递增: 200 + 25 × 已购次数）。 */
-    potionStr: number;
-    potionAgi: number;
-    potionInt: number;
-    /** server 实测：攻击速度(100+IAS) 与 移动速度（含 Lua modifier 加成）。 */
     atkSpd: number;
     moveSpd: number;
-    /** 1 after the player died (game-over screen). */
     gameOver: number;
-    /** Seconds survived this run. */
     time: number;
+    /** 本局环境词条 (one rolled at run start). */
+    omenName: string;
+    omenDesc: string;
+}
+
+interface RogueHudBuild {
+    signature: string;
+    upgrades: RogueHudUpgrade[];
+}
+
+interface RogueHudQuest {
+    progress: number;
+    target: number;
+    /** 1 when complete. */
+    done: number;
 }
 
 interface RogueHudUpgrade {
@@ -62,12 +71,11 @@ interface RogueHudUpgrade {
     name: string;
     level: number;
     rarity: number;
-    /** Tooltip text (hovering the "已选强化" row). */
     desc: string;
-    /** Short current-effect text shown right in the list (e.g. "攻速 +60"). */
     effect?: string;
-    /** Panorama icon path (s2r://…). */
     icon: string;
+    tags?: string[];
+    quest?: RogueHudQuest;
 }
 
 interface RogueOfferOption {
@@ -77,17 +85,18 @@ interface RogueOfferOption {
     /** Current level BEFORE picking this upgrade. */
     level: number;
     maxLevel: number;
-    /** 0 = common, 1 = rare, 2 = epic (drives card colour). */
     rarity: number;
-    /** True when this pick reaches max level and evolves the upgrade. */
     evolves: boolean;
-    /** Panorama icon path (s2r://…). */
     icon: string;
+    tags: string[];
 }
 
 interface RogueOfferEvent {
     count: number;
     options: RogueOfferOption[];
+    /** 0 when this draft's reroll is free. */
+    rerollCost: number;
+    canReroll: number;
 }
 
 interface RogueOfferClearEvent {}
@@ -98,11 +107,33 @@ interface RoguePickEvent {
 
 interface RogueRestartEvent {}
 
-interface RogueBuyPotionEvent {
-    /** "str" | "agi" | "int" */
-    stat: string;
-}
+interface RogueRerollEvent {}
+
+interface RogueClientReadyEvent {}
 
 interface RogueToastEvent {
     text: string;
+}
+
+interface RoguePopupEvent {
+    x: number;
+    y: number;
+    z: number;
+    amount: number;
+    crit: number;
+}
+
+interface RogueCodexEntry {
+    id: string;
+    name: string;
+    desc: string;
+    icon: string;
+    rarity: number;
+    tags: string[];
+    maxLevel: number;
+}
+
+interface RogueCodexEvent {
+    count: number;
+    entries: RogueCodexEntry[];
 }

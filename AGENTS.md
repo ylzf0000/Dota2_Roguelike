@@ -2,6 +2,8 @@
 
 > 本文件位于仓库根目录，会被 DeepSeek Harness 当成本工作区的自动指令加载。
 > 新会话请先读本文件；玩法与用户向说明见 [README.md](README.md)，历史记录/踩坑见 [STATUS.md](STATUS.md)。
+>
+> **Session 50 最新口径（优先于后文旧记录）**：规则/关键词见 [docs/rules.md](docs/rules.md)，数值唯一来源 `src/vscripts/roguelike/upgrade_values.ts`；强化共 21 个（17 常规 + 3 开局独特 + 范围处决），**每清完一波给三选一（不按等级给）**；稀有度真权重 5/3/2；每局 1 次免费重抽（之后 100 金）；每局随机 1 条环境词条（10 条）；`rogue_hud.build` 单独 net table + `rogue_client_ready` 握手（无 2s 重发）；新增 5 个机制型强化（focus/last_stand/hunter_quest/proc_mastery/crit_convert）、规则/图鉴按钮、伤害飘字。`npm test` 为纯逻辑测试。下文 §3/§5 中「升级给卡 / 每 15 秒一波 / 旧 Boss 轮换 / 选卡暂停」等旧描述已过时。
 
 ## 0. 一句话
 
@@ -11,10 +13,10 @@
 
 ## 1. 用户已确认的设计方向（不要擅自改）
 
-- 玩法：**类幸存者俯视角动作肉鸽**（自动攻击 + 波次刷怪 + 升级三选一 + 满级进化 + Boss）。**用 Dota 原生英雄经验/等级**（击杀给原生 XP，每升 1 级弹 1 次三选一强化卡；Session 7 起）。自绘顶栏只显示 波次 / 击杀 / 时间（**不要**再显示自建「等级」/XP 条——用户说看不懂让删了）。**无战争迷雾**（`SetFogOfWarDisabled(true)`，整图可见）。
+- 玩法：**类幸存者俯视角动作肉鸽**（自动攻击 + 波次刷怪 + 升级三选一 + 满级进化 + Boss）。**用 Dota 原生英雄经验/等级**（击杀给原生 XP；强化改为**每清完一波**给一次三选一，Session 9 起不再按等级给）。自绘顶栏只显示 波次 / 击杀 / 时间 / 复活（**不要**再显示自建「等级」/XP 条——用户说看不懂让删了）。**无战争迷雾**（`SetFogOfWarDisabled(true)`，整图可见）。
 - 第一版：**单人**（联机以后再说）。
 - 美术：**原生 Dota 英雄 / 单位 / 特效 / 饰品**（不引入原创模型/贴图）。
-- 成长：**数值强化 + 技能进化**（每个强化 5 级，满级触发进化）+ **Dota 原生装备商店**（Dota 原生金币；F4 打开；**右键**点装备直接购买；左键 = 加入快速购买；不暂停；重开清空装备与金币）。
+- 成长：**数值强化 + 技能进化**（多数强化 5 级，满级触发进化）+ **Dota 原生装备商店**（Dota 原生金币；F4 打开；**右键**点装备直接购买；左键 = 加入快速购买；不暂停；重开清空装备与金币）。
 - UI（用户明确要求）：**保留原生人物面板（头像/血蓝/技能）、小地图、原生物品栏、原生商店/原生金币/快速购买**；**不要自绘商店 UI，不要在顶栏显示金币/商店按钮**（曾自绘过，Session 6 已全部删掉并删除自建 gold——自建金币和真实金币对不上，用户点过名）。只隐藏原生顶栏/击杀信息等。
 - 外观（用户确认）：**狙击手用「亚达兰封锁舰传说」Tales of the Ardalan Interdictor**（不是 Odogaron；英文叫 Ardalan，用户口中的“亚特兰蒂斯/亚达兰”就是它），经 `npc_heroes_custom.txt` 的 `Creature/AttachWearables/ItemDef` 挂载，换套装要改 KV 并重启游戏。**KV 注释必须纯 ASCII**。
 - 沟通语言：**中文**。
@@ -224,8 +226,12 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - 最新未发布状态详见 STATUS.md Session 37–49；工坊上次上传是 session 36（shops.txt 版）。
 - 待验证：ability_rogue_bolt 隐藏技能追踪弹、分裂箭 PerformAttack 攻击特效（未测）；属性面板绿字问题未解决。
 
-## Session 50（只研读，不改玩法）
-- 已下载并全量解包福佑大乱斗（workshop 1983429858）：`C:\Users\84978\.dota2-workshop-mcp\reflib\items\1983429858\full\`（968 文本；793 Lua 中 468 个 XDecryptNamed 加密，325 个明文）。
-- **先读报告：[docs/studies/bless-aram-1983429858.md](docs/studies/bless-aram-1983429858.md)** —— 参考优点、与本项目对照（含具体行号）、P0–P2 建议。后续排期/改玩法前先看它。
-- 速记：736 福佑（330 主 + 406 技能强化）；405 个描述占位符；147 bless modifier；22 通用模板；22 随机事件；36 符文。可学：数据驱动、FAQ 语义、机制型构筑、重抽/品质/标签/图鉴、模块化+测试。
-- 对照发现（未修）：`rarity` 不参与权重；数值/文案三处重复；分裂箭 PerformAttack + 手动 replay 可能双触发；死代码 lastHeroLevel/freezeEnemies/药水 HUD；README/AGENTS 旧规则未更新。
+## Session 50 —— 福佑大乱斗研读 + P0–P2 实现（最新，未上传工坊）
+- 研读报告：[docs/studies/bless-aram-1983429858.md](docs/studies/bless-aram-1983429858.md)。参考全量目录 `C:\Users\84978\.dota2-workshop-mcp\reflib\items\1983429858\full\`（968 文本；793 Lua 中 468 加密、325 明文）。速记：736 福佑、405 占位符、147 bless modifier、22 通用模板、22 随机事件、36 符文。
+- **规则/数值权威**：[docs/rules.md](docs/rules.md) + `src/vscripts/roguelike/upgrade_values.ts`（数值唯一来源；`upgrades.ts` 的 `descTemplate` 用 `{占位符}` + tags）。**不要**再往 desc 里写死数字。
+- **当前强化** 21 个 = 17 常规 + 3 独特 + 范围处决；新增 `focus`（连击叠层）、`last_stand`（<40% 血条件）、`hunter_quest`（30 杀任务）、`proc_mastery`（触发类 +20%/级）、`crit_convert`（暴击率转暴伤）。稀有度权重 5/3/2（`draft.ts`）；每局 1 次免费重抽（`getRerollCost` 之后 100 金；仅 upgrade/boss 草稿）；10 条每局词条（`run_events.ts`，`modifier_rogue_omen`）。
+- **攻击上下文** `roguelike/attack_context.ts`：`runSplitArrow` 包住唯一的一次 fake `PerformAttack`；`isSplitArrow()` 防递归分裂/让「普通攻击」类跳过；`attackDamageFor(event.damage)` 让吸血/溅射/连击按真实箭伤；已删除旧的「PerformAttack + 手动 ApplyDamage + 手动 replay OnAttackLanded」中的 replay（原会双触发）。暴击在 split 上下文返回 0 不重掷。
+- **同步**：`rogue_client_ready` 握手代替 2s 重发；`rogue_hud.state` 是小表（含 omenName/omenDesc），`rogue_hud.build` 单独表只在变化时写；HUD `OnBuild` 用 signature 缓存。重抽/选择是事件 `rogue_reroll` / `rogue_pick`；飘字 `rogue_popup`；图鉴 `rogue_codex`。
+- **新文件**：`roguelike/{upgrade_values,draft,rng,run_events,attack_context}.ts`；`tests/{tsconfig.json,upgrades.test.cjs}`（`npm test` 9/9，已加 CI）；`docs/rules.md`。`doc/studies` 报告。
+- **验证**：build OK；实机截图验过 tags/重抽按钮/规则/图鉴/飘字；eval 验过 last_stand、focus 层数、crit_convert 3.8、hunter_quest 400→505、proc_mastery 100→120。seed 用 `GetSystemTimeMS()`。
+- **踩坑**：last_stand 的 stat 回调在 attach 瞬间可能拿到 `GetParent()` 非 nil 但无 `IsAlive` 方法 → `isLow()` 有存在性 guard；HUD 原来的 `if (wave===1&&kills===0) HideOffer()` 会误杀 0.5s 开的 opening 草稿 → 已删，offer 生命周期归 server；`mcp_eval` 仍要短（>约 700 字符会被丢）。

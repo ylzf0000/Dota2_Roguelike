@@ -416,10 +416,25 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 
 ---
 
-### Session 50（2026-12-19，只研读、未改玩法）—— 福佑大乱斗 1983429858 对照
+### Session 50（2026-12-19）—— 福佑大乱斗研读 + P0–P2 实现
 - 下载并全量解出参考游戏（968 个文本文件：793 个 Lua 里 468 个是 `GameRules.XDecryptNamed` 运行时解密、325 个明文；数据/本地化/UI/明文 modifier 已读）。全量目录：`C:\Users\84978\.dota2-workshop-mcp\reflib\items\1983429858\full\`（不入库）。
 - 报告：**[docs/studies/bless-aram-1983429858.md](docs/studies/bless-aram-1983429858.md)**（数据统计、做得好的地方、对本项目的逐条对照、P0–P2 路线）。
 - 关键数字：736 条福佑（330 主福佑 + 406 技能强化）；405 个描述占位符 / 2002 次使用；147 个 bless modifier；22 个通用 modifier 模板；36 条符文；22 个随机事件；138 条成就；4 语言。
 - 最值得学：①数值/文案/标签数据驱动；②先定义战斗语义（「普通攻击 / 攻击命中 / 技能命中 / 控制」FAQ + attack context 符号）；③机制型构筑（条件/叠层/任务/转化/赌注/换福佑）而不是纯数值；④重抽（有代价）+ 品质真权重 + 标签 + 图鉴；⑤按功能拆模块、测试、debug source map。
-- 读代码发现的、**尚未修**的本项目问题：`rarity` 只上色不参与权重（offerUpgrade 权重只有 unique 0.6 : 其它 1）；数值/文案写在三处（upgrades.ts desc、upgradeEffectText、modifier 回调）；分裂箭 `PerformAttack` 后又手动 replay `OnAttackLanded`，可能双触发（Session 49 已标未测）；`lastHeroLevel` 只赋值不读、`freezeEnemies` 无调用、药水 HUD Label/事件/state 字段是死代码；README/AGENTS 还写着旧规则（升级给卡、15s 一波、旧 Boss 轮换、选卡暂停）。
-- 本次只新增研读文档与日志，**未改玩法代码，未上传工坊**。
+- 读代码发现、已在同一 Session 修掉的问题：`rarity` 只上色不参与权重；数值/文案三处重复；分裂箭 `PerformAttack` + 手动 replay 双触发；`lastHeroLevel`、`freezeEnemies`、药水 HUD 事件/字段的死代码；README/AGENTS 旧规则。
+
+**P0–P2 已实现（未上传工坊）**
+- **P0 单源/规则**：新增 `src/vscripts/roguelike/upgrade_values.ts`（仅此处写数值）；`upgrades.ts` 改为 `descTemplate + {占位符}` + `tags`，`upgradeDesc(id,lvl)` 统一渲染；modifier 全部 `upgradeNumbers()` 取值。质量权重 `RARITY_WEIGHTS=[5,3,2]`（`draft.ts`）。`docs/rules.md` + HUD「规则」overlay（普通攻击 / 攻击命中 / 触发类 / 分裂箭 / 任务 / 重抽 / 品质 / 词条）；`docs/rules.md` 在游戏内精简显示。
+- **P1 攻击上下文**：`roguelike/attack_context.ts`（`runSplitArrow / isSplitArrow / attackDamageFor`）。`modifier_rogue_u_split` 现在对每支箭只调用一次 `PerformAttack(fakeAttack=true)`（触发攻击特效 + 其余 OnAttackLanded 一次），不再手动 replay；`ApplyDamage(splitDmg)` 补真实 55%+ 箭伤；上下文禁止递归分裂、只认普通攻击的「连击专注」不叠层、吸血/溅射按真实箭伤、暴击不在 split 里重新掷骰。实测：一次主攻击后 focus=1（未加层），chain.attacks 仅 +2（主目标+1 个分裂目标各一次，不是双倍），B 掉 550→512≈55%。
+- **P1 5 个机制型强化**（共 21 个：17 常规 + 3 独特 + 范围处决）：`focus` 连击专注（同目标最多 8 层，+2%/层/级，换目标/3s 清零，普通攻击 only）；`last_stand` 背水一战（<40% 血：攻速 +10/级，承伤 -(10+2×级)%）；`hunter_quest` 猎杀本能（任务 30 杀 → 攻击+30、攻速+20、回 15% 血；build 面板实时 `x/30 ✓`）；`proc_mastery` 触发专精（+20%/级，所有 proc 伤害过 `scaleProcDamage`）；`crit_convert` 暴击转化（每 1% 暴击率 +1% 暴击伤害/级，写入 crit modifier）。
+- **P1 草稿/同步**：`rogue_reroll` 事件 + HUD 重抽按钮（每局 1 次免费，`omen_destiny` 再 +1，之后 100 金；仅 upgrade/boss 草稿）；`rogue_client_ready` 握手（HUD 订阅完后一拍，server 回 state/build(true)/offer/codex）——删掉每 2s 重发 offer；`rogue_hud.build` 单独 net table，只在构筑/任务进度变化时写（state 每秒只传小字段，不再带 upgrades 数组）。
+- **P2 词条**：`roguelike/run_events.ts` 10 条（titan/glass/wind/vampire/unyielding/greed/feast/destiny/horde/eagle），开局权重随机 1 条；`modifier_rogue_omen` 参数化属性 + GameMode 处理金币/回血/免费重抽/兽潮；顶部 OmenLabel + 结算显示。
+- **P2 工程/测试**：新增 `rng.ts`（Lehmer，seed 用 `GetSystemTimeMS()`，打印 `run started seed=...`）；`draft.ts` 权重抽卡（去重、未满级池）；`npm test`（`tests/tsconfig.json` + 9 个 node 测试，全过：数值快照/文案无残留占位/无硬编码数字/权重/抽取去重/ Rng/词条/attack_context）；CI 加 `npm test`。
+- **P2 反馈/图鉴**：`entity_hurt` 按 tick 合并 hero 伤害 → `rogue_popup` → HUD 用 `Game.WorldToScreenX/Y` 飘字（暴击更大更亮）；暴击 `Hero_Sniper.HeadShot` 音效、选卡 `Hero_Sniper.TakeAim.Cast`、Boss 死 ScreenShake；结算面板显示逐条本局构筑（含任务进度）与词条；HUD「图鉴」overlay（server `buildCodex` 21 条，按 maxLevel 渲染，修了 Lv1 渲染导致 evo=0 的问题）；Esc 不需要。
+
+**验证记录（Session 50）**
+- `npm run build` OK；`npm test` 9/9 pass。
+- Dota 实机（MCP）：全新重启后 opening 0.5s 内出现且不再被 OnState 的 fresh-run `HideOffer` 误判隐藏（已删那行）；截图确认标签、重抽按钮、规则、图鉴、飘字(73)、build 列表/任务进度。
+- eval 数字：last_stand 低血 AS 1.366→1.466、incoming -12、AS +10，恢复后回 1.366；focus 连击 1→2→换目标回 1；crit lvl5 + crit_convert5 的 crit 返回 3.8（原 3.0，+40% 机会×2%）；hunter 30 杀回 15% 血（400→505）、+30 攻 +20 速；proc_mastery Lv1 把 100 变 120；horde/quota 与 omen 属性走参数。
+- 踩坑：last_stand 首次测试在 attach/detach 瞬间的 stat 回调里遇到 `GetParent()` 非 nil 但 `IsAlive` 方法为 nil → `isLow()` 已加 `IsAlive/IsNull` 存在性 guard，reapply 后无报错；HUD 旧 `if (wave===1&&kills===0) HideOffer()` 与 0.5s opening 冲突 → 删掉，offer 生命周期归 server。
+- 未做（后续）：reroll 按钮的真实鼠标点击（服务端 `OnReroll` 已 eval 测过 free→100金；按钮在截图可见）；本地历史/成就；更多敌人/英雄。**没有上传工坊**。

@@ -14,12 +14,13 @@
 - 单人游玩（当前为本地工具模式 / 自己开房测试），英雄会自动攻击攻击范围内最近的敌人。
 - 右键移动走位（配合射程/移速强化风筝怪群）。
 - 击杀敌人获得 **Dota 原生经验**（英雄正常升级）和原生金币赏金。
-- **把一波的怪全部杀光才进下一波**（每波配额 `10 + 波次×5` 只，每秒刷一批 `1+floor(wave/2)` 只）；清完自动弹出 **三选一强化卡**（普通 / 稀有 / 史诗）；**不暂停游戏**，可边打边选。
-- **开局独特三选一**（选一个）：散弹（20% 概率触发范围散弹）/ 暗杀（20% 概率触发高额暗杀伤害）/ 分裂箭（攻击同时打附近 2 个敌人）。
-- 共 12 个常规强化，每个最高 5 级，**满级触发"进化"**，获得额外效果。
+- **把一波的怪全部杀光才进下一波**（每波配额 `10 + 波次×5` 只，每秒刷一批 `1+floor(wave/2)` 只）；清完自动弹出 **三选一强化卡**（普通 / 稀有 / 史诗）；**不暂停游戏**，可边打边选。**稀有度现在真的参与权重（5 / 3 / 2）**，不再只是边框颜色；每局有 1 次免费重抽（之后 100 金）。
+- **开局独特三选一**（选一个）：散弹（20%+ 概率触发范围散弹）/ 暗杀（25%+ 概率触发高额暗杀伤害）/ 分裂箭（攻击同时打附近 2 个敌人）。
+- 共 **21 个强化**：17 个常规强化 + 3 个开局独特强化 + 1 个「范围处决」；每个最高 5 级（少数 maxLevel 1），**满级触发"进化"**，获得额外效果。新增了叠层 / 条件 / 任务 / 转化 / 触发专精五条机制型强化，见下方「机制型强化」。
 - 按 **F4** 打开 **Dota 原生装备商店**，**右键**点装备即可直接购买（原生金币、原生价格；已开启「通用商店」，野外/神秘商店的物品也能买，见下文「商店与装备」）。
-- 每 15 秒进入下一波，每 5 波出现一个 Boss（半人马可汗 / 黑暗巨魔军阀 / 极地熊怪冠军轮换）。
+- 每 5 波出现一个 Boss（6 个英雄 Boss 轮换：斧王 / 莉娜 / 帕吉 / 影魔 / 卓尔游侠 / 虚空假面；波次只在清完当前波后前进）。
 - **全图无迷雾**（`SetFogOfWarDisabled(true)`，整张地图可见）。
+- **每局环境词条**：开局随机 1 条（10 条等权池），如「泰坦之握：攻击力 +25，攻击速度 -15」「兽潮：每波敌人 +20%」「命运宠儿：额外 1 次免费重抽」，显示在顶栏下方。
 - 死亡后显示结算面板（存活时间 / 波次 / 击杀 / 英雄等级），点击 **再来一局** 重新开始（换新英雄：1 级、清空装备与金币）。
 - 屏幕保留 Dota 原生**人物面板**（狙击手头像 / 血蓝 / 技能栏）、**小地图**、**6 格物品栏**和原生金币显示；自绘顶栏只显示 **波次 / 击杀 / 时间**（原来的「等级」和 XP 条已删除）。
 - 狙击手的外观目标为 Dota 饰品套装 **亚达兰封锁舰传说**（Tales of the Ardalan Interdictor，紫色激光弹道，见下文「外观」）。
@@ -41,6 +42,18 @@
 | 连锁闪电 | 史诗 | 每 4 次攻击电击 2 个敌人（60+35/级，带闪电特效） | 电击 4 个目标，伤害 +50%（身边没有其他敌人时电击当前目标） |
 | 灼烧 | 史诗 | 攻击点燃 3 秒（16/秒/级） | 持续 5 秒，伤害 +50% |
 
+### 机制型强化（Session 50 新增）
+
+| 强化 | 稀有度 | 效果 |
+| --- | --- | --- |
+| 连击专注 `focus` | 稀有 | 连续普通攻击同一目标叠层（最多 8 层）：每层当次伤害 +2%/级；换目标或 3 秒未命中清空。分裂箭不叠层。 |
+| 背水一战 `last_stand` | 稀有 | 生命 < 40% 时：攻速 +10/级，承受伤害 -(10+2×等级)%。 |
+| 猎杀本能 `hunter_quest` | 史诗 | 任务：获得后累计击杀 30 个敌人 → 攻击 +30、攻速 +20，并回复 15% 最大生命；左侧列表实时显示进度。 |
+| 触发专精 `proc_mastery` | 史诗 | 所有触发类伤害（溅射/连锁/灼烧/散弹/暗杀/连击） +20%/级。 |
+| 暴击转化 `crit_convert` | 稀有 | 每 1% 暴击率额外 +1% 暴击伤害/级（与「致命」联动）。 |
+
+> 关键词（普通攻击 / 攻击命中 / 触发类）与所有公式见 [docs/rules.md](docs/rules.md)；游戏内左上角 **规则** 与 **图鉴** 按钮可随时查。
+
 ## 商店与装备（Dota 原生商店）
 
 - 商店就是 **Dota 原生的装备商店**：按 **F4** 打开（和平时 Dota 一样），商品、价格、tooltip、攻略都是游戏本体的内容。
@@ -48,7 +61,7 @@
 - **金币**就是 Dota 原生金币：击杀小兵 / 野怪 / Boss 按 Dota 的赏金给钱（引擎计算）。我们的自建顶栏不再显示金币——屏幕右下角那个金色数字才是真的。
 - 可买 Dota 的所有装备，**没有**自定义目录/自定义价格/「每件唯一」「最多 6 件」之类的限制；背包就是原生的 6 格 + 背包栏。
 - **通用商店**：`GameRules:SetUseUniversalShopMode(true)` → **野外商店（边路商店）/ 神秘商店的物品也都能在基地商店买到**（只要在商店范围内）。
-- 原生商店**不暂停**战斗（升级三选一仍会暂停）。
+- 原生商店与升级三选一都**不暂停**战斗。
 - **再来一局**会移除身上所有装备并把金币清零。
 - 实现要点：地图 vmap 里加了 `ent_dota_shop`（home 商店、team 2、shopkeeper 模型）；`GameMode.setupNativeShop()` 每次开局/重开调用 `SpawnDOTAShopTriggerRadiusApproximate(Vector(0,0,0), 12000)` 铺一个覆盖全场的大商店触发区 → 英雄始终"在商店范围内"，购买直接进背包。`hud.ts` 的隐藏清单放开了 `INVENTORY_SHOP`、`INVENTORY_GOLD`、`INVENTORY_QUICKBUY`、`SHOP_SUGGESTEDITEMS`、`SHOP_COMMONITEMS`。
 
@@ -56,7 +69,7 @@
 
 - **人物 UI / 小地图 / 物品栏**：`src/panorama/hud.ts` 通过 `GameUI.SetDefaultUIEnabled` 只隐藏原生顶栏、击杀信息等，保留 `ACTION_PANEL`（英雄头像/血蓝/技能）、`ACTION_MINIMAP`（小地图）、`INVENTORY_PANEL`/`INVENTORY_ITEMS`（6 格物品栏）以及原生商店/金币/快速购买的 UI。
 - **顶栏**：只显示 波次 / 击杀 / 时间 —— 原来的自绘「等级」与 XP 条（跟原生等级对不上）已删除；等级看原生英雄面板。
-- **升级**：使用 Dota 原生经验/等级。`GameMode.checkHeroLevelUp()` 每 tick 看 `hero:GetLevel()` 是否上升，升 1 级排 1 次三选一强化卡（`pendingOffers`）。`OnRestart` 用 `PlayerResource:ReplaceHeroWith(...)` 换一个新英雄（回到 1 级，清空 XP / 技能等级），并把旧英雄 `RemoveSelf()`。
+- **升级**：使用 Dota 原生经验/等级（原生人物面板）。强化**不再**按等级给——每清完一波给一次三选一（Session 9 起 `checkHeroLevelUp` 已删）。`OnRestart` 用 `PlayerResource:ReplaceHeroWith(...)` 换一个新英雄（回到 1 级，清空 XP / 技能等级），并把旧英雄 `RemoveSelf()`。
 - **小地图**：地图刚克隆模板时没有 overview，已用控制台 `dota_minimap_create` 生成 `content/materials/overviews/rogue_arena.{tga,txt,vmat}` 与 `game/resource/overviews/rogue_arena.txt`（`pos_x -8192, pos_y 8192, scale 16`）。如果小地图再次变空白，重新执行 `dota_minimap_create` 并重载地图即可。
 - **狙击手外观**：`game/scripts/npc/npc_heroes_custom.txt` 覆盖 `npc_dota_hero_sniper`，用 `Creature → AttachWearables → ItemDef` 挂上 **亚达兰封锁舰传说 / Tales of the Ardalan Interdictor** 五件套（ItemDef `14971` 武器 / `14968` 头 / `14970` 肩 / `14969` 臂 / `14972` 背）。换套装 = 改这 5 个 ItemDef（`scripts/items/items_game.txt` 里任意狙击手套装）并**重启游戏**（KV 不能热更）。**注意这个 KV 的注释必须是纯 ASCII**——带中文注释会导致整个覆盖不生效。
 - ⚠️ **已知问题（外观混穿）**：Dota 会把**玩家账号自己装备的狙击手饰品**（比如基恩巨枪 Muh Keen Gun）也套到英雄身上，和 KV 的亚达兰混穿。试过 `"DisableWearables" "1"`：玩家饰品没了，但 `AttachWearables` 也不显示（变成裸默认模型）→ 未采用；`dota_clientside_wearables 0` 与老的 CosmeticLib（靠 `dota_item_wearable` 子实体）在当前版本也无效（现在 hero 没有 wearable 子实体）。临时办法：在 Dota 的 装备/兵器库 里把狙击手的自有饰品卸下；根治方案待查。
@@ -96,8 +109,9 @@ npm run build        # 编译 TypeScript → Lua / Panorama JS
 │   ├── common/events.d.ts            # 自定义事件与 net table 的类型声明
 │   ├── panorama/hud.ts               # HUD 客户端逻辑（编译为 content/panorama/scripts/custom_game/hud.js）
 │   └── vscripts/
-│       ├── GameMode.ts               # 游戏主循环：开局/波次/Boss/经验/选卡/死亡/重开 + 原生商店触发区
-│       ├── roguelike/upgrades.ts     # 12 个强化定义
+│       ├── gamemode.ts               # 游戏主循环（接线层）：波次/Boss/选卡/重抽/词条/死亡/重开
+│       ├── roguelike/                # upgrades.ts 文案/标签 + upgrade_values.ts 数值唯一来源
+│       │                             # + draft.ts 权重抽取 + rng.ts + run_events.ts 词条 + attack_context.ts
 │       ├── modifiers/rogue_modifiers.ts  # 全部 modifier 实现
 │       ├── lib/                      # tstl-utils、dota_ts_adapter、timers
 │       └── mcp_debug.lua             # MCP DebugSDK（开发调试用，可选）
@@ -115,6 +129,9 @@ npm run build        # 编译 TypeScript → Lua / Panorama JS
 │       ├── npc_abilities_custom.txt
 │       └── npc_heroes_custom.txt     # 狙击手饰品覆盖（AttachWearables，纯 ASCII 注释！）
 ├── scripts/                          # install / launch / copy-debug 脚本
+├── tests/                            # 纯逻辑测试（npm test；编译到 tests/.build，不入库）
+├── docs/rules.md                     # 关键词/规则/数值表（游戏内「规则」同款）
+├── docs/studies/                     # 福佑大乱斗研读报告（1983429858）
 ├── docs/screenshots/                 # 截图（gameplay / upgrade-pick / shop / game-over）
 ├── STATUS.md                         # 开发进度与踩坑记录
 └── package.json
@@ -125,6 +142,7 @@ npm run build        # 编译 TypeScript → Lua / Panorama JS
 ```bash
 npm run dev          # 监听编译（panorama + vscripts）
 npm run build        # 一键编译（含把 DebugSDK 拷进 game/）
+npm test             # 纯逻辑测试：数值/文案单源、权重抽取、RNG、词条、攻击上下文
 ```
 
 - **给 AI 助手 / 接手者的完整上下文**（设计决策、环境事实、代码地图、当前数值、工作流程、踩坑记录、路线图）见 [AGENTS.md](AGENTS.md)。

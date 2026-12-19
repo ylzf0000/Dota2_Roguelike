@@ -26,11 +26,18 @@
             <Label id="TimeLabel" class="TimeLabel" text="00:00" />
         </Panel>
 
-        <!-- Server-measured real stats (includes Lua modifier bonuses the native tooltip misses) -->
+        <!-- This run's environment omen -->
+        <Label id="OmenLabel" class="OmenLabel" text="" />
 
-        <!-- Always-available quick restart button (top-right corner) -->
+        <!-- Always-available buttons (top-left) -->
         <Button id="QuickRestartButton" class="QuickRestartButton" hittest="true" onactivate="OnRestartClicked()">
             <Label text="重开" />
+        </Button>
+        <Button id="RulesButton" class="QuickRestartButton MenuButton RulesButton" onactivate="OnRulesClicked()">
+            <Label text="规则" />
+        </Button>
+        <Button id="CodexButton" class="QuickRestartButton MenuButton CodexButton" onactivate="OnCodexClicked()">
+            <Label text="图鉴" />
         </Button>
 
         <!-- Chosen upgrades list (left side, read only) -->
@@ -45,6 +52,9 @@
         <Panel id="OfferOverlay" class="OfferDock Hidden" hittest="true">
             <Label class="OfferTitle" text="选择一个强化" />
             <Panel id="OfferCards" class="OfferCards" />
+            <Button id="RerollButton" class="RerollButton" onactivate="OnRerollClicked()">
+                <Label id="RerollLabel" text="重抽" />
+            </Button>
         </Panel>
 
         <!-- Game over overlay -->
@@ -52,10 +62,36 @@
             <Panel class="GameOverFrame">
                 <Label class="GameOverTitle" text="你倒下了" />
                 <Label id="GoStatsLabel" class="GoStats" text="" />
+                <Label id="GoBuildLabel" class="GoBuild" text="" />
                 <Button id="RestartButton" class="RestartButton" onactivate="OnRestartClicked()">
                     <Label text="再来一局" />
                 </Button>
             </Panel>
         </Panel>
+
+        <!-- Rules / keyword FAQ -->
+        <Panel id="RulesOverlay" class="InfoOverlay Hidden" hittest="true">
+            <Panel class="InfoFrame RulesFrame">
+                <Label class="InfoTitle" text="规则 · 关键词" />
+                <Label id="RulesText" class="RulesText" text="" />
+                <Button class="CloseButton" onactivate="OnRulesClose()">
+                    <Label text="知道了" />
+                </Button>
+            </Panel>
+        </Panel>
+
+        <!-- Codex: every upgrade, sent by the server via rogue_codex -->
+        <Panel id="CodexOverlay" class="InfoOverlay Hidden" hittest="true">
+            <Panel class="InfoFrame CodexFrame">
+                <Label class="InfoTitle" text="强化图鉴" />
+                <Panel id="CodexList" class="CodexList" />
+                <Button class="CloseButton" onactivate="OnCodexClose()">
+                    <Label text="关闭" />
+                </Button>
+            </Panel>
+        </Panel>
+
+        <!-- Floating damage numbers -->
+        <Panel id="PopupLayer" class="PopupLayer" hittest="false" />
     </Panel>
 </root>

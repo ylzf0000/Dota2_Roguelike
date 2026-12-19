@@ -7,8 +7,9 @@
         "build": "run-p build:*",
         "build:panorama": "tsc --project src/panorama/tsconfig.json",
         "build:vscripts": "tstl --project src/vscripts/tsconfig.json",
-        "build:debug": "node scripts/copy-debug.js",
-        "dev": "run-p dev:*",
+    "build:debug": "node scripts/copy-debug.js",
+    "test": "tsc --project tests/tsconfig.json && node --test tests/upgrades.test.cjs",
+    "dev": "run-p dev:*",
         "dev:panorama": "tsc --project src/panorama/tsconfig.json --watch",
         "dev:vscripts": "tstl --project src/vscripts/tsconfig.json --watch"
     },
