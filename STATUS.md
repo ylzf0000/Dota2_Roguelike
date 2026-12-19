@@ -6,7 +6,7 @@
 ## 当前状态
 
 - **MVP 完成，MCP 自动化验证通过**（刷怪 → 自动攻击 → 升级三选一 → 选卡 → Boss → 死亡结算 → 重开）。
-- **已追加并验证**：原生人物面板/小地图/6 格物品栏；金币掉落 + 装备商店（B 键/顶栏按钮、20 件 Dota 原生装备、暂停战斗、6 格上限）；狙击手 Odogaron Armor 饰品套装。
+- **已追加并验证**：原生人物面板/小地图/6 格物品栏；**Dota 原生装备商店**（F4 打开、**右键**购买、原生金币与原生价格）；狙击手 **亚达兰封锁舰传说**（Tales of the Ardalan Interdictor）饰品套装。
 - 仓库在 `D:\Github\Dota2_Roguelike`，已推送到 GitHub：<https://github.com/ylzf0000/Dota2_Roguelike>（`main` 分支）。
 - Dota 2 Workshop MCP 的 `DOTA2_ADDON_DIR` 指向 `D:\Github\Dota2_Roguelike`；`dota_doctor` 正常。
 - 游戏当前版本可在 `dota_launch_custom_game` / `addon_launch_custom_game {map:"rogue_arena"}` 下运行（启动参数带 `-disable_stall_monitor`）。
@@ -24,11 +24,11 @@
 - [x] 死亡 → 清怪 → 结算；"再来一局"（`rogue_restart`）→ `OnRestart` 重置（清升级、RespawnHero、传送回中心、补基础 buff、清怪）。
 - [x] 工具链：MCP 接入 DSH、DebugSDK（`mcp_debug.lua`，`pcall(require,"mcp_debug")`）、`npm run build` 含 `build:debug` 拷贝、Dota tools 缓存 gitignore。
 - [x] 文档：README（玩法/强化表/商店/快速开始/结构）、AGENTS.md（工作区指令/流程/踩坑）、本文件、docs/screenshots 4 张截图（含新增 shop.jpg）。
-- [x] **人物 UI / 小地图 / 物品栏**：`hud.ts` 的隐藏清单不再隐藏 `ACTION_PANEL(3)`、`ACTION_MINIMAP(4)`、`INVENTORY_PANEL(5)`、`INVENTORY_ITEMS(7)`；仍隐藏原生顶栏/原生商店/击杀信息等。
+- [x] **人物 UI / 小地图 / 物品栏**：`hud.ts` 的隐藏清单不再隐藏 `ACTION_PANEL(3)`、`ACTION_MINIMAP(4)`、`INVENTORY_PANEL(5)`、`INVENTORY_ITEMS(7)`；还放开了原生商店相关（`INVENTORY_SHOP(6)`、`INVENTORY_QUICKBUY(8)`、`INVENTORY_GOLD(11)`、`SHOP_SUGGESTEDITEMS(12)`、`SHOP_COMMONITEMS(13)`）；仍隐藏原生顶栏/击杀信息等。
 - [x] **小地图资源**：控制台 `dota_minimap_create` 生成 `content/materials/overviews/rogue_arena.{tga,txt,vmat}`、编译产物（gitignore）、`game/resource/overviews/rogue_arena.txt`（pos_x -8192 / pos_y 8192 / scale 16）。
-- [x] **金币**：击杀获得（近战 4 / 远程 5 / gnoll 7 / Boss 30+wave*2），自建字段 `gold`，net table 同步。
-- [x] **装备商店**：`src/vscripts/roguelike/shop.ts` 20 件装备；`B` 键（addoninfo Default_Keys → `+rogue_toggle_shop` + `Game.AddCommand`）或顶栏「商店 [B]」按钮开关；`ShopOverlay` 5×4 卡牌（图标/名称/价格/描述/已购买/买不起标红）；打开时 `onTick` 暂停 + 敌人 `modifier_stunned` 600s；`rogue_buy` 服务器校验金币/重复/6 格上限后用 `CreateItem(item, undefined, hero)` + `hero:AddItem` 发装备；买不起/重复/满格拒绝并重新推送商店；`OnRestart` 移除槽位 0..8 物品并清空金币/owned/商店状态；`onHeroDeath` 关闭商店。
-- [x] **狙击手饰品**：`game/scripts/npc/npc_heroes_custom.txt` 同 key `npc_dota_hero_sniper` + `override_hero` + `Creature/AttachWearables` 挂 Odogaron Armor 五件套（ItemDef 34256~34260）；HUD 肖像/血条图标/局内模型均变化。
+- [x] **金币 = Dota 原生金币**（Session 6 起）：击杀小兵/野怪/Boss 按 Dota 赏金给钱；自建 gold 字段与顶栏金币/商店按钮已删除（顶栏曾显示的错误金币已去掉）。
+- [x] **原生装备商店**：`rogue_arena.vmap` 里加了 `ent_dota_shop`（home, team 2, shopkeeper 模型）；`GameMode.setupNativeShop()` 在 StartGame/OnRestart 时 `SpawnDOTAShopTriggerRadiusApproximate(Vector(0,0,0), 12000)` 并清理旧 trigger；**F4 打开原生商店，右键点装备直接购买**（左键 = 加入快速购买），原生价格/全部 Dota 物品；`OnRestart` 仍调 `removeAllItems`（槽位 0..8）并 `hero.SetGold(0,false)`。自定义 ShopOverlay/shop.ts/乱按B/自建 gold 已全部删除。
+- [x] **狙击手饰品**：`game/scripts/npc/npc_heroes_custom.txt` 同 key `npc_dota_hero_sniper` + `override_hero` + `Creature/AttachWearables` 挂 **Tales of the Ardalan Interdictor** 五件套（ItemDef 14971 武器 / 14968 头 / 14970 肩 / 14969 臂 / 14972 背）；**KV 注释必须纯 ASCII**（带中文注释会让整个 override 不生效）。
 
 ## 验证记录（第二轮，均在运行中的游戏里完成）
 
@@ -90,3 +90,11 @@
 ### Session 5（2026-12-19）
 - 用户要求“商店用原生 UI”。实验：启用原生商店 HUD 后 \F4\ 能打开完整原生商店（原生金币/价格/商品/tooltip 都正常），但此模板地图里**原生购买走不通**——点商品只进“快速购买”，金币不扣、背包/储藏处无物品、服务器也没有购买事件。试过运行时 home-shop trigger（\IsInRangeOfShop\ 为 true）、运行时 \ent_dota_shop\（不 precache 会断言崩游戏；precache+设血量后能存在）、单击/双击/快速购买树/“全部拿走”均不成交。判断：需要把 \ent_dota_shop\ + \	rigger_shop\ 做进 vmap（Hammer/地图编译）才能用原生商店。实验改动已回滚，仓库仍在 \05471c\（自定义商店 UI 可用）。待用户选 A（继续把原生商店做进地图）/ B（保留自定义商店）。
 - 用户把 MCP 变成自己的 fork：<https://github.com/ylzf0000/Dota2_Workshop_MCP>（fork 自 ex3lite/Dota2_Workshop_MCP）。本地 \origin\ = 用户 fork、\upstream\ = 原仓库；两处修补已提交并推送（\6979479\，Windows/Node 22 \shell:true\ + \-disable_stall_monitor\）。AGENTS §2 已记录：以后 MCP 的修改直接推 \origin main\。
+
+### Session 6（2026-12-19）
+- 用户确认：**右键能购买，跟正常游戏一样** → 原生商店购买流程通了。之前"左键点只进快速购买"是正常的：这版 Dota 商店 **左键=加入快速购买，右键=直接购买**。
+- **原生商店最终方案**：vmap 加 ent_dota_shop（home shop, team 2, shopkeeper 模型）+ GameMode.setupNativeShop() 的 12000 半径 	rigger_shop（每次开局/重开先移除旧 trigger 再生成，避免叠加）；hud 放开 6/8/11/12/13；F4 打开商店，**右键**购买（实测金币 179→124、item_branches 进槽 0）；OnRestart 清空装备（槽 0..8）与金币。
+- **删除自定义商店**：ShopOverlay（hud.xml/css/ts）、oguelike/shop.ts、shop 事件/类型、自建 gold 与顶栏金币显示、顶栏「商店 [B]」按钮、addoninfo 的 Default_Keys(B)、Game.AddCommand 商店命令。
+- **饰品**：用户确认要的是 **亚达兰封锁舰传说**（Tales of the Ardalan Interdictor）。上一轮换 KV 没生效的原因是 **注释里写了中文**（KV 解析失败 → 回退到旧外观）；改成纯 ASCII 注释后重启生效（紫色科幻装甲 / 等离子枪）。ItemDefs：14971 武器 / 14968 头 / 14970 肩 / 14969 臂 / 14972 背。
+- **验证**：addon_build OK；重启后截图：顶栏只剩 波次/击杀/等级/XP/时间（无金币、无商店按钮），右下原生金币；英雄模型 = Ardalan；F4 原生商店；右键买铁树枝干成功；OnRestart 后 gold=0、物品清空、in0=true、trig=1。
+- 更新 docs 截图（gameplay/shop/upgrade-pick）与 README/AGENTS/STATUS。

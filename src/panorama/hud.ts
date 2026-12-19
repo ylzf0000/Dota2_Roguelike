@@ -5,7 +5,8 @@ $.Msg("Roguelike HUD loaded");
 // DotaDefaultUIElement_t numeric values (kept literal so the script needs no enum globals).
 // The native hero panel (portrait / abilities / hp-mana), minimap and inventory
 // stay visible on purpose: they give the player the character UI, minimap and
-// the bought equipment slots. Only the non-roguelike native chrome is hidden.
+// the equipment slots. The native Dota shop (F4) / quickbuy / native gold are
+// visible too — the shop is the vanilla Dota shop with Dota's own prices.
 const NATIVE_UI_ELEMENTS_TO_HIDE = [
     0,  // TOP_TIMEOFDAY
     1,  // TOP_HEROES
@@ -13,14 +14,14 @@ const NATIVE_UI_ELEMENTS_TO_HIDE = [
     // 3 ACTION_PANEL        -> visible (hero portrait, abilities, HP/MP)
     // 4 ACTION_MINIMAP      -> visible (minimap)
     // 5 INVENTORY_PANEL     -> visible (equipment panel)
-    6,  // INVENTORY_SHOP (we use our own shop overlay)
+    // 6 INVENTORY_SHOP      -> visible (native shop button / opens the shop)
     // 7 INVENTORY_ITEMS     -> visible (6 item slots)
-    8,  // INVENTORY_QUICKBUY
+    // 8 INVENTORY_QUICKBUY  -> visible (native shop quickbuy list)
     9,  // INVENTORY_COURIER
     10, // INVENTORY_PROTECT
-    11, // INVENTORY_GOLD (our own gold is in the custom top bar)
-    12, // SHOP_SUGGESTEDITEMS
-    13, // SHOP_COMMONITEMS
+    // 11 INVENTORY_GOLD     -> visible (native gold, real currency)
+    // 12 SHOP_SUGGESTEDITEMS -> visible (native shop)
+    // 13 SHOP_COMMONITEMS   -> visible (native shop)
     18, // TOP_MENU_BUTTONS
     19, // TOP_BAR_BACKGROUND
     20, // TOP_BAR_RADIANT_TEAM
@@ -112,13 +113,6 @@ function OnState(state: RogueHudState): void {
     ($("#KillsLabel") as LabelPanel).text = "" + state.kills;
     ($("#LevelLabel") as LabelPanel).text = "" + state.level;
     ($("#TimeLabel") as LabelPanel).text = formatTime(state.time ?? 0);
-
-    const gold = state.gold ?? 0;
-    ($("#GoldLabel") as LabelPanel).text = "" + gold;
-    if (gold !== shopGold) {
-        shopGold = gold;
-        if (shopOpen) RenderShop();
-    }
 
     const need = Math.max(1, state.xpNeed ?? 1);
     const pct = Math.max(0, Math.min(100, ((state.xp ?? 0) / need) * 100));
@@ -234,98 +228,6 @@ function OnRestartClicked(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Shop
-// ---------------------------------------------------------------------------
-
-let shopOpen = false;
-let shopGold = 0;
-let shopItems: RogueShopItem[] = [];
-
-function ToggleShop(): void {
-    GameEvents.SendCustomGameEventToServer("rogue_shop_toggle", {});
-}
-
-function OnShopClicked(): void {
-    ToggleShop();
-}
-
-function OnShopCloseClicked(): void {
-    ToggleShop();
-}
-
-function BuyShopItem(id: string): void {
-    if (!shopOpen) return;
-    GameEvents.SendCustomGameEventToServer("rogue_buy", { id });
-}
-
-function RenderShop(): void {
-    const container = $("#ShopItems") as Panel;
-    if (!container) return;
-    container.RemoveAndDeleteChildren();
-
-    for (const item of shopItems) {
-        const owned = item.owned === 1;
-        const card = $.CreatePanel("Panel", container, "ShopCard_" + item.id) as Panel;
-        card.AddClass("ShopCard");
-        card.SetHasClass("Owned", owned);
-        card.SetHasClass("CantAfford", !owned && shopGold < item.price);
-
-        const top = $.CreatePanel("Panel", card, "") as Panel;
-        top.AddClass("ShopCardTop");
-
-        const icon = $.CreatePanel("Image", top, "") as ImagePanel;
-        icon.AddClass("ShopItemIcon");
-        icon.SetImage("file://{images}/items/" + item.icon + ".png");
-
-        const head = $.CreatePanel("Panel", top, "") as Panel;
-        head.AddClass("ShopCardHead");
-
-        const name = $.CreatePanel("Label", head, "") as LabelPanel;
-        name.AddClass("ShopItemName");
-        name.text = item.name;
-
-        const price = $.CreatePanel("Label", head, "") as LabelPanel;
-        price.AddClass("ShopItemPrice");
-        price.text = owned ? "已购买" : item.price + " 金";
-
-        const desc = $.CreatePanel("Label", card, "") as LabelPanel;
-        desc.AddClass("ShopItemDesc");
-        desc.text = item.desc;
-
-        const id = item.id;
-        card.SetPanelEvent("onactivate", () => BuyShopItem(id));
-    }
-
-    const goldLabel = $("#ShopGoldLabel") as LabelPanel;
-    if (goldLabel) goldLabel.text = "金币 " + shopGold;
-}
-
-function OnShopUpdate(data: NetworkedData<RogueShopUpdateEvent>): void {
-    if (!data) return;
-    shopOpen = data.open === 1;
-    shopGold = data.gold ?? 0;
-    shopItems = toArray(
-        data.items as unknown as Record<number, NetworkedData<RogueShopItem>>,
-    ) as unknown as RogueShopItem[];
-
-    const overlay = $("#ShopOverlay") as Panel;
-    if (overlay) overlay.SetHasClass("Hidden", !shopOpen);
-    const goldLabel = $("#ShopGoldLabel") as LabelPanel;
-    if (goldLabel) goldLabel.text = "金币 " + shopGold;
-    if (shopOpen) RenderShop();
-}
-
-// B key toggles the shop (bound through Default_Keys in addoninfo.txt).
-Game.AddCommand("+rogue_toggle_shop", () => {
-    ToggleShop();
-}, "", 0);
-// The engine also fires the release half of the keybind ("-command"); register a
-// no-op so it does not log "Unknown command '-rogue_toggle_shop'".
-Game.AddCommand("-rogue_toggle_shop", () => {
-    // nothing on key release
-}, "", 0);
-
-// ---------------------------------------------------------------------------
 // Subscriptions
 // ---------------------------------------------------------------------------
 
@@ -346,8 +248,4 @@ GameEvents.Subscribe("rogue_offer", data => {
 
 GameEvents.Subscribe("rogue_offer_clear", () => {
     HideOffer();
-});
-
-GameEvents.Subscribe("rogue_shop_update", data => {
-    OnShopUpdate(data);
 });

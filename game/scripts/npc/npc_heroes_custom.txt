@@ -4,12 +4,17 @@
 // "npc_dota_hero_sniper" (GameMode.ts HERO_NAME). Every field that is not
 // listed here keeps the base Sniper values.
 //
-// Current look: "Odogaron Armor" (Monster Hunter collaboration set)
-//   ItemDef 34256 = Garon Rifle        (weapon)
-//   ItemDef 34257 = Odogaron Vambraces  (arms)
-//   ItemDef 34258 = Odogaron Mail       (shoulder)
-//   ItemDef 34259 = Odogaron Helm       (head)
-//   ItemDef 34260 = Odogaron Cape       (back)
+// Current look: "Tales of the Ardalan Interdictor" (Ardalan = ya-da-lan; the
+// purple sci-fi set with the plasma rifle / purple laser projectile)
+//   ItemDef 14971 = Weapon of the Ardalan Interdictor   (weapon)
+//   ItemDef 14968 = Helm of the Ardalan Interdictor     (head)
+//   ItemDef 14970 = Colar of the Ardalan Interdictor    (shoulder)
+//   ItemDef 14969 = Bracers of the Ardalan Interdictor  (arms)
+//   ItemDef 14972 = Pack of the Ardalan Interdictor     (back)
+// This set also changes Sniper's attack projectile / Shrapnel / Assassinate FX.
+//
+// NOTE: keep the comments ASCII-only. Non-ASCII characters in this KV made the
+// game fail to apply the override (Sniper silently fell back to the last look).
 //
 // To switch sets, replace the ItemDef numbers below with another Sniper set's
 // parts (any set from scripts/items/items_game.txt bundled in the Dota VPK),
@@ -26,23 +31,23 @@
 			{
 				"0"
 				{
-					"ItemDef"		"34256"
+					"ItemDef"		"14971"
 				}
 				"1"
 				{
-					"ItemDef"		"34257"
+					"ItemDef"		"14968"
 				}
 				"2"
 				{
-					"ItemDef"		"34258"
+					"ItemDef"		"14970"
 				}
 				"3"
 				{
-					"ItemDef"		"34259"
+					"ItemDef"		"14969"
 				}
 				"4"
 				{
-					"ItemDef"		"34260"
+					"ItemDef"		"14972"
 				}
 			}
 		}

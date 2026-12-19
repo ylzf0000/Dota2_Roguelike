@@ -6,13 +6,4 @@
 	{
 		"MaxPlayers"                                "10"
 	}
-	"Default_Keys"
-	{
-		"01"
-		{
-			"Key"       "B"
-			"Command"   "+rogue_toggle_shop"
-			"Name"      "打开/关闭商店"
-		}
-	}
 }

@@ -1,4 +1,4 @@
-﻿# Dota 2 Roguelike（类幸存者动作肉鸽）
+# Dota 2 Roguelike（类幸存者动作肉鸽）
 
 一个基于 **Dota 2 Workshop Tools**（TypeScript → Lua / Panorama UI）的自定义游戏：自动攻击、波次刷怪、升级三选一、满级进化、装备商店、每 5 波 Boss、死亡重开。
 
@@ -13,13 +13,13 @@
 
 - 单人游玩（当前为本地工具模式 / 自己开房测试），英雄会自动攻击攻击范围内最近的敌人。
 - 右键移动走位（配合射程/移速强化风筝怪群）。
-- 击杀敌人获得经验和**金币**；升级时弹出 **三选一强化卡**（普通 / 稀有 / 史诗），点击卡牌选择。
+- 击杀敌人获得经验（同时有 Dota 原生金币赏金）；升级时弹出 **三选一强化卡**（普通 / 稀有 / 史诗），点击卡牌选择。
 - 共 12 个强化，每个最高 5 级，**满级触发"进化"**，获得额外效果。
-- 按 **B**（或点顶栏「商店 [B]」）打开**装备商店**：战斗暂停，用金币购买 Dota 原生装备（最多 6 件，重开清空）。
+- 按 **F4** 打开 **Dota 原生装备商店**，**右键**点装备即可直接购买（原生金币、原生价格，见下文「商店与装备」）。
 - 每 15 秒进入下一波，每 5 波出现一个 Boss（半人马可汗 / 黑暗巨魔军阀 / 极地熊怪冠军轮换）。
-- 死亡后显示结算面板（存活时间 / 波次 / 击杀 / 等级），点击 **再来一局** 重新开始。
-- 屏幕保留 Dota 原生**人物面板**（狙击手头像 / 血蓝 / 技能栏）、**小地图**和**6 格物品栏**。
-- 狙击手的外观换成了 Dota 饰品套装 **Odogaron Armor**（Monster Hunter 联动，见下文「外观」）。
+- 死亡后显示结算面板（存活时间 / 波次 / 击杀 / 等级），点击 **再来一局** 重新开始（清空装备与金币）。
+- 屏幕保留 Dota 原生**人物面板**（狙击手头像 / 血蓝 / 技能栏）、**小地图**、**6 格物品栏**和原生金币显示。
+- 狙击手的外观换成了 Dota 饰品套装 **亚达兰封锁舰传说**（Tales of the Ardalan Interdictor，紫色激光弹道，见下文「外观」）。
 
 ## 强化一览
 
@@ -38,42 +38,21 @@
 | 连锁闪电 | 史诗 | 每 4 次攻击电击 2 个敌人（60+35/级） | 电击 4 个目标，伤害 +50% |
 | 灼烧 | 史诗 | 攻击点燃 3 秒（16/秒/级） | 持续 5 秒，伤害 +50% |
 
-## 商店与装备
+## 商店与装备（Dota 原生商店）
 
-- **金币来源**（击杀时获得，仅英雄击杀）：近战小兵 +4、远程小兵 +5、gnoll 刺客 +7、Boss +30+波次×2。
-- 按 **B** 或点顶栏「商店 [B]」开关商店；**商店/选卡打开时战斗暂停**（刷怪、计时、敌人动作都停）。
-- 每件装备只能买一次，最多装备 **6 件**（主物品栏 6 格）；金币不足/重复/格满会被服务器拒绝。
-- 装备是 Dota 原生道具（`item_*`），属性与特效由引擎生效：力量/敏捷/智力、攻击力、攻速、移速、生命回复、吸血、暴击、攻击距离、闪电链等。
-- **再来一局会清空金币和所有装备**。
-
-| 装备 | 价格 | 效果 |
-| --- | --- | --- |
-| 铁树枝干 | 15 | 全属性 +1 |
-| 力量手套 | 25 | 力量 +3 |
-| 敏捷便鞋 | 25 | 敏捷 +3 |
-| 头环 | 30 | 全属性 +2 |
-| 速度之靴 | 30 | 移动速度 +45 |
-| 加速手套 | 35 | 攻击速度 +20 |
-| 攻击之爪 | 35 | 攻击力 +9 |
-| 治疗指环 | 60 | 生命回复 +4.5/秒 |
-| 欢欣之刃 | 70 | 敏捷 +10 |
-| 食人魔之斧 | 70 | 力量 +10 |
-| 阔剑 | 75 | 攻击力 +15 |
-| 吸血面具 | 80 | 攻击吸血 18% |
-| 魔龙枪 | 130 | 敏捷 +15、力量 +10、攻击距离 +130 |
-| 水晶剑 | 150 | 攻击力 +32，30% 几率 160% 暴击 |
-| 漩涡 | 160 | 攻击力 +25、攻速 +25，25% 几率闪电链 |
-| 振奋宝石 | 160 | 攻击速度 +60 |
-| 恶魔刀锋 | 190 | 攻击力 +40 |
-| 金箍棒 | 240 | 攻击力 +55、攻速 +50，攻击不会落空 |
-| 蝴蝶 | 260 | 敏捷 +30、攻速 +30、攻击力 +30、闪避 30% |
-| 代达罗斯之殇 | 280 | 攻击力 +88，30% 几率 225% 暴击 |
+- 商店就是 **Dota 原生的装备商店**：按 **F4** 打开（和平时 Dota 一样），商品、价格、tooltip、攻略都是游戏本体的内容。
+- **购买**：在商店里 **右键**点装备图标即可直接购买（和正常游戏一样；左键是加进快速购买）。
+- **金币**就是 Dota 原生金币：击杀小兵 / 野怪 / Boss 按 Dota 的赏金给钱（引擎计算）。我们的自建顶栏不再显示金币——屏幕右下角那个金色数字才是真的。
+- 可买 Dota 的所有装备，**没有**自定义目录/自定义价格/「每件唯一」「最多 6 件」之类的限制；背包就是原生的 6 格 + 背包栏。
+- 原生商店**不暂停**战斗（升级三选一仍会暂停）。
+- **再来一局**会移除身上所有装备并把金币清零。
+- 实现要点：地图 vmap 里加了 `ent_dota_shop`（home 商店、team 2、shopkeeper 模型）；`GameMode.setupNativeShop()` 每次开局/重开调用 `SpawnDOTAShopTriggerRadiusApproximate(Vector(0,0,0), 12000)` 铺一个覆盖全场的大商店触发区 → 英雄始终"在商店范围内"，购买直接进背包。`hud.ts` 的隐藏清单放开了 `INVENTORY_SHOP`、`INVENTORY_GOLD`、`INVENTORY_QUICKBUY`、`SHOP_SUGGESTEDITEMS`、`SHOP_COMMONITEMS`。
 
 ## 人物 UI、小地图与外观
 
-- **人物 UI / 小地图 / 物品栏**：`src/panorama/hud.ts` 通过 `GameUI.SetDefaultUIEnabled` 只隐藏原生顶栏、原生商店、击杀信息等，保留 `ACTION_PANEL`（英雄头像/血蓝/技能）、`ACTION_MINIMAP`（小地图）、`INVENTORY_PANEL`/`INVENTORY_ITEMS`（6 格物品栏）。
+- **人物 UI / 小地图 / 物品栏**：`src/panorama/hud.ts` 通过 `GameUI.SetDefaultUIEnabled` 只隐藏原生顶栏、击杀信息等，保留 `ACTION_PANEL`（英雄头像/血蓝/技能）、`ACTION_MINIMAP`（小地图）、`INVENTORY_PANEL`/`INVENTORY_ITEMS`（6 格物品栏）以及原生商店/金币/快速购买的 UI。
 - **小地图**：地图刚克隆模板时没有 overview，已用控制台 `dota_minimap_create` 生成 `content/materials/overviews/rogue_arena.{tga,txt,vmat}` 与 `game/resource/overviews/rogue_arena.txt`（`pos_x -8192, pos_y 8192, scale 16`）。如果小地图再次变空白，重新执行 `dota_minimap_create` 并重载地图即可。
-- **狙击手外观**：`game/scripts/npc/npc_heroes_custom.txt` 覆盖 `npc_dota_hero_sniper`，用 `Creature → AttachWearables → ItemDef` 挂上 **Odogaron Armor** 五件套（ItemDef `34256/34257/34258/34259/34260`：Garon Rifle / 臂 / 肩 / 头 / 背）。换套装 = 改这 5 个 ItemDef（`scripts/items/items_game.txt` 里任意狙击手套装）并**重启游戏**（KV 不能热更）。当前套装来自 2025 年 Monster Hunter 联动，模型全部在 Dota 本体 VPK 里，不引入自定义模型。
+- **狙击手外观**：`game/scripts/npc/npc_heroes_custom.txt` 覆盖 `npc_dota_hero_sniper`，用 `Creature → AttachWearables → ItemDef` 挂上 **亚达兰封锁舰传说 / Tales of the Ardalan Interdictor** 五件套（ItemDef `14971` 武器 / `14968` 头 / `14970` 肩 / `14969` 臂 / `14972` 背）。换套装 = 改这 5 个 ItemDef（`scripts/items/items_game.txt` 里任意狙击手套装）并**重启游戏**（KV 不能热更）。**注意这个 KV 的注释必须是纯 ASCII**——带中文注释会导致整个覆盖不生效（狙击手悄悄变回旧外观）。
 
 ## 环境要求
 
@@ -107,28 +86,27 @@ npm run build        # 编译 TypeScript → Lua / Panorama JS
 
 ```
 ├── src/
-│   ├── common/events.d.ts            # 自定义事件与 net table 的类型声明（含商店事件/金币/shopOpen）
+│   ├── common/events.d.ts            # 自定义事件与 net table 的类型声明
 │   ├── panorama/hud.ts               # HUD 客户端逻辑（编译为 content/panorama/scripts/custom_game/hud.js）
 │   └── vscripts/
-│       ├── GameMode.ts               # 游戏主循环：开局/波次/Boss/经验/金币/选卡/商店/死亡/重开
+│       ├── GameMode.ts               # 游戏主循环：开局/波次/Boss/经验/选卡/死亡/重开 + 原生商店触发区
 │       ├── roguelike/upgrades.ts     # 12 个强化定义
-│       ├── roguelike/shop.ts         # 20 件商店装备目录与价格
 │       ├── modifiers/rogue_modifiers.ts  # 全部 modifier 实现
 │       ├── lib/                      # tstl-utils、dota_ts_adapter、timers
 │       └── mcp_debug.lua             # MCP DebugSDK（开发调试用，可选）
 ├── content/panorama/
-│   ├── layout/custom_game/hud.xml    # HUD 布局（顶栏/金币/商店按钮/选卡/商店/结算）
+│   ├── layout/custom_game/hud.xml    # HUD 布局（顶栏/选卡/结算）
 │   ├── styles/custom_game/hud.css    # HUD 样式
 │   └── scripts/custom_game/          # 编译产物（.gitignore 忽略）
-├── content/maps/rogue_arena.vmap     # 地图源文件（编译 .vpk 不入库）
+├── content/maps/rogue_arena.vmap     # 地图源文件（编译 .vpk 不入库；含 ent_dota_shop 原生商店实体）
 ├── content/materials/overviews/      # 小地图源素材（dota_minimap_create 生成）
 ├── game/
-│   ├── addoninfo.txt                 # 地图登记（rogue_arena）+ B 键默认绑定 Default_Keys
+│   ├── addoninfo.txt                 # 地图登记（rogue_arena）
 │   ├── resource/overviews/rogue_arena.txt  # 小地图坐标/缩放
 │   ├── scripts/custom_net_tables.txt # 声明 rogue_hud net table
 │   └── scripts/npc/
 │       ├── npc_abilities_custom.txt
-│       └── npc_heroes_custom.txt     # 狙击手饰品覆盖（AttachWearables）
+│       └── npc_heroes_custom.txt     # 狙击手饰品覆盖（AttachWearables，纯 ASCII 注释！）
 ├── scripts/                          # install / launch / copy-debug 脚本
 ├── docs/screenshots/                 # 截图（gameplay / upgrade-pick / shop / game-over）
 ├── STATUS.md                         # 开发进度与踩坑记录
@@ -160,8 +138,8 @@ npm run build        # 一键编译（含把 DebugSDK 拷进 game/）
 ## 状态与路线图
 
 - **MVP 已完成**并通过 MCP 自动化验证（刷怪 → 自动攻击 → 升级 → 选卡 → Boss → 死亡结算 → 重开），详见 [STATUS.md](STATUS.md)。
-- **已追加**：原生人物 HUD / 小地图 / 物品栏、装备商店（金币掉落、20 件装备、B 键开关、暂停战斗、6 格上限）、狙击手饰品套装（Odogaron Armor）。
-- 后续可做：主动技能 / 冲刺、遗物构筑、更多敌人类型与强化、音效、存档与解锁、商店扩展（出售/合成）、饰品套装切换、联机合作。
+- **已追加**：原生人物 HUD / 小地图 / 物品栏、**Dota 原生装备商店**（F4 打开、右键购买、原生金币与价格）、狙击手饰品套装 **亚达兰封锁舰传说**（Ardalan Interdictor）。
+- 后续可做：主动技能 / 冲刺、遗物构筑、更多敌人类型与强化、音效、存档与解锁、饰品套装切换、联机合作。
 
 ## 致谢与许可
 
