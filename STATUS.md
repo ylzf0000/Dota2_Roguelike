@@ -239,3 +239,10 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
   - 注意：tools 用 -addon dota_roguelike 同时挂本地 + 工坊同名 addon 时，会出现 started=false / hero=nil 的怪状态（测试干扰，不是玩家路径）。
 - 仍需：让用户从 Steam 重启 Dota → 游廊 v2 确认。看到 BOOT ok=1（小字在顶部中间）即成功；之后可清掉 BOOT 诊断（去掉 manual pcall 包装 + BootLabel）。
 - 目前 game/scripts/vscripts/addon_game_mode.lua 是**手工 pcall 包装**（build 会覆盖）。
+
+### Session 26（2026-12-19 16:51，游廊版确认可玩 → 清理诊断并上传干净版）
+- 用户截图：波次24 / 击杀1647 / 05:06 / 等级30 / 已选强化面板 / BOOT ok=1 → **游廊版正常玩了**。
+- 清理：移除 #BootLabel（hud.xml）、hud.ts 的 boot 监听/初始读取、.BootLabel CSS；重新 npm run build（会覆盖手工 pcall 包装，addon_game_mode.lua 变回 TSTL 直出的版本，带 require("safe_debug")、无 sourcemap 调用）→ **addon_compile_content**（hud.vxml_c/vjs_c/vcss_c 重新编译，去掉 BOOT）→ 上传成功（staging 16:51:08, 4312986 字节；开包确认：27 个文件、safe_debug.lua 在、vxml_c 无 BOOT、vjs_c 无 boot、addon_game_mode.lua 无 pcall wrapper & 无 SourceMapTraceBack）。
+- 验证干净版（本地 addon 改名 + tools 无 -addon + 控制台 launch 3858675797）→ eval: started=true, hero=npc_dota_hero_sniper, state=10, wave1, k=6, offering=true ✓
+- 已把 Steam 启动项恢复成原来的 -perfectworld（去掉 -condebug，Steam 重启生效）；本地 addon 目录名恢复。
+- 已完成，无需再改。以后改 Panorama 记得 ddon_compile_content；上传对话框要选 preview.png；游廊无 debug 库（已用 safe_debug 兜底）。
