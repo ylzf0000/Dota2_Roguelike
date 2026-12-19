@@ -370,6 +370,27 @@ function abilityScaledValue(hero: CDOTA_BaseNPC_Hero, abilityName: string, key: 
     return ability.GetLevelSpecialValueFor(key, 1) * 0.5;
 }
 
+/** 从 from 向 to 打一道「暗杀」弹道（暗杀技能自己的那一整套粒子）。范围处决的每个目标都会各来一发。 */
+export function fxAssassinateBeam(from: Vector, to: Vector): void {
+    const fromPt = Vector(from.x, from.y, from.z + 80);
+    const toPt = Vector(to.x, to.y, to.z + 60);
+    for (const pName of [
+        "particles/units/heroes/hero_sniper/sniper_assassinate.vpcf",
+        "particles/units/heroes/hero_sniper/sniper_assassinate_line_b.vpcf",
+        "particles/units/heroes/hero_sniper/sniper_assassinate_line_c.vpcf",
+        "particles/units/heroes/hero_sniper/sniper_assassinate_light.vpcf",
+        "particles/units/heroes/hero_sniper/sniper_assassinate_glow.vpcf",
+    ]) {
+        const fx = ParticleManager.CreateParticle(pName, ParticleAttachment.WORLDORIGIN, undefined);
+        ParticleManager.SetParticleControl(fx, 0, fromPt);
+        ParticleManager.SetParticleControl(fx, 1, toPt);
+        Timers.CreateTimer(1.6, () => {
+            ParticleManager.DestroyParticle(fx, false);
+            ParticleManager.ReleaseParticleIndex(fx);
+        });
+    }
+}
+
 @registerModifier()
 export class modifier_rogue_u_shrapnel extends BaseModifier {
     IsHidden(): boolean { return true; }
@@ -540,18 +561,10 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
             );
             for (const other of area) {
                 if (!other || other.IsNull() || other === target || !other.IsAlive()) continue;
+                // 给范围内每个敌人各打一发暗杀弹道（从狙击手 → 该敌人）。
+                fxAssassinateBeam(parent.GetAbsOrigin(), other.GetAbsOrigin());
                 ApplyDamage({ victim: other, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
             }
-            const blast = ParticleManager.CreateParticle(
-                "particles/units/heroes/hero_sniper/sniper_shrapnel.vpcf",
-                ParticleAttachment.WORLDORIGIN,
-                undefined,
-            );
-            ParticleManager.SetParticleControl(blast, 0, pos);
-            Timers.CreateTimer(1.2, () => {
-                ParticleManager.DestroyParticle(blast, false);
-                ParticleManager.ReleaseParticleIndex(blast);
-            });
         }
         print(`[roguelike] proc assassinate dmg=${dmg}`);
     }

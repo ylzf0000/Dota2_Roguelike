@@ -1,7 +1,7 @@
 import { reloadable } from "./lib/tstl-utils";
 import { UPGRADES, UpgradeDef, findUpgrade, upgradeEffectText } from "./roguelike/upgrades";
 // Side-effect import: registers every modifier with LinkLuaModifier.
-import "./modifiers/rogue_modifiers";
+import { fxAssassinateBeam } from "./modifiers/rogue_modifiers";
 
 declare function type(this: void, value: unknown): string;
 
@@ -801,18 +801,10 @@ export class GameMode {
         );
         for (const enemy of enemies) {
             if (!enemy || enemy.IsNull() || enemy === victim || !enemy.IsAlive()) continue;
+            // 给范围内每个敌人各打一发暗杀弹道（从英雄 → 该敌人）。
+            fxAssassinateBeam(hero.GetAbsOrigin(), enemy.GetAbsOrigin());
             ApplyDamage({ victim: enemy, attacker: hero, damage: event.damage, damage_type: DamageTypes.MAGICAL });
         }
-        const blast = ParticleManager.CreateParticle(
-            "particles/units/heroes/hero_sniper/sniper_shrapnel.vpcf",
-            ParticleAttachment.WORLDORIGIN,
-            undefined,
-        );
-        ParticleManager.SetParticleControl(blast, 0, pos);
-        Timers.CreateTimer(1.2, () => {
-            ParticleManager.DestroyParticle(blast, false);
-            ParticleManager.ReleaseParticleIndex(blast);
-        });
         print(`[roguelike] assassinate AOE dmg=${event.damage}`);
     }
 
