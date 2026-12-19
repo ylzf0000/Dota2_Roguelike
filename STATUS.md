@@ -321,3 +321,8 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 改：RogueHudState 新增 atkSpd = round(GetAttackSpeed(false)*100)、moveSpd = round(GetMoveSpeedModifier(GetBaseMoveSpeed(), false))（server 每 tick publishState）；hud.xml 顶部加 #StatsLabel（margin-top 86, 居中, 字体17 绿色 #7bff9d）；hud.ts OnState 文本 攻速 {atkSpd} · 移速 {moveSpd}（含强化加成）；CSS .StatsLabel。
 - 这就是「绿字」显示：数值是服务器实测含 modifier 的正确值。
 - 上传：18:36:20 staging 4363929；提交后进度窗一直「正在提交至创意工坊」，等了几十秒还没出成功窗（API time 18:37 已有变化 size 4363201 → 应已生效）。下次确认。
+
+### Session 36（2026-12-19 18:5x，药水回原生商店：scripts/shops.txt —— 照抄福佑大乱斗机制）
+- 用户指出「福佑大乱斗能商店卖自定义物品」。查其 VPK：有 scripts/shops.txt（dota_shops 全店清单，在其 consumables 里加了 item_bless_box_1/2/3 等自定义物品）→ 这才是让自定义物品出现在原生商店的方法（不是 ItemPurchasable）。
+- 用 node vpk 读官方 pak01_dir.vpk 的 scripts/shops.txt（13896 字，608 行）→ 在 consumables 的 item_aghanims_shard 行后插入 item_rogue_potion_str/agi/int 三行 → 写 game/scripts/shops.txt（13394 bytes）。已删 HUD 的 PotionShop 面板（hud.xml 里的块）。tickPotions 仍会自动喝掉背包里的药水并做价格递增（额外扣 bought*25）。
+- 上传成功（成功窗已点掉）。（#1 属性栏绿字仍未解决——已改过一次 HUD 绿字行被用户否决。）

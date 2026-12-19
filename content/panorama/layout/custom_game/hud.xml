@@ -40,20 +40,6 @@
             <Panel id="BuildList" class="BuildList" />
         </Panel>
 
-        <!-- Attribute potion shop (native shop doesn't list custom items) -->
-        <Panel id="PotionShop" class="PotionShop" hittest="true">
-            <Label class="PotionTitle" text="属性药水（永久 +2）" />
-            <Button id="PotionStrBtn" class="PotionBtn" onactivate="OnPotionClicked('str')">
-                <Label id="PotionStrLabel" text="力量药水 200金" />
-            </Button>
-            <Button id="PotionAgiBtn" class="PotionBtn" onactivate="OnPotionClicked('agi')">
-                <Label id="PotionAgiLabel" text="敏捷药水 200金" />
-            </Button>
-            <Button id="PotionIntBtn" class="PotionBtn" onactivate="OnPotionClicked('int')">
-                <Label id="PotionIntLabel" text="智力药水 200金" />
-            </Button>
-        </Panel>
-
         <Label id="BannerLabel" class="BannerLabel" text="" />
 
         <!-- Upgrade offer: right-side dock, NOT a full-screen modal, game does not pause -->
