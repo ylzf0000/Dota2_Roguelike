@@ -241,3 +241,6 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - 根因：暗杀那批粒子（line/line_b/line_c/light/glow/startpoint*/rings）读 CP3/CP9，不是 CP0/CP1，我们只设了 0/1 → 全部塌到默认点 = 亮光点；endpoint 是黄色 flare 也像光点。
 - 20:25 已随 1.0.4 上传（Workshop Manager Re-Upload，changelog 记此次修复）。
 - 修：`fxAssassinateBeam` 只保留 CP1 的 `sniper_assassinate_impact_sparks` + `sniper_assassinate_impact_blood`（SetParticleControl 1=toPt, WORLDORIGIN）并 0.45s 销毁；u_assassinate 里重复的整套 VFX block 删除，统一调 fxAssassinateBeam；Precache 删旧粒子；追踪弹/sound/ScreenShake 保留。**不要**再手动 CreateParticle 那些需要 CP3/CP9 的暗杀粒子。
+
+## Session 52（2026-12-20，更换封面）
+- docs/workshop/preview.png 已换成用户提供的新插画（1598x900，无文字主视觉）；已通过 Workshop Manager Re-Upload 更新 3858675797（publish_data 14:22:38，addonversion 1.0.5）；changelog=「更新封面…」。标题/描述未动。上传封面同样要重新选 preview.png。

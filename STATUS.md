@@ -449,3 +449,9 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 修：只保留 vpcf 确认读 CP1 的 sniper_assassinate_impact_sparks + sniper_assassinate_impact_blood；`fxAssassinateBeam(from,to)` 只设 CP1=toPt；删掉 sniper_assassinate / line* / light / glow / startpoint* / rings / endpoint 的手动生成；u_assassinate 的重复 VFX block 删除并改调 fxAssassinateBeam；Precache 同步删旧粒子（保留 impact_blood）。可见弹道仍由 fireAssassinateBolt 的 sniper_base_attack.vpcf 追踪弹 + 原声效 + ScreenShake 提供。
 - 验证：build OK；实机对 dummy 连续 20 次普攻触发 5 次 proc，console 5 条 proc assassinate 无报错。截图时镜头没跟英雄、未逐帧确认命中瞬间；但所有会塌缩的粒子已删。
 - **20:25 已再次上传**（用户反馈后）：Workshop 3858675797 Re-Upload，changelog 说明光点根因与修复，addonversion 1.0.4；本地 publish_data 20:25:13，Steam API time_updated 20:25:29、file_size 4,432,273、public。
+
+
+### Session 52（2026-12-20）—— 更换工坊封面
+- 用户提供新图：C:\Users\84978\Pictures\ScreenShot_2026-12-20_142021_550.png（1598x900，1.85MB，火枪被怪群包围 + 弹道/闪电/爆炸特效，无文字版）；已复制为 docs/workshop/preview.png（SHA256 18195a…2baa）。
+- 关闭用户普通模式 Dota → addon_launch_custom_game 进 tools → assetbrowser → Workshop Manager → Re-Upload；changelog=「更新封面：全新主视觉插画…」；重新选了新 preview.png；提交约 40s 后成功弹窗「物品已成功更新至 Steam 创意工坊！」并点好的。
+- 本地 publish_data：2026-12-20 14:22:38，标题/描述不变；addonversion 1.0.5。Steam API 此次查询直连超时（代理未开），未作二次 API 校验。
