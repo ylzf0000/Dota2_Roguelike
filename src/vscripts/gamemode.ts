@@ -319,6 +319,19 @@ export class GameMode {
             return;
         }
         hero.AddItem(item);
+        // 保险：确认装备真的进了 6+3 物品栏（槽 0..8）。引擎若把它塞进隐藏的
+        // 「中立物品槽」（槽 17）或仓库，用户会“花了钱但物品栏看不见”→ 回滚退款。
+        if (!item.IsNull()) {
+            const landed = item.GetItemSlot() as unknown as number;
+            if (landed > 8) {
+                hero.RemoveItem(item);
+                hero.SetGold(gold, false);
+                print(`[roguelike] extra shop reject ${def.id}: landed in slot ${landed}, refunded`);
+                this.extraShopResult(0, "这件装备无法放进物品栏，已退款");
+                this.publishState();
+                return;
+            }
+        }
         hero.SetGold(gold - def.cost, false);
         print(`[roguelike] extra shop buy ${def.id} cost=${def.cost} gold ${gold}->${hero.GetGold()}`);
         this.extraShopResult(1, `购买成功 · 花费 ${def.cost} 金币，剩余 ${hero.GetGold()}`);

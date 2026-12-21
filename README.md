@@ -75,7 +75,7 @@
 
 - 点左上角 **装备库** 按钮打开：三个页签 **中立装备 (120) / 活动装备 (32) / 自创装备 (5)**；每张卡显示图标 + 价格，买不起的会变暗；鼠标悬停显示原生 tooltip；**左键点击购买**（同样花 Dota 原生金币，直接进背包；金币不足 / 背包已满 / 买不起会在面板底部红字提示，成功绿字提示）。
 - 中立装备 = 现版本 48 个宝饰（按 T1–T4 定价 700 / 1400 / 2400 / 3800）+ 72 个历代经典中立（700–1500）；活动装备 = 32 个 Dota 活动模式物品（400–4500）；自创装备 5 个：草木之灵 1800 / 烈焰斗篷 2400 / 巨人戒指 2600 / 雷神之锤·真 5200 / 福佑礼盒 600（`src/vscripts/items/rogue_custom_items.ts` + `game/scripts/npc/items/rogue_custom_items.txt`）。
-- 实现：`src/vscripts/roguelike/extra_shop_data.ts`（`EXTRA_SHOP_ITEMS`）；KV 定价在 `game/scripts/npc/items/rogue_shop_overrides.txt`；HUD→server `rogue_extra_buy`，server→HUD `rogue_extra_result`；net table `rogue_hud.extrashop` 与 `rogue_hud.state.gold`；server `GameMode.onExtraBuy(id)` 校验后 `CreateItem` + `AddItem` + `SetGold`。
+- 实现：`src/vscripts/roguelike/extra_shop_data.ts`（`EXTRA_SHOP_ITEMS`）；KV 定价在 `game/scripts/npc/items/rogue_shop_overrides.txt`（改完 `extra_shop_data.ts` 后 `npm run gen:shop` 重新生成，会同时清掉 `ItemIsNeutralActiveDrop` 与 `ItemIsNeutralPassiveDrop`，保证所有装备进普通 6+3 物品栏）；HUD→server `rogue_extra_buy`，server→HUD `rogue_extra_result`；net table `rogue_hud.extrashop` 与 `rogue_hud.state.gold`；server `GameMode.onExtraBuy(id)` 校验后 `CreateItem` + `AddItem` + `SetGold`（若物品没落进槽 0..8 则自动退款）。
 
 ## 人物 UI、小地图与外观
 

@@ -487,3 +487,18 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - `content/maps/rogue_arena.vmap`：两阶悬崖外圈、4 个对角水池、中心环形水带/铺石广场/环路/对角路、82 个装饰 prop（白古柱/雕像/火盆等）；`map_compile` 已进 vpk。`spawnPoint()` 径向钳制 `SPAWN_RADIUS_MAX=4500`（外圈崖壁不能刷怪）。截图确认中央蓝灰铺石广场与四周古柱/雕像/火盆。
 
 **未做/未验证**：饰品混穿、属性面板绿字、旧改动收尾（用户说先不用管）；未上传工坊、未 push（本地 commit）。
+
+
+---
+
+### Session 54（2026-12-22）—— 修复：买了吸血装（骑士剑）物品栏里看不到
+
+- **现象**：用户买了一只会吸血的装备，物品栏 6 格没有图标，但吸血生效。
+- **排查（实机 `vcon_eval`）**：当前局槽位：0/1 `item_rogue_giant_ring`×2、2 `item_unwavering_condition`、3 `item_ballista`、15 `item_tpscroll`，**17 `item_paladin_sword`（骑士剑，900 金，+16 攻 / +16% 吸血 / +8% 技能吸血，L1）**；英雄身上有 `modifier_item_paladin_sword`。槽 17 = 中立物品槽；我们的 HUD 隐藏了原生中立槽面板，所以“看不见但生效”。
+- **根因**：`rogue_shop_overrides.txt` 只把 `ItemIsNeutralActiveDrop` 清 0；官方 `npc/items.txt` 里还有 8 件老中立是 **`ItemIsNeutralPassiveDrop 1`**，我们没覆盖到 → `hero:AddItem()` 按中立物品规则塞进中立槽（槽 17）而非 0..8。其余 135 件 active-drop 已覆盖 → 正常进背包。
+- **受影响的 8 件**：骑士剑 `item_paladin_sword`、吸血鬼獠牙 `item_vampire_fangs`、贤者石 `item_philosophers_stone`、永恒遗物 `item_timeless_relic`、学徒之礼 `item_pupils_gift`、极 `item_apex`、巨神残铁 `item_titan_sliver`、维齐尔之眼 `item_eye_of_the_vizier`（其中 5 件带 MaxLevel，进背包后 GetLevel()=1 使用 1 级数值）。
+- **修复**：
+  1. `game/scripts/npc/items/rogue_shop_overrides.txt` 的 152 条全部同时写 `ItemIsNeutralActiveDrop 0` + `ItemIsNeutralPassiveDrop 0`。
+  2. 新增 `scripts/gen-shop-overrides.mjs` + `npm run gen:shop`：从 `extra_shop_data.ts` 单一来源生成上述 KV（价格和装备库一致，避免手改漂移）；旧的 scratch `gen_shop.mjs` 标记废弃（它会重写 shops.txt 的 sideshop，别再用）。
+  3. `gamemode.ts onExtraBuy` 加保险：`AddItem` 后若物品仍存在且 `GetItemSlot() > 8`（被引擎塞进中立槽/仓库）→ `RemoveItem` + 退款 + 提示「这件装备无法放进物品栏，已退款」，不再出现“扣钱看不见”。
+- **验证（重启后新局）**：`onExtraBuy('item_paladin_sword')` → 槽 0、金币 6000→5139（含赏金）、`HasItemInInventory=true`；再买 `item_vampire_fangs`（槽 1）、`item_philosophers_stone`（槽 2）均 L1 正常入包；`FindAllModifiers` 有 `modifier_item_paladin_sword / modifier_item_vampire_fangs / modifier_item_philosophers_stone`；截图确认物品栏出现骑士剑/吸血鬼獠牙/贤者石 3 个图标。`npm run build` OK、`npm test` 9/9。
