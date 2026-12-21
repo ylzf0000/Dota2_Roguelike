@@ -455,3 +455,35 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 用户提供新图：C:\Users\84978\Pictures\ScreenShot_2026-12-20_142021_550.png（1598x900，1.85MB，火枪被怪群包围 + 弹道/闪电/爆炸特效，无文字版）；已复制为 docs/workshop/preview.png（SHA256 18195a…2baa）。
 - 关闭用户普通模式 Dota → addon_launch_custom_game 进 tools → assetbrowser → Workshop Manager → Re-Upload；changelog=「更新封面：全新主视觉插画…」；重新选了新 preview.png；提交约 40s 后成功弹窗「物品已成功更新至 Steam 创意工坊！」并点好的。
 - 本地 publish_data：2026-12-20 14:22:38，标题/描述不变；addonversion 1.0.5。Steam API 此次查询直连超时（代理未开），未作二次 API 校验。
+
+
+---
+
+### Session 53（2026-12-21）—— 敌人多样性（英雄精英）/ 扩展装备库 / 新地图地形
+用户三项需求（明确「3 个收尾先不用管」）：①敌人多样性先做，要有 Dota 英雄出场、模型放大有压迫感；②商店装备更丰富（参考福佑大乱斗自加装备 + 最近 Dota 活动模式装备 + 原本全部中立装备）；③地图地形更丰富。
+
+**① 敌人多样性（`src/vscripts/gamemode.ts`、`modifiers/rogue_modifiers.ts`）**
+- `HERO_ELITES`：18 个 Dota 英雄精英（minWave 2–10、scale 1.6–2.0、power 5–7、skill nova/pull/summon）。wave≥2 起每波 `heroElitesPending = min(4, 1 + floor((wave-2)/4))`（Boss 波 wave<10 为 0、≥10 为 1），在该波最前面脉冲刷出，占波次配额；`spawnHeroElite()` 单独生成（`CreateUnitByName` + `SetTeam(BADGUYS)` + `SetModelScale` + `scaleCreep`）。非 Boss 波只要有带技能的 hero elite 就走 Boss 技能循环（`hasSkillCaster`）。
+- `EXTRA_CREEPS`：13 种中立怪（kobold / satyr_soulstealer / centaur_outrunner / wildkin / mud_golem / furbolg ursa / ogre_mauler / dark_troll / harpy_storm / satyr_hellcaller / big_thunder_lizard / granite_golem / black_dragon），`pickUnitType()` 在旧规则上按 `min(50, 14+(wave-1)*4)%` 从已解锁池抽。
+- Boss：`HERO_BOSSES` 6 个轮换（斧王/莉娜/帕吉/影魔/卓尔游侠/虚空假面），`BOSS_SCALE 1.9`，`BOSS_EXTRA_STACKS=8`。
+- **修了指数缩放从未生效的 bug**：`modifier_rogue_creep` 里 `SetStackCount` 不触发百分比回调 → 非英雄在 OnCreated 延迟里直接 `SetBaseMaxHealth/SetBaseDamage*`；英雄（elite/boss）`unit.CalculateStatBonus(true)` 后 `SetHealth(max)`（`scaleCreep()` 统一处理）。
+- 截图验过：1.8 倍斯温被小兵包围、冰冻外观水晶室女精英 + 蓝色巨型怪群、hero elite 刷出日志。
+
+**② 扩展装备库（HUD 面板；原生 F4 商店保持原版）**
+- 走过弯路：`gen_shop.mjs` 生成 `game/scripts/npc/items/rogue_shop_overrides.txt`（152 条：ItemCost / ItemPurchasable 1 / ItemSellable 1 / ItemIsNeutralActiveDrop 0）并把 120 中立写进 `shops.txt` 的 `sideshop1`、37 活动+自创写 `sideshop2` → 实机发现 **sideshop1/2 是边路商店，F4 商品页根本不显示**；改并进 `secretshop` 后原生面板每个分类固定高度**直接裁剪、不能滚动**（173 件只能看到前 ~22 个）；搜索框可用（中文能搜到）但不适合浏览。→ **最终方案**：`game/scripts/shops.txt` 恢复原版（+ consumables 3 个药水），扩展装备走自建 HUD 面板「装备库」。
+- 数据：`src/vscripts/roguelike/extra_shop_data.ts`（`EXTRA_SHOP_ITEMS` 157 条 = neutral 120 [48 宝饰按 T1–T4 700/1400/2400/3800 + 72 旧中立 700–1500] + event 32 [400–4500] + custom 5；`{id,cost,cat,icon}`，icon 均从 pak01 vpk 校验存在）。生成脚本：scratch `gen_extra_shop.mjs`（依赖 `cur_trinkets.json`）。
+- 自创 5 件：`item_rogue_living_seed`(草木之灵 1800) / `flame_cloak`(2400) / `giant_ring`(2600) / `mjolnir_true`(5200) / `bless_box`(600) — `game/scripts/npc/items/rogue_custom_items.txt`（ID 921101–921105，ScriptFile `items/rogue_custom_items.lua`）+ `src/vscripts/items/rogue_custom_items.ts`；`npc_items_custom.txt` 加 `#base "items/rogue_shop_overrides.txt"`、`#base "items/rogue_custom_items.txt"`；本地化 `game/resource/addon_schinese.txt` / `addon_english.txt`（`DOTA_Tooltip_Ability_item_rogue_*`）。
+- 网络/逻辑：`events.d.ts` +`gold`、`extrashop` 表、`rogue_extra_buy`、`rogue_extra_result`；gamemode `publishExtraShop()`（StartGame/onClientReady/Reload）、`onExtraBuy(id)`（校验 → 金币 → 槽 0..8 空位 → CreateItem+AddItem → SetGold → 结果事件 → publishState）、`extraShopResult(ok,text)`；`publishState` 带 `gold`。
+- HUD：左上「装备库」按钮（重开/规则/图鉴/装备库）；`#ExtraShopOverlay`（标题 + 3 页签 + 金币 + `#ExtraShopGrid` 12 列滚动网格 + `#ExtraShopMsg` + 提示 + 关闭）；悬停 `DOTAShowAbilityTooltip/DOTAHideAbilityTooltip`；左键 `BuyExtraItem`（250ms 防连点）。买不起的卡 `CantAfford` 变暗；结果提示在面板内（绿成功 / 红失败），因为面板打开时 HUD 横幅被盖住。给 RulesButton/CodexButton/ExtraShopButton 补 `hittest="true"`；`.ExtraShopCard` 加 `flow-children: down`（否则价格叠图标上）。
+- **实机验证（tools 模式 + 冻结测试局，`ui_click.ps1`/`dota_shot.ps1`/`vcon_eval.mjs`）**：
+  - 面板打开：3 页签计数 中立(120)/活动(32)/自创(5)，金币同步；中立页 12 列图标+价格；滚轮实测滚到底部（700–1500 经典中立）。
+  - 悬停：碎裂背心 tooltip「第1级物品 700 被动：碎裂…」；活动页「狂战士头巾 2200 主动：发狂…」；自创「草木之灵 1800 主动：回春 回 25% 生命 / 15% 魔法，冷却 30 秒，耗蓝 50」。
+  - 购买：碎裂背心 3000→2300（槽 0 item_chipped_vest）；自创 福佑礼盒 2300→1700（槽 1 item_rogue_bless_box）；基恩镜片 1700→1000；均 `publishState` 同步右下原生金币。
+  - 提示：点 3800 的「智灭」→ 红字「金币不足：需要 3800 金币（当前 1700）」；填满 9 格后点击 → 红字「背包已满，无法购买」；成功 → 绿字「购买成功 · 花费 700 金币，剩余 1000」。
+  - `npm run build` OK；`npm test` 9/9 pass。
+- 小坑：测试里 `CreateItem('item_boots')` 等会被引擎自动合成（power_treads 等），背包满测试要先数清槽位；`hero:SetMaxHealth` 不可靠；reload 后相机不归位（点小地图中心或重开）。
+
+**③ 地图地形（前段完成，本轮截图确认）**
+- `content/maps/rogue_arena.vmap`：两阶悬崖外圈、4 个对角水池、中心环形水带/铺石广场/环路/对角路、82 个装饰 prop（白古柱/雕像/火盆等）；`map_compile` 已进 vpk。`spawnPoint()` 径向钳制 `SPAWN_RADIUS_MAX=4500`（外圈崖壁不能刷怪）。截图确认中央蓝灰铺石广场与四周古柱/雕像/火盆。
+
+**未做/未验证**：饰品混穿、属性面板绿字、旧改动收尾（用户说先不用管）；未上传工坊、未 push（本地 commit）。

@@ -3,11 +3,32 @@
 	"Language"		"schinese"
 	"Tokens"
 	{
-			"DOTA_Tooltip_Ability_item_rogue_potion_str"			"力量药水"
+		"addon_game_name"		"Dota 肉鸽幸存者"
+
+		// ---- Native shop tabs (sideshop1 / sideshop2 -> neutral / event gear) ----
+		"DOTA_Shop_Category_10"			"中立装备"
+		"DOTA_Shop_Category_10_Hotkey"	"中立装备（%s1）"
+		"DOTA_Shop_Category_11"			"活动装备"
+		"DOTA_Shop_Category_11_Hotkey"	"活动装备（%s1）"
+
+		// ---- Attribute potions ----
+		"DOTA_Tooltip_Ability_item_rogue_potion_str"			"力量药水"
 		"DOTA_Tooltip_Ability_item_rogue_potion_str_Description"	"<h1>自动饮用</h1>买进背包立刻喝掉：永久 +2 力量。价格 200 金起；同一种药水每买一次，下瓶价格 +25 金（200 → 225 → 250 …）。"
 		"DOTA_Tooltip_Ability_item_rogue_potion_agi"			"敏捷药水"
 		"DOTA_Tooltip_Ability_item_rogue_potion_agi_Description"	"<h1>自动饮用</h1>买进背包立刻喝掉：永久 +2 敏捷。价格 200 金起；同一种药水每买一次，下瓶价格 +25 金（200 → 225 → 250 …）。"
 		"DOTA_Tooltip_Ability_item_rogue_potion_int"			"智力药水"
-		"DOTA_Tooltip_Ability_item_rogue_potion_int_Description"	"<h1>自动饮用</h1>买进背包立刻喝掉：永久 +2 智力。价格 200 金起；同一种药水每买一次，下瓶价格 +25 金（200 → 225 → 250 …）。"	"addon_game_name"			"Dota 肉鸽幸存者"
+		"DOTA_Tooltip_Ability_item_rogue_potion_int_Description"	"<h1>自动饮用</h1>买进背包立刻喝掉：永久 +2 智力。价格 200 金起；同一种药水每买一次，下瓶价格 +25 金（200 → 225 → 250 …）。"
+
+		// ---- Custom items (item_lua) ----
+		"DOTA_Tooltip_Ability_item_rogue_living_seed"				"草木之灵"
+		"DOTA_Tooltip_Ability_item_rogue_living_seed_Description"	"<h1>主动：回春</h1>立刻回复 25% 最大生命和 15% 最大魔法。冷却 30 秒，耗蓝 50。"
+		"DOTA_Tooltip_Ability_item_rogue_flame_cloak"				"烈焰斗篷"
+		"DOTA_Tooltip_Ability_item_rogue_flame_cloak_Description"	"<h1>被动：灼烧</h1>最大生命 +200，护甲 +5。每秒对 450 范围内所有敌人造成 30 + 1.5% 最大生命的魔法伤害。"
+		"DOTA_Tooltip_Ability_item_rogue_giant_ring"				"巨人戒指"
+		"DOTA_Tooltip_Ability_item_rogue_giant_ring_Description"	"<h1>主动：巨化</h1>持续 6 秒：最大生命 +40%、攻击力 +30、护甲 +8，并立刻回复 30% 最大生命。冷却 40 秒。"
+		"DOTA_Tooltip_Ability_item_rogue_mjolnir_true"				"雷神之锤·真"
+		"DOTA_Tooltip_Ability_item_rogue_mjolnir_true_Description"	"<h1>被动：连锁闪电</h1>攻击力 +35，攻速 +35。攻击有 25% 概率施放连锁闪电，最多弹射 4 个目标，每次 110 点魔法伤害。"
+		"DOTA_Tooltip_Ability_item_rogue_bless_box"					"福佑礼盒"
+		"DOTA_Tooltip_Ability_item_rogue_bless_box_Description"		"<h1>消耗品：开盲盒</h1>随机获得一项永久加成：攻击 +20 / 攻速 +15 / 最大生命 +200 / 护甲 +4 / 生命回复 +2每秒，或金币 +150。加成可叠加。"
 	}
 }

@@ -3,11 +3,32 @@
 	"Language"		"English"
 	"Tokens"
 	{
-			"DOTA_Tooltip_Ability_item_rogue_potion_str"			"Strength Potion"
+		"addon_game_name"		"Dota Roguelike Survivors"
+
+		// ---- Native shop tabs (sideshop1 / sideshop2 -> Neutral Gear / Event Gear) ----
+		"DOTA_Shop_Category_10"			"Neutral Gear"
+		"DOTA_Shop_Category_10_Hotkey"	"Neutral Gear (%s1)"
+		"DOTA_Shop_Category_11"			"Event Gear"
+		"DOTA_Shop_Category_11_Hotkey"	"Event Gear (%s1)"
+
+		// ---- Attribute potions ----
+		"DOTA_Tooltip_Ability_item_rogue_potion_str"			"Strength Potion"
 		"DOTA_Tooltip_Ability_item_rogue_potion_str_Description"	"<h1>Auto-drink</h1>Consumed instantly on purchase: permanently +2 Strength. Costs 200 gold; each further potion of the same kind costs +25 more (200 -> 225 -> 250 ...)."
 		"DOTA_Tooltip_Ability_item_rogue_potion_agi"			"Agility Potion"
 		"DOTA_Tooltip_Ability_item_rogue_potion_agi_Description"	"<h1>Auto-drink</h1>Consumed instantly on purchase: permanently +2 Agility. Costs 200 gold; each further potion of the same kind costs +25 more (200 -> 225 -> 250 ...)."
 		"DOTA_Tooltip_Ability_item_rogue_potion_int"			"Intellect Potion"
-		"DOTA_Tooltip_Ability_item_rogue_potion_int_Description"	"<h1>Auto-drink</h1>Consumed instantly on purchase: permanently +2 Intellect. Costs 200 gold; each further potion of the same kind costs +25 more (200 -> 225 -> 250 ...)."	"addon_game_name"			"Dota Roguelike Survivors"
+		"DOTA_Tooltip_Ability_item_rogue_potion_int_Description"	"<h1>Auto-drink</h1>Consumed instantly on purchase: permanently +2 Intellect. Costs 200 gold; each further potion of the same kind costs +25 more (200 -> 225 -> 250 ...)."
+
+		// ---- Custom items (item_lua) ----
+		"DOTA_Tooltip_Ability_item_rogue_living_seed"				"Living Seed"
+		"DOTA_Tooltip_Ability_item_rogue_living_seed_Description"	"<h1>Active: Rejuvenate</h1>Instantly restores 25% of max health and 15% of max mana. Cooldown 30s, mana cost 50."
+		"DOTA_Tooltip_Ability_item_rogue_flame_cloak"				"Flame Cloak"
+		"DOTA_Tooltip_Ability_item_rogue_flame_cloak_Description"	"<h1>Passive: Scorch</h1>+200 max health and +5 armor. Every second, deals 30 + 1.5% of your max health as magic damage to all enemies within 450 range."
+		"DOTA_Tooltip_Ability_item_rogue_giant_ring"				"Giant Ring"
+		"DOTA_Tooltip_Ability_item_rogue_giant_ring_Description"	"<h1>Active: Enlarge</h1>For 6 seconds: +40% max health, +30 attack damage and +8 armor, and instantly heals 30% of max health. Cooldown 40s."
+		"DOTA_Tooltip_Ability_item_rogue_mjolnir_true"				"Mjolnir, True"
+		"DOTA_Tooltip_Ability_item_rogue_mjolnir_true_Description"	"<h1>Passive: Chain Lightning</h1>+35 attack damage and +35 attack speed. Attacks have a 25% chance to cast chain lightning at up to 4 targets for 110 magic damage each."
+		"DOTA_Tooltip_Ability_item_rogue_bless_box"					"Blessing Box"
+		"DOTA_Tooltip_Ability_item_rogue_bless_box_Description"		"<h1>Consumable: Mystery Gift</h1>Gain one random permanent bonus: +20 damage / +15 attack speed / +200 max health / +4 armor / +2 health regen per second, or +150 gold. Bonuses stack."
 	}
 }

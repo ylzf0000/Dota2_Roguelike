@@ -22,6 +22,19 @@ interface CustomGameEventDeclarations {
     rogue_popup: RoguePopupEvent;
     /** server -> HUD：全部强化图鉴 */
     rogue_codex: RogueCodexEvent;
+    /** HUD 扩展装备面板 -> server：购买一件扩展装备（中立 / 活动 / 自创） */
+    rogue_extra_buy: RogueExtraBuyEvent;
+    /** server -> HUD 扩展装备面板：购买结果提示 */
+    rogue_extra_result: RogueExtraResultEvent;
+}
+
+interface RogueExtraBuyEvent {
+    id: string;
+}
+
+interface RogueExtraResultEvent {
+    ok: number;
+    text: string;
 }
 
 // Custom net tables
@@ -34,6 +47,22 @@ interface RogueHudTables {
     state: RogueHudState;
     /** Big payload, only re-published when the build actually changes. */
     build: RogueHudBuild;
+    /** 扩展装备目录（静态，客户端 ready 时发送一次）。 */
+    extrashop: RogueExtraShopTable;
+}
+
+interface RogueExtraShopItem {
+    id: string;
+    cost: number;
+    /** "neutral" | "event" | "custom" */
+    cat: string;
+    /** panorama/images/items/<icon>_png.vtex */
+    icon: string;
+}
+
+interface RogueExtraShopTable {
+    count: number;
+    items: RogueExtraShopItem[];
 }
 
 interface RogueHudState {
@@ -49,6 +78,8 @@ interface RogueHudState {
     moveSpd: number;
     gameOver: number;
     time: number;
+    /** Native Dota gold (hero:GetGold) — the only currency. */
+    gold: number;
     /** 本局环境词条 (one rolled at run start). */
     omenName: string;
     omenDesc: string;

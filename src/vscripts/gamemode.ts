@@ -5,6 +5,7 @@ import { fxAssassinateBeam, fireAssassinateBolt, consumeCritHit, scaleProcDamage
 import { Rng } from "./roguelike/rng";
 import { rollUpgradeOffer } from "./roguelike/draft";
 import { RunOmenDef, rollOmen } from "./roguelike/run_events";
+import { EXTRA_SHOP_ITEMS } from "./roguelike/extra_shop_data";
 
 declare function type(this: void, value: unknown): string;
 declare function GetSystemTimeMS(this: void): number;
@@ -29,14 +30,18 @@ const MAX_ALIVE = 120;
 /** Max creeps in one spawn pulse (a "wave of the tide"). */
 const MAX_PER_GROUP = 16;
 const ARENA_HALF = 5000;
+/** Spawn ring cap (radial): keeps every spawn inside the flat arena floor, away from the cliff rim. */
+const SPAWN_RADIUS_MAX = 4500;
 
 interface EnemyInfo {
     unit: CDOTA_BaseNPC;
     boss: boolean;
-    /** Hero boss display name (only for hero bosses). */
+    /** Display name (hero bosses and hero elites). */
     bossName?: string;
-    /** Signature skill of a hero boss: "nova" | "pull" | "summon". */
+    /** Signature skill of a hero boss / hero elite: "nova" | "pull" | "summon". */
     bossSkill?: string;
+    /** Hero elite: an oversized Dota hero that shows up inside normal waves. */
+    heroElite?: boolean;
 }
 
 interface HeroBossDef {
@@ -53,6 +58,66 @@ const HERO_BOSSES: HeroBossDef[] = [
     { hero: "npc_dota_hero_nevermore", name: "影魔", skill: "nova" },
     { hero: "npc_dota_hero_drow_ranger", name: "卓尔游侠", skill: "summon" },
     { hero: "npc_dota_hero_faceless_void", name: "虚空假面", skill: "nova" },
+];
+/** Hero bosses and hero elites are both scaled up so they loom over the arena. */
+const BOSS_SCALE = 1.9;
+/** Extra modifier_rogue_creep stacks on top of the wave for hero bosses (bigger HP/damage). */
+const BOSS_EXTRA_STACKS = 8;
+
+interface HeroEliteDef {
+    hero: string;
+    name: string;
+    skill: string;
+    minWave: number;
+    /** Model scale (heroes are enlarged so they feel oppressive). */
+    scale: number;
+    /** Extra modifier_rogue_creep stacks over the wave (higher = tankier/harder). */
+    power: number;
+}
+
+/** Non-boss Dota heroes that appear as oversized elite enemies inside normal waves. */
+const HERO_ELITES: HeroEliteDef[] = [
+    { hero: "npc_dota_hero_sven", name: "斯温", skill: "nova", minWave: 2, scale: 1.8, power: 6 },
+    { hero: "npc_dota_hero_crystal_maiden", name: "水晶室女", skill: "nova", minWave: 2, scale: 1.6, power: 5 },
+    { hero: "npc_dota_hero_lich", name: "巫妖", skill: "nova", minWave: 3, scale: 1.7, power: 5 },
+    { hero: "npc_dota_hero_tiny", name: "小小", skill: "nova", minWave: 3, scale: 1.9, power: 7 },
+    { hero: "npc_dota_hero_dragon_knight", name: "龙骑士", skill: "nova", minWave: 4, scale: 1.8, power: 6 },
+    { hero: "npc_dota_hero_spirit_breaker", name: "裂魂人", skill: "pull", minWave: 4, scale: 1.8, power: 6 },
+    { hero: "npc_dota_hero_chaos_knight", name: "混沌骑士", skill: "summon", minWave: 5, scale: 1.8, power: 6 },
+    { hero: "npc_dota_hero_earthshaker", name: "撼地者", skill: "nova", minWave: 5, scale: 1.8, power: 6 },
+    { hero: "npc_dota_hero_ogre_magi", name: "食人魔魔法师", skill: "summon", minWave: 6, scale: 1.8, power: 6 },
+    { hero: "npc_dota_hero_centaur", name: "半人马战行者", skill: "pull", minWave: 6, scale: 1.9, power: 7 },
+    { hero: "npc_dota_hero_skeleton_king", name: "冥魂大帝", skill: "summon", minWave: 7, scale: 1.8, power: 6 },
+    { hero: "npc_dota_hero_tidehunter", name: "潮汐猎人", skill: "nova", minWave: 7, scale: 1.9, power: 7 },
+    { hero: "npc_dota_hero_legion_commander", name: "军团指挥官", skill: "nova", minWave: 8, scale: 1.7, power: 6 },
+    { hero: "npc_dota_hero_doom_bringer", name: "末日使者", skill: "nova", minWave: 8, scale: 1.9, power: 7 },
+    { hero: "npc_dota_hero_primal_beast", name: "原始野兽", skill: "pull", minWave: 9, scale: 2.0, power: 7 },
+    { hero: "npc_dota_hero_undying", name: "不朽尸王", skill: "summon", minWave: 9, scale: 1.8, power: 6 },
+    { hero: "npc_dota_hero_monkey_king", name: "齐天大圣", skill: "summon", minWave: 10, scale: 1.7, power: 6 },
+    { hero: "npc_dota_hero_huskar", name: "哈斯卡", skill: "nova", minWave: 10, scale: 1.7, power: 6 },
+];
+
+interface CreepTypeDef {
+    unit: string;
+    minWave: number;
+    weight: number;
+}
+
+/** Extra neutral-creep species mixed into waves (each unlocks at minWave). */
+const EXTRA_CREEPS: CreepTypeDef[] = [
+    { unit: "npc_dota_neutral_kobold", minWave: 1, weight: 10 },
+    { unit: "npc_dota_neutral_satyr_soulstealer", minWave: 3, weight: 10 },
+    { unit: "npc_dota_neutral_centaur_outrunner", minWave: 4, weight: 10 },
+    { unit: "npc_dota_neutral_wildkin", minWave: 5, weight: 8 },
+    { unit: "npc_dota_neutral_mud_golem", minWave: 6, weight: 8 },
+    { unit: "npc_dota_neutral_polar_furbolg_ursa_warrior", minWave: 6, weight: 8 },
+    { unit: "npc_dota_neutral_ogre_mauler", minWave: 7, weight: 8 },
+    { unit: "npc_dota_neutral_dark_troll", minWave: 8, weight: 8 },
+    { unit: "npc_dota_neutral_harpy_storm", minWave: 8, weight: 8 },
+    { unit: "npc_dota_neutral_satyr_hellcaller", minWave: 10, weight: 8 },
+    { unit: "npc_dota_neutral_big_thunder_lizard", minWave: 12, weight: 8 },
+    { unit: "npc_dota_neutral_granite_golem", minWave: 14, weight: 8 },
+    { unit: "npc_dota_neutral_black_dragon", minWave: 16, weight: 8 },
 ];
 
 interface BossRewardDef {
@@ -110,6 +175,8 @@ export class GameMode {
     /** Enemies this wave will spawn (then the wave only ends when all are dead). */
     private waveQuota = 0;
     private waveSpawned = 0;
+    /** Hero elites still to spawn in the current wave. */
+    private heroElitesPending = 0;
     private spawnElapsed = 0;
     private runTime = 0;
     private kills = 0;
@@ -173,6 +240,12 @@ export class GameMode {
         for (const boss of HERO_BOSSES) {
             PrecacheUnitByNameSync(boss.hero, context);
         }
+        for (const elite of HERO_ELITES) {
+            PrecacheUnitByNameSync(elite.hero, context);
+        }
+        for (const creep of EXTRA_CREEPS) {
+            PrecacheUnitByNameSync(creep.unit, context);
+        }
     }
 
     public static Activate(this: void) {
@@ -201,6 +274,61 @@ export class GameMode {
         CustomGameEventManager.RegisterListener("rogue_client_ready", () => {
             this.onClientReady();
         });
+        CustomGameEventManager.RegisterListener("rogue_extra_buy", (_playerId, data) => {
+            this.onExtraBuy(data.id);
+        });
+    }
+
+    /** 扩展装备目录（中立 / 活动 / 自创）：HUD 面板用，静态数据只发一次。 */
+    private publishExtraShop(): void {
+        const table: RogueExtraShopTable = {
+            count: EXTRA_SHOP_ITEMS.length,
+            items: EXTRA_SHOP_ITEMS,
+        };
+        CustomNetTables.SetTableValue("rogue_hud", "extrashop", table);
+    }
+
+    /** HUD 扩展装备面板点击购买：校验金币 / 背包，扣原生金币并发放物品。 */
+    private onExtraBuy(id: string): void {
+        if (!this.started || this.gameOver) return;
+        const hero = this.hero;
+        if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+        let def = undefined as (typeof EXTRA_SHOP_ITEMS)[number] | undefined;
+        for (const it of EXTRA_SHOP_ITEMS) {
+            if (it.id === id) { def = it; break; }
+        }
+        if (!def) return;
+
+        const gold = hero.GetGold();
+        if (gold < def.cost) {
+            this.extraShopResult(0, `金币不足：需要 ${def.cost} 金币（当前 ${gold}）`);
+            return;
+        }
+        // 背包已满（9 格：6 主栏 + 3 背包）时不能购买
+        let freeSlot = -1;
+        for (let i = 0; i < 9; i++) {
+            if (!hero.GetItemInSlot(i)) { freeSlot = i; break; }
+        }
+        if (freeSlot < 0) {
+            this.extraShopResult(0, "背包已满，无法购买");
+            return;
+        }
+        const item = CreateItem(def.id, undefined, hero);
+        if (!item || item.IsNull()) {
+            this.extraShopResult(0, "该装备当前无法购买");
+            return;
+        }
+        hero.AddItem(item);
+        hero.SetGold(gold - def.cost, false);
+        print(`[roguelike] extra shop buy ${def.id} cost=${def.cost} gold ${gold}->${hero.GetGold()}`);
+        this.extraShopResult(1, `购买成功 · 花费 ${def.cost} 金币，剩余 ${hero.GetGold()}`);
+        this.publishState();
+    }
+
+    /** 扩展装备购买结果：显示在装备库面板内（面板打开时 HUD 横幅会被盖住）。 */
+    private extraShopResult(ok: number, text: string): void {
+        const player = PlayerResource.GetPlayer(PLAYER_ID);
+        if (player) CustomGameEventManager.Send_ServerToPlayer(player, "rogue_extra_result", { ok, text });
     }
 
     private configure(): void {
@@ -281,9 +409,11 @@ export class GameMode {
         this.rollRunOmen();
         this.waveQuota = this.quotaForWave(this.wave);
         this.waveSpawned = 0;
+        this.heroElitesPending = 0;
 
         print(`[roguelike] run started seed=${this.runSeed}`);
         this.publishState();
+        this.publishExtraShop();
         // The HUD now sends rogue_client_ready after subscribing; this timer
         // only covers the normal load path (HUD subscribes after StartGame).
         Timers.CreateTimer(0.5, () => {
@@ -396,7 +526,9 @@ export class GameMode {
             }
         }
 
-        if (this.bossActive) {
+        // Bosses AND oversized hero elites both cast their signature skill every 8s.
+        const hasSkillCaster = this.bossActive || this.enemies.some(e => e.heroElite === true && !!e.bossSkill);
+        if (hasSkillCaster) {
             this.bossSkillElapsed = (this.bossSkillElapsed ?? 0) + TICK;
             if (this.bossSkillElapsed >= BOSS_SKILL_INTERVAL) {
                 this.bossSkillElapsed = 0;
@@ -565,8 +697,17 @@ export class GameMode {
         print(`[roguelike] wave ${this.wave}`);
         this.waveQuota = this.quotaForWave(this.wave);
         this.waveSpawned = 0;
-        if (this.wave % BOSS_EVERY === 0) {
+        const isBossWave = this.wave % BOSS_EVERY === 0;
+        // Hero elites: from wave 2 on, every wave brings oversized Dota heroes.
+        // Boss waves only add one elite from wave 10 on (the boss already is a hero).
+        this.heroElitesPending = this.wave >= 2
+            ? Math.min(4, (isBossWave ? (this.wave >= 10 ? 1 : 0) : 1 + Math.floor((this.wave - 2) / 4)))
+            : 0;
+        if (isBossWave) {
             this.spawnBoss();
+        }
+        if (this.heroElitesPending > 0) {
+            print(`[roguelike] wave ${this.wave} hero elites: ${this.heroElitesPending}`);
         }
         this.publishState();
     }
@@ -583,10 +724,8 @@ export class GameMode {
             return;
         }
         unit.SetTeam(DotaTeam.BADGUYS);
-        unit.SetModelScale(1.6);
-        const scale = unit.AddNewModifier(undefined, undefined, "modifier_rogue_creep", {});
-        if (scale !== undefined) scale.SetStackCount(this.wave + 2);
-        unit.SetHealth(unit.GetMaxHealth());
+        unit.SetModelScale(BOSS_SCALE);
+        this.scaleCreep(unit, this.wave + BOSS_EXTRA_STACKS);
         ExecuteOrderFromTable({
             UnitIndex: unit.entindex(),
             OrderType: UnitOrder.MOVE_TO_POSITION,
@@ -605,7 +744,7 @@ export class GameMode {
         const hero = this.hero;
         if (!hero || hero.IsNull() || !hero.IsAlive()) return;
         for (const info of this.enemies) {
-            if (!info.boss || !info.bossSkill) continue;
+            if (!info.bossSkill) continue;
             const boss = info.unit;
             if (!boss || boss.IsNull() || !boss.IsAlive()) continue;
             const bp = boss.GetAbsOrigin();
@@ -613,19 +752,22 @@ export class GameMode {
             const dx = bp.x - hp.x;
             const dy = bp.y - hp.y;
             const dist = Math.sqrt(dx * dx + dy * dy);
+            // Hero elites hit softer than real bosses (they come in groups).
+            const power = info.boss ? 1 : 0.6;
             if (info.bossSkill === "pull") {
-                if (dist < 1400) {
+                if (dist < (info.boss ? 1400 : 1100)) {
                     FindClearSpaceForUnit(hero, bp, true);
                     print(`[roguelike] boss skill pull ${info.bossName}`);
                 }
             } else if (info.bossSkill === "summon") {
-                for (let i = 0; i < 3; i++) this.spawnEnemy("npc_dota_creep_badguys_melee", false);
+                const n = info.boss ? 3 : 2;
+                for (let i = 0; i < n; i++) this.spawnEnemy("npc_dota_creep_badguys_melee", false);
                 print(`[roguelike] boss skill summon ${info.bossName}`);
             } else if (dist <= 800) {
                 ApplyDamage({
                     victim: hero,
                     attacker: boss,
-                    damage: hero.GetMaxHealth() * 0.08,
+                    damage: hero.GetMaxHealth() * 0.08 * power,
                     damage_type: DamageTypes.MAGICAL,
                 });
                 const fx = ParticleManager.CreateParticle(
@@ -642,11 +784,56 @@ export class GameMode {
         }
     }
 
+    /**
+     * Pick a regular creep for this wave:
+     *  - classic badguys melee / ranged / gnoll assassin
+     *  - plus neutral-creep species that unlock as waves go on (kobold → satyr →
+     *    centaur → wildkin → mud golem → furbolg → ogre → troll → harpy → …).
+     */
     private pickUnitType(): string {
         const r = RandomInt(1, 100);
-        if (this.wave >= 6 && r <= 18) return "npc_dota_neutral_gnoll_assassin";
-        if (this.wave >= 3 && r <= 58) return "npc_dota_creep_badguys_ranged";
+        if (this.wave >= 6 && r <= 12) return "npc_dota_neutral_gnoll_assassin";
+        if (this.wave >= 3 && r <= 45) return "npc_dota_creep_badguys_ranged";
+        if (r > 52) {
+            const pool = EXTRA_CREEPS.filter((c) => this.wave >= c.minWave);
+            const chance = Math.min(50, 14 + (this.wave - 1) * 4);
+            if (pool.length > 0 && RandomInt(1, 100) <= chance) {
+                let total = 0;
+                for (const c of pool) total += c.weight;
+                let roll = RandomFloat(0, total);
+                for (const c of pool) {
+                    roll -= c.weight;
+                    if (roll <= 0) return c.unit;
+                }
+                return pool[pool.length - 1].unit;
+            }
+        }
         return "npc_dota_creep_badguys_melee";
+    }
+
+    /** Spawn one oversized Dota hero as an elite enemy (counts toward the wave quota). */
+    private spawnHeroElite(): void {
+        const hero = this.hero;
+        if (!hero) return;
+        const pool = HERO_ELITES.filter((d) => this.wave >= d.minWave);
+        if (pool.length === 0) return;
+        const def = pool[RandomInt(0, pool.length - 1)];
+        const pos = this.spawnPoint(1000, 1400);
+        const unit = CreateUnitByName(def.hero, pos, true, undefined, undefined, DotaTeam.BADGUYS);
+        if (!unit || unit.IsNull()) {
+            print(`[roguelike] failed to spawn hero elite ${def.hero}`);
+            return;
+        }
+        unit.SetTeam(DotaTeam.BADGUYS);
+        unit.SetModelScale(def.scale);
+        this.scaleCreep(unit, this.wave + def.power);
+        ExecuteOrderFromTable({
+            UnitIndex: unit.entindex(),
+            OrderType: UnitOrder.MOVE_TO_POSITION,
+            Position: hero.GetAbsOrigin(),
+        });
+        this.enemies.push({ unit, boss: false, bossName: def.name, bossSkill: def.skill, heroElite: true });
+        print(`[roguelike] hero elite spawn ${def.hero} (${def.name}) wave ${this.wave}`);
     }
 
     private spawnGroup(): void {
@@ -666,11 +853,34 @@ export class GameMode {
             MAX_ALIVE - this.enemies.length,
         );
 
+        // Hero elites come first in the wave's first pulses.
+        while (this.heroElitesPending > 0 && count > 0 && this.enemies.length < MAX_ALIVE) {
+            this.spawnHeroElite();
+            this.heroElitesPending -= 1;
+            this.waveSpawned += 1;
+            count -= 1;
+        }
+
         for (let i = 0; i < count; i++) {
             const unitName = this.pickUnitType();
             this.spawnEnemy(unitName, false);
             this.waveSpawned += 1;
         }
+    }
+
+    /**
+     * Apply modifier_rogue_creep at the given stack and make the scaling take effect.
+     *  - Hero units (elite heroes / bosses): engine percentage callbacks only re-evaluate
+     *    after CalculateStatBonus(true). Without it every enemy stayed at the stack-0
+     *    value (≈8.5% HP / 32% damage) — hero elites and bosses were paper-thin.
+     *  - Regular creeps have no CalculateStatBonus; modifier_rogue_creep writes their
+     *    scaled HP / base damage directly in its OnCreated timer.
+     */
+    private scaleCreep(unit: CDOTA_BaseNPC, stack: number): void {
+        const mod = unit.AddNewModifier(undefined, undefined, "modifier_rogue_creep", {});
+        if (mod !== undefined) mod.SetStackCount(stack);
+        if (unit.IsHero()) unit.CalculateStatBonus(true);
+        unit.SetHealth(unit.GetMaxHealth());
     }
 
     private spawnPoint(radiusMin: number, radiusMax: number): Vector {
@@ -682,9 +892,17 @@ export class GameMode {
         let x = origin.x + Math.cos(angle) * r;
         let y = origin.y + Math.sin(angle) * r;
 
-        // Keep spawns on the flat template map.
-        x = Math.max(center.x - ARENA_HALF, Math.min(center.x + ARENA_HALF, x));
-        y = Math.max(center.y - ARENA_HALF, Math.min(center.y + ARENA_HALF, y));
+        // Keep spawns on the flat arena floor. The rim (r >= 6784) is raised cliff
+        // terrain, so a radial clamp (not just a square one) is required: a corner
+        // spawn clamped only by x/y could land on the cliff and get stuck forever.
+        const dx = x - center.x;
+        const dy = y - center.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d > SPAWN_RADIUS_MAX) {
+            const k = SPAWN_RADIUS_MAX / d;
+            x = center.x + dx * k;
+            y = center.y + dy * k;
+        }
 
         return Vector(x, y, origin.z);
     }
@@ -702,13 +920,10 @@ export class GameMode {
 
         unit.SetTeam(DotaTeam.BADGUYS);
         if (boss) {
-            unit.SetModelScale(1.6);
+            unit.SetModelScale(BOSS_SCALE);
         }
 
-        const scale = unit.AddNewModifier(undefined, undefined, "modifier_rogue_creep", {});
-        if (scale !== undefined) scale.SetStackCount(this.wave + (boss ? 2 : 0));
-
-        unit.SetHealth(unit.GetMaxHealth());
+        this.scaleCreep(unit, this.wave + (boss ? BOSS_EXTRA_STACKS : 0));
 
         // Walk the creep toward the hero. A target order (ATTACK_TARGET) is rejected
         // while the hero is outside the team's vision, but a position order always
@@ -761,6 +976,12 @@ export class GameMode {
             if (this.runOmen) {
                 const gold = (this.runOmen.killGold ?? 0) + (info.boss ? (this.runOmen.bossKillGold ?? 0) : 0);
                 if (gold > 0) hero.ModifyGold(gold, false, ModifyGoldReason.UNSPECIFIED);
+            }
+            if (info.heroElite) {
+                // Hero elites are mini-bosses: a small gold bounty on top of the normal kill reward.
+                const eliteGold = 50 + this.wave * 8;
+                hero.ModifyGold(eliteGold, false, ModifyGoldReason.UNSPECIFIED);
+                print(`[roguelike] hero elite ${info.bossName ?? ""} killed (+${eliteGold} gold)`);
             }
             if (info.boss) {
                 hero.Heal(hero.GetMaxHealth() * 0.25, undefined);
@@ -1124,6 +1345,7 @@ export class GameMode {
     private onClientReady(): void {
         this.publishState();
         this.publishBuild(true);
+        this.publishExtraShop();
         if (this.offering && this.offerOptions.length > 0) this.sendOffer();
         const player = PlayerResource.GetPlayer(PLAYER_ID);
         if (!player) return;
@@ -1297,6 +1519,7 @@ export class GameMode {
         this.kills = 0;
         this.wave = 1;
         this.waveSpawned = 0;
+        this.heroElitesPending = 0;
         this.spawnElapsed = 0;
         this.runTime = 0;
         this.gameOver = false;
@@ -1470,6 +1693,7 @@ export class GameMode {
             moveSpd: heroRef ? Math.round(heroRef.GetMoveSpeedModifier(heroRef.GetBaseMoveSpeed(), false)) : 0,
             gameOver: this.gameOver ? 1 : 0,
             time: Math.floor(this.runTime),
+            gold: heroRef ? heroRef.GetGold() : 0,
             omenName: this.runOmen ? this.runOmen.name : "",
             omenDesc: this.runOmen ? this.runOmen.desc : "",
         };
@@ -1489,5 +1713,6 @@ export class GameMode {
         }
         this.publishBuild(true);
         this.publishState();
+        this.publishExtraShop();
     }
 }

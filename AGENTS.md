@@ -3,7 +3,9 @@
 > 本文件位于仓库根目录，会被 DeepSeek Harness 当成本工作区的自动指令加载。
 > 新会话请先读本文件；玩法与用户向说明见 [README.md](README.md)，历史记录/踩坑见 [STATUS.md](STATUS.md)。
 >
-> **Session 50 最新口径（优先于后文旧记录）**：规则/关键词见 [docs/rules.md](docs/rules.md)，数值唯一来源 `src/vscripts/roguelike/upgrade_values.ts`；强化共 21 个（17 常规 + 3 开局独特 + 范围处决），**每清完一波给三选一（不按等级给）**；稀有度真权重 5/3/2；每局 1 次免费重抽（之后 100 金）；每局随机 1 条环境词条（10 条）；`rogue_hud.build` 单独 net table + `rogue_client_ready` 握手（无 2s 重发）；新增 5 个机制型强化（focus/last_stand/hunter_quest/proc_mastery/crit_convert）、规则/图鉴按钮、伤害飘字。`npm test` 为纯逻辑测试。下文 §3/§5 中「升级给卡 / 每 15 秒一波 / 旧 Boss 轮换 / 选卡暂停」等旧描述已过时。
+> **Session 50 口径**：规则/关键词见 [docs/rules.md](docs/rules.md)，数值唯一来源 `src/vscripts/roguelike/upgrade_values.ts`；强化共 21 个（17 常规 + 3 开局独特 + 范围处决），**每清完一波给三选一（不按等级给）**；稀有度真权重 5/3/2；每局 1 次免费重抽（之后 100 金）；每局随机 1 条环境词条（10 条）；`rogue_hud.build` 单独 net table + `rogue_client_ready` 握手（无 2s 重发）；新增 5 个机制型强化（focus/last_stand/hunter_quest/proc_mastery/crit_convert）、规则/图鉴按钮、伤害飘字。`npm test` 为纯逻辑测试。下文 §3/§5 中「升级给卡 / 每 15 秒一波 / 旧 Boss 轮换 / 选卡暂停」等旧描述已过时。
+>
+> **Session 53 增量（优先）**：18 个放大版 Dota 英雄精英 + 13 种中立怪 + 6 英雄 Boss（见文末「Session 53 增量」）；地图换了两阶悬崖/水池/铺石广场新地形（`SPAWN_RADIUS_MAX=4500`）；**扩展装备 157 件不在 F4 原生商店里**，而在 HUD 左上「装备库」面板（`extra_shop_data.ts` + `rogue_extra_buy` + `rogue_hud.extrashop`，原生金币）；`shops.txt` 保持原版 + 3 个药水。
 
 ## 0. 一句话
 
@@ -244,3 +246,33 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 
 ## Session 52（2026-12-20，更换封面）
 - docs/workshop/preview.png 已换成用户提供的新插画（1598x900，无文字主视觉）；已通过 Workshop Manager Re-Upload 更新 3858675797（publish_data 14:22:38，addonversion 1.0.5）；changelog=「更新封面…」。标题/描述未动。上传封面同样要重新选 preview.png。
+
+## Session 53 增量（2026-12-21）—— 英雄精英敌人 / 扩展装备库 / 新地图地形
+
+### 敌人多样性（`src/vscripts/gamemode.ts`）
+- `HERO_ELITES`：18 个 Dota 英雄（斯温/水晶室女/巫妖/小小/龙骑士/裂魂人/混沌骑士/撼地者/食人魔魔法师/半人马战行者/冥魂大帝/潮汐猎人/军团指挥官/末日使者/原始野兽/不朽尸王/齐天大圣/哈斯卡），字段 `{hero,name,skill:'nova'|'pull'|'summon',minWave 2..10,scale 1.6..2.0,power 5..7}`。
+- 每波精英数（`onWaveStart`）：`wave>=2` → `heroElitesPending = min(4, 1 + floor((wave-2)/4))`；Boss 波：wave<10 为 0，wave>=10 为 1。它们在该波最前面的刷怪脉冲生成（`spawnHeroElite()`：`CreateUnitByName` + `SetTeam(BADGUYS)` + `SetModelScale` + `scaleCreep(wave+power)`），并**占用波次配额**（`waveSpawned += 1`）。
+- `EXTRA_CREEPS`：13 种中立怪（kobold→satyr_soulstealer→centaur_outrunner→wildkin→mud_golem→furbolg→ogre_mauler→dark_troll→harpy_storm→satyr_hellcaller→big_thunder_lizard→granite_golem→black_dragon，`minWave 1..16`）。`pickUnitType()` 保留原 badguys melee/ranged/gnoll 规则，再按 `chance = min(50, 14 + (wave-1)*4)` 从已解锁池按 weight 抽。
+- Boss：`HERO_BOSSES` 6 个（斧王/莉娜/帕吉/影魔/卓尔游侠/虚空假面），`BOSS_SCALE 1.9`，`scaleCreep(wave + BOSS_EXTRA_STACKS(8))`，每 5 波轮换。
+- **`modifier_rogue_creep` 缩放坑（已修）**：`SetStackCount` 不会刷新百分比回调。非英雄在其 `OnCreated` 延迟里直接 `SetBaseMaxHealth/SetBaseDamage*`；英雄（elite/boss）必须 `unit.CalculateStatBonus(true)` 后再 `SetHealth(max)`，否则永远停在 stack-0 值（脆得像纸）。
+- 非 Boss 波有带 `bossSkill` 的 hero elite 时也走 Boss 技能循环（`hasSkillCaster`）。
+- `spawnPoint()` 对半径做**径向钳制** `SPAWN_RADIUS_MAX = 4500`（外圈是抬高崖壁，只钳 x/y 会刷到崖上卡死）。
+
+### 地图地形（`content/maps/rogue_arena.vmap`）
+- 两阶悬崖外圈、4 个对角水池、中心环形水带 + 铺石广场 + 环路 + 对角路、82 个装饰 prop（古柱/雕像/火盆等）。改 vmap 前必须先关 dota2 再 `map_compile`。
+
+### 扩展装备库（HUD 面板；F4 原生商店保持原版）
+- **为什么不用原生商店**：`sideshop1/sideshop2` 是边路商店，F4 商品页不显示；把 173 件塞进 `secretshop` 会被固定高度的面板直接裁剪且滚轮不滚动。结论：原生商店只卖原版物品（`game/scripts/shops.txt` 已恢复原版 + consumables 里 3 个药水 `item_rogue_potion_str/agi/int`），**不要再往 shops.txt 塞扩展物品**。
+- 157 件扩展装备（neutral 120 / event 32 / custom 5）数据在 `src/vscripts/roguelike/extra_shop_data.ts`（`EXTRA_SHOP_ITEMS: {id,cost,cat,icon}[]`；icon = `panorama/images/items/<icon>_png.vtex` 短名）。在 scratch 用 `gen_extra_shop.mjs` 生成；改列表/价格要同步 `game/scripts/npc/items/rogue_shop_overrides.txt`（152 件 `ItemCost` + `ItemPurchasable 1` + `ItemSellable 1` + `ItemIsNeutralActiveDrop 0`）。
+- KV：`npc_items_custom.txt` 顶部 `#base "items/rogue_shop_overrides.txt"` + `#base "items/rogue_custom_items.txt"`。自创 5 件 `item_rogue_living_seed / flame_cloak / giant_ring / mjolnir_true / bless_box`（ID 921101–921105，ScriptFile `items/rogue_custom_items.lua` ← `src/vscripts/items/rogue_custom_items.ts`）；中文名/描述在 `game/resource/addon_schinese.txt`、英文在 `addon_english.txt`（`DOTA_Tooltip_Ability_item_rogue_*`）。
+- 事件：HUD→server `rogue_extra_buy {id}`；server→HUD `rogue_extra_result {ok,text}`（在面板 `#ExtraShopMsg` 显示绿/红提示：购买成功 / 金币不足 / 背包已满 / 该装备无法购买。**别只用 HUD 横幅 toast——面板打开时横幅被面板盖住**）。Net table：`rogue_hud.extrashop {count, items}`（StartGame / onClientReady / Reload 发）；`rogue_hud.state.gold` 同步原生金币。
+- server `onExtraBuy(id)`：started/!gameOver/hero alive → 查 def → `gold < cost` 拒 → 槽位 0..8 找空位（满则拒）→ `CreateItem(id, undefined, hero)` + `hero.AddItem` → `hero.SetGold(gold-cost, false)` → 结果事件 + `publishState()`。
+- HUD：左上按钮 `#ExtraShopButton`（重开/规则/图鉴/装备库；`ExtraShopButton{margin-left:288px}`）；`#ExtraShopOverlay`（`InfoOverlay Hidden`，`hittest="true"`）内含 3 页签 `OnExtraShopTab('neutral'|'event'|'custom')`、`#ExtraShopGold`、`#ExtraShopGrid`（`.ExtraShopRow` 12 列；`.ExtraShopCard` 含 `.ExtraShopIcon` + `.ExtraShopPrice`，买不起加 `CantAfford` 降透明度）、`#ExtraShopMsg`、关闭按钮。悬停 `$.DispatchEvent("DOTAShowAbilityTooltip", card, itemId)` / `DOTAHideAbilityTooltip`；点击 `BuyExtraItem`（250ms 防连点）发事件；网格 `overflow: clip scroll` 实测滚轮可用。
+- **hittest 必须写在 XML 属性上**（`<Button ... hittest="true">`），CSS 里不能写；自定义按钮不写 hittest 点不到（RulesButton/CodexButton/ExtraShopButton 都已补）。
+- 卡片 CSS 必须 `flow-children: down`，否则价格会叠在图标上。
+- 已删 `game/resource/localization/` 目录（旧本地化副本）；本地化只在 `game/resource/addon_schinese.txt` / `addon_english.txt`。
+
+### 工具经验（Session 53）
+- 截图 `ui_click.ps1` / `dota_shot.ps1` 的 PNG 含标题栏：**屏幕坐标 = PNG 坐标 + (638,122)**。装备库按钮 PNG≈(377,130)；页签 PNG y≈228，x：中立 479 / 活动 697 / 自创 915；网格第一张卡 PNG≈(414,314)，每列 +84px、每行 +100px。
+- `mcp_call.mjs dota_reload_scripts '{"build":false}'`（PowerShell 单引号里直接写 JSON，别写 `\"`）。`dota_reload_scripts` 会触发 `Reload()` → 重启本局（实例上的 monkey-patch 可能保留，重置要重启游戏）。
+- `vcon_eval.mjs` 里的 Lua 不支持 `+=`；eval 片段保持短、单行。

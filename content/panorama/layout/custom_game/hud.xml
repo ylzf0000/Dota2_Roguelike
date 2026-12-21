@@ -33,11 +33,14 @@
         <Button id="QuickRestartButton" class="QuickRestartButton" hittest="true" onactivate="OnRestartClicked()">
             <Label text="重开" />
         </Button>
-        <Button id="RulesButton" class="QuickRestartButton MenuButton RulesButton" onactivate="OnRulesClicked()">
+        <Button id="RulesButton" class="QuickRestartButton MenuButton RulesButton" hittest="true" onactivate="OnRulesClicked()">
             <Label text="规则" />
         </Button>
-        <Button id="CodexButton" class="QuickRestartButton MenuButton CodexButton" onactivate="OnCodexClicked()">
+        <Button id="CodexButton" class="QuickRestartButton MenuButton CodexButton" hittest="true" onactivate="OnCodexClicked()">
             <Label text="图鉴" />
+        </Button>
+        <Button id="ExtraShopButton" class="QuickRestartButton MenuButton ExtraShopButton" hittest="true" onactivate="OnExtraShopClicked()">
+            <Label text="装备库" />
         </Button>
 
         <!-- Chosen upgrades list (left side, read only) -->
@@ -86,6 +89,31 @@
                 <Label class="InfoTitle" text="强化图鉴" />
                 <Panel id="CodexList" class="CodexList" />
                 <Button class="CloseButton" onactivate="OnCodexClose()">
+                    <Label text="关闭" />
+                </Button>
+            </Panel>
+        </Panel>
+
+        <!-- Extra shop: neutral / event / custom items (native gold) -->
+        <Panel id="ExtraShopOverlay" class="InfoOverlay Hidden" hittest="true">
+            <Panel class="InfoFrame ExtraShopFrame">
+                <Label class="InfoTitle" text="装备库 · 中立 / 活动 / 自创" />
+                <Panel class="ExtraShopTabs">
+                    <Button id="ExtraTabNeutral" class="ExtraShopTab" onactivate="OnExtraShopTab('neutral')">
+                        <Label id="ExtraTabNeutralLabel" text="中立装备" />
+                    </Button>
+                    <Button id="ExtraTabEvent" class="ExtraShopTab" onactivate="OnExtraShopTab('event')">
+                        <Label id="ExtraTabEventLabel" text="活动装备" />
+                    </Button>
+                    <Button id="ExtraTabCustom" class="ExtraShopTab" onactivate="OnExtraShopTab('custom')">
+                        <Label id="ExtraTabCustomLabel" text="自创装备" />
+                    </Button>
+                    <Label id="ExtraShopGold" class="ExtraShopGold" text="金币：0" />
+                </Panel>
+                <Panel id="ExtraShopGrid" class="ExtraShopGrid" />
+                <Label id="ExtraShopMsg" class="ExtraShopMsg" text="" />
+                <Label class="ExtraShopHint" text="左键点击购买（消耗原生金币） · 鼠标悬停查看装备说明" />
+                <Button class="CloseButton" onactivate="OnExtraShopClose()">
                     <Label text="关闭" />
                 </Button>
             </Panel>

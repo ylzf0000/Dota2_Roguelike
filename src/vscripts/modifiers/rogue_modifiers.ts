@@ -356,13 +356,20 @@ export class modifier_rogue_burn_dot extends BaseModifier {
 
 @registerModifier()
 export class modifier_rogue_creep extends BaseModifier {
+    private applied = false;
     IsHidden(): boolean { return true; }
     DeclareFunctions(): ModifierFunction[] {
-        return [
-            ModifierFunction.EXTRA_HEALTH_PERCENTAGE,
-            ModifierFunction.BASEDAMAGEOUTGOING_PERCENTAGE,
-            ModifierFunction.MOVESPEED_BONUS_PERCENTAGE,
-        ];
+        const funcs: ModifierFunction[] = [ModifierFunction.MOVESPEED_BONUS_PERCENTAGE];
+        // Hero units (elite heroes / bosses) are real CDOTA_BaseNPC_Hero instances, so
+        // GameMode.scaleCreep() can force a stat recalculation with CalculateStatBonus(true)
+        // and these engine callbacks scale them. Regular creeps do NOT have that method
+        // (and SetStackCount alone never re-evaluates the callbacks → they stayed at the
+        // stack-0 value), so for them the absolute stats are applied directly in OnCreated.
+        const parent = this.GetParent();
+        if (parent && parent.IsHero()) {
+            funcs.push(ModifierFunction.EXTRA_HEALTH_PERCENTAGE, ModifierFunction.BASEDAMAGEOUTGOING_PERCENTAGE);
+        }
+        return funcs;
     }
     /** Creeps must be able to reach the hero to actually hit him. */
     GetModifierMoveSpeedBonus_Percentage(): number {
@@ -379,14 +386,31 @@ export class modifier_rogue_creep extends BaseModifier {
         // 35% at wave 1, ×1.10 per wave (wave 10 ≈ 83%, wave 20 ≈ 214%, wave 24 ≈ 313%, wave 30 ≈ 553%).
         return Math.round((0.35 * Math.pow(1.10, stack - 1) - 1) * 100);
     }
+    /** Non-hero creeps: write the scaled HP / base damage straight onto the unit. */
+    private applyCreepScaling(parent: CDOTA_BaseNPC): void {
+        const stack = Math.max(1, this.GetStackCount());
+        const hpMult = 0.10 * Math.pow(1.18, stack - 1);
+        const dmgMult = 0.35 * Math.pow(1.10, stack - 1);
+        const maxHp = parent.GetBaseMaxHealth() * hpMult;
+        parent.SetBaseMaxHealth(maxHp);
+        parent.SetMaxHealth(maxHp);
+        parent.SetHealth(maxHp);
+        parent.SetBaseDamageMin(parent.GetBaseDamageMin() * dmgMult);
+        parent.SetBaseDamageMax(parent.GetBaseDamageMax() * dmgMult);
+    }
     OnCreated(): void {
         if (!IsServer()) return;
-        // Keep the scaled unit at full health when the max-health bonus lands.
+        // OnCreated runs while the stack count is still 0 (GameMode sets it right after
+        // AddNewModifier), so read the stack and apply everything one tick later.
         Timers.CreateTimer(0.05, () => {
             const parent = this.GetParent();
-            if (parent && !parent.IsNull() && parent.IsAlive()) {
-                parent.SetHealth(parent.GetMaxHealth());
+            if (!parent || parent.IsNull() || !parent.IsAlive()) return;
+            if (!this.applied) {
+                this.applied = true;
+                if (!parent.IsHero()) this.applyCreepScaling(parent);
             }
+            // Keep the scaled unit at full health when the max-health bonus lands.
+            parent.SetHealth(parent.GetMaxHealth());
         });
     }
 }
@@ -925,4 +949,180 @@ export class modifier_rogue_omen extends BaseModifier {
         const heal = attackDamageFor(event.damage) * this.lifestealPct / 100;
         if (heal > 0 && p.IsAlive()) p.Heal(heal, undefined);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Custom shop items (item_rogue_flame_cloak / giant_ring / mjolnir_true / bless_box)
+// 定义在 items/rogue_custom_items.ts，但 @registerModifier 必须放在本文件
+// （safe_debug 在无 debug 库的游廊环境里把 modifier 源文件统一伪装成
+// modifiers/rogue_modifiers.lua）。
+// ---------------------------------------------------------------------------
+
+@registerModifier()
+export class modifier_rogue_item_flame_cloak extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    IsDebuff(): boolean { return false; }
+    IsPurgable(): boolean { return false; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [ModifierFunction.HEALTH_BONUS, ModifierFunction.PHYSICAL_ARMOR_BONUS];
+    }
+    GetModifierHealthBonus(): number { return 200; }
+    GetModifierPhysicalArmorBonus(): number { return 5; }
+    OnCreated(): void {
+        if (IsServer()) this.StartIntervalThink(1.0);
+    }
+    OnIntervalThink(): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (!parent || parent.IsNull() || !parent.IsAlive()) return;
+        const enemies = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            parent.GetAbsOrigin(),
+            undefined,
+            450,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.ANY,
+            false,
+        );
+        const dmg = 30 + parent.GetMaxHealth() * 0.015;
+        for (const enemy of enemies) {
+            if (!enemy || enemy.IsNull() || !enemy.IsAlive()) continue;
+            ApplyDamage({ victim: enemy, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
+        }
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_item_giant_ring extends BaseModifier {
+    IsHidden(): boolean { return false; }
+    IsBuff(): boolean { return true; }
+    IsDebuff(): boolean { return false; }
+    IsPurgable(): boolean { return false; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [
+            ModifierFunction.EXTRA_HEALTH_PERCENTAGE,
+            ModifierFunction.PREATTACK_BONUS_DAMAGE,
+            ModifierFunction.PHYSICAL_ARMOR_BONUS,
+        ];
+    }
+    GetModifierExtraHealthPercentage(): number { return 40; }
+    GetModifierPreAttack_BonusDamage(): number { return 30; }
+    GetModifierPhysicalArmorBonus(): number { return 8; }
+    OnCreated(): void {
+        if (!IsServer()) return;
+        Timers.CreateTimer(0.05, () => {
+            const parent = this.GetParent();
+            if (parent && !parent.IsNull() && parent.IsAlive()) {
+                parent.Heal(parent.GetMaxHealth() * 0.3, undefined);
+            }
+        });
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_item_mjolnir_true extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    IsDebuff(): boolean { return false; }
+    IsPurgable(): boolean { return false; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [
+            ModifierFunction.PREATTACK_BONUS_DAMAGE,
+            ModifierFunction.ATTACKSPEED_BONUS_CONSTANT,
+            ModifierFunction.ON_ATTACK_LANDED,
+        ];
+    }
+    GetModifierPreAttack_BonusDamage(): number { return 35; }
+    GetModifierAttackSpeedBonus_Constant(): number { return 35; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (!parent || parent.IsNull() || event.attacker !== parent) return;
+        if (RandomInt(1, 100) > 25) return;
+        const target = event.target;
+        if (!target || target.IsNull()) return;
+        const origin = target.GetAbsOrigin();
+        const enemies = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            origin,
+            undefined,
+            600,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.CLOSEST,
+            false,
+        );
+        const heroOrigin = parent.GetAbsOrigin();
+        let hits = 0;
+        let from = heroOrigin;
+        let fxDone = false;
+        for (const enemy of enemies) {
+            if (enemy === target) continue;
+            if (hits >= 4) break;
+            if (!enemy || enemy.IsNull() || !enemy.IsAlive()) continue;
+            hits += 1;
+            const to = enemy.GetAbsOrigin();
+            this.zap(from, to);
+            fxDone = true;
+            ApplyDamage({ victim: enemy, attacker: parent, damage: 110, damage_type: DamageTypes.MAGICAL });
+            from = to;
+        }
+        if (hits === 0 && target.IsAlive()) {
+            this.zap(heroOrigin, origin);
+            ApplyDamage({ victim: target, attacker: parent, damage: 110, damage_type: DamageTypes.MAGICAL });
+        }
+        if (fxDone) print(`[roguelike] mjolnir_true chain -> ${hits} targets`);
+    }
+    private zap(from: Vector, to: Vector): void {
+        const fx = ParticleManager.CreateParticle(
+            "particles/items_fx/chain_lightning.vpcf",
+            ParticleAttachment.WORLDORIGIN,
+            undefined,
+        );
+        ParticleManager.SetParticleControl(fx, 0, Vector(from.x, from.y, from.z + 40));
+        ParticleManager.SetParticleControl(fx, 1, Vector(to.x, to.y, to.z + 40));
+        Timers.CreateTimer(0.6, () => {
+            ParticleManager.DestroyParticle(fx, false);
+            ParticleManager.ReleaseParticleIndex(fx);
+        });
+    }
+}
+
+// --- 福佑礼盒的永久小加成（可叠加，stack = 层数） ---------------------------
+
+@registerModifier()
+export class modifier_rogue_gift_attack extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.PREATTACK_BONUS_DAMAGE]; }
+    GetModifierPreAttack_BonusDamage(): number { return 20 * this.GetStackCount(); }
+}
+
+@registerModifier()
+export class modifier_rogue_gift_speed extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ATTACKSPEED_BONUS_CONSTANT]; }
+    GetModifierAttackSpeedBonus_Constant(): number { return 15 * this.GetStackCount(); }
+}
+
+@registerModifier()
+export class modifier_rogue_gift_health extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.HEALTH_BONUS]; }
+    GetModifierHealthBonus(): number { return 200 * this.GetStackCount(); }
+}
+
+@registerModifier()
+export class modifier_rogue_gift_armor extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.PHYSICAL_ARMOR_BONUS]; }
+    GetModifierPhysicalArmorBonus(): number { return 4 * this.GetStackCount(); }
+}
+
+@registerModifier()
+export class modifier_rogue_gift_regen extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.HEALTH_REGEN_CONSTANT]; }
+    GetModifierHealthRegenConstant(): number { return 2 * this.GetStackCount(); }
 }

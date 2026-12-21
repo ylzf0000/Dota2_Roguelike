@@ -142,6 +142,7 @@ function OnState(state: RogueHudState): void {
         omenLabel.text = state.omenName ? "本局词条 · " + state.omenName + "：" + state.omenDesc : "";
         omenLabel.SetHasClass("Hidden", !state.omenName);
     }
+    UpdateExtraShopGold();
 
     // Wave / hero-boss announcements
     const bossLabel = state.bossName ? state.bossName : "BOSS";
@@ -452,6 +453,119 @@ function OnCodexClose(): void {
 }
 
 // ---------------------------------------------------------------------------
+// Extra shop: neutral / event / custom items (custom HUD panel, native gold)
+// ---------------------------------------------------------------------------
+
+const EXTRA_TABS: { key: string; labelId: string; name: string }[] = [
+    { key: "neutral", labelId: "ExtraTabNeutralLabel", name: "中立装备" },
+    { key: "event", labelId: "ExtraTabEventLabel", name: "活动装备" },
+    { key: "custom", labelId: "ExtraTabCustomLabel", name: "自创装备" },
+];
+
+let extraShopItems: RogueExtraShopItem[] = [];
+let extraShopTab = "neutral";
+let extraShopCards: { cost: number; panel: Panel }[] = [];
+let lastExtraBuyAt = -1;
+
+function extraGold(): number {
+    return lastState && lastState.gold !== undefined ? lastState.gold : 0;
+}
+
+function UpdateExtraShopGold(): void {
+    const lbl = $("#ExtraShopGold") as LabelPanel;
+    if (lbl) lbl.text = "金币：" + extraGold();
+    const gold = extraGold();
+    for (const c of extraShopCards) {
+        if (c.panel) c.panel.SetHasClass("CantAfford", gold < c.cost);
+    }
+}
+
+function OnExtraShopTab(tab: string): void {
+    extraShopTab = tab;
+    const msg = $("#ExtraShopMsg") as LabelPanel;
+    if (msg) msg.text = "";
+    RenderExtraShop();
+}
+
+function RenderExtraShop(): void {
+    const grid = $("#ExtraShopGrid") as Panel;
+    if (!grid) return;
+    grid.RemoveAndDeleteChildren();
+    extraShopCards = [];
+
+    for (const t of EXTRA_TABS) {
+        const lbl = $("#" + t.labelId) as LabelPanel;
+        let n = 0;
+        for (const it of extraShopItems) if (it.cat === t.key) n++;
+        if (lbl) lbl.text = t.name + " (" + n + ")";
+        const btn = $("#ExtraTab" + t.key.charAt(0).toUpperCase() + t.key.substring(1)) as Button;
+        if (btn) btn.SetHasClass("Active", extraShopTab === t.key);
+    }
+
+    const filtered: RogueExtraShopItem[] = [];
+    for (const it of extraShopItems) if (it.cat === extraShopTab) filtered.push(it);
+
+    if (filtered.length === 0) {
+        const empty = $.CreatePanel("Label", grid, "") as LabelPanel;
+        empty.AddClass("ExtraShopEmpty");
+        empty.text = extraShopItems.length === 0 ? "装备库加载中…" : "这一页暂时没有装备";
+        UpdateExtraShopGold();
+        return;
+    }
+
+    const COLS = 12;
+    let row: Panel | undefined = undefined;
+    for (let i = 0; i < filtered.length; i++) {
+        if (i % COLS === 0) {
+            row = $.CreatePanel("Panel", grid, "") as Panel;
+            row.AddClass("ExtraShopRow");
+        }
+        const it = filtered[i];
+        const card = $.CreatePanel("Button", row as Panel, "") as Button;
+        card.AddClass("ExtraShopCard");
+        const img = $.CreatePanel("Image", card, "") as ImagePanel;
+        img.AddClass("ExtraShopIcon");
+        img.SetImage("s2r://panorama/images/items/" + it.icon + "_png.vtex");
+        const price = $.CreatePanel("Label", card, "") as LabelPanel;
+        price.AddClass("ExtraShopPrice");
+        price.text = "" + it.cost;
+        const itemId = it.id;
+        card.SetPanelEvent("onmouseover", () => {
+            $.DispatchEvent("DOTAShowAbilityTooltip", card, itemId);
+        });
+        card.SetPanelEvent("onmouseout", () => {
+            $.DispatchEvent("DOTAHideAbilityTooltip");
+        });
+        card.SetPanelEvent("onactivate", () => BuyExtraItem(itemId));
+        extraShopCards.push({ cost: it.cost, panel: card });
+    }
+    UpdateExtraShopGold();
+}
+
+function BuyExtraItem(id: string): void {
+    const now = Game.Time();
+    if (now - lastExtraBuyAt < 0.25) return;
+    lastExtraBuyAt = now;
+    GameEvents.SendCustomGameEventToServer("rogue_extra_buy", { id });
+}
+
+function OnExtraShopClicked(): void {
+    const overlay = $("#ExtraShopOverlay") as Panel;
+    if (!overlay) return;
+    if (overlay.BHasClass("Hidden")) {
+        RenderExtraShop();
+        overlay.RemoveClass("Hidden");
+    } else {
+        overlay.AddClass("Hidden");
+    }
+}
+
+function OnExtraShopClose(): void {
+    const overlay = $("#ExtraShopOverlay") as Panel;
+    if (overlay) overlay.AddClass("Hidden");
+}
+
+// ---------------------------------------------------------------------------
 // Damage numbers
 // ---------------------------------------------------------------------------
 
@@ -487,12 +601,21 @@ CustomNetTables.SubscribeNetTableListener("rogue_hud", (_table, key, value) => {
     if (!value) return;
     if (key === "state") OnState(value as RogueHudState);
     else if (key === "build") OnBuild(value as RogueHudBuild);
+    else if (key === "extrashop") {
+        extraShopItems = toList<RogueExtraShopItem>((value as unknown as RogueExtraShopTable).items as unknown);
+        const overlay = $("#ExtraShopOverlay") as Panel;
+        if (overlay && !overlay.BHasClass("Hidden")) RenderExtraShop();
+    }
 });
 
 const initialState = CustomNetTables.GetTableValue("rogue_hud", "state");
 if (initialState) OnState(initialState as RogueHudState);
 const initialBuild = CustomNetTables.GetTableValue("rogue_hud", "build");
 if (initialBuild) OnBuild(initialBuild as RogueHudBuild);
+const initialExtra = CustomNetTables.GetTableValue("rogue_hud", "extrashop");
+if (initialExtra) {
+    extraShopItems = toList<RogueExtraShopItem>((initialExtra as unknown as RogueExtraShopTable).items as unknown);
+}
 
 GameEvents.Subscribe("rogue_toast", data => {
     ShowBanner(data.text, false);
@@ -510,6 +633,13 @@ GameEvents.Subscribe("rogue_codex", data => {
     codexEntries = toList<RogueCodexEntry>((data as unknown as RogueCodexEvent).entries as unknown);
     const overlay = $("#CodexOverlay") as Panel;
     if (overlay && !overlay.BHasClass("Hidden")) RenderCodex();
+});
+GameEvents.Subscribe("rogue_extra_result", data => {
+    const d = data as unknown as NetworkedData<RogueExtraResultEvent>;
+    const lbl = $("#ExtraShopMsg") as LabelPanel;
+    if (!lbl || !d) return;
+    lbl.text = d.text || "";
+    lbl.SetHasClass("Bad", !d.ok);
 });
 
 // Handshake: tell the server we are subscribed. It re-sends the live state/build/offer.

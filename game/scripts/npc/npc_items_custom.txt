@@ -1,3 +1,6 @@
+#base "items/rogue_shop_overrides.txt"
+#base "items/rogue_custom_items.txt"
+
 "DOTAAbilities"
 {
 	"item_rogue_potion_str"

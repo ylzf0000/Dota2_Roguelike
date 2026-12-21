@@ -18,7 +18,10 @@
 - **开局独特三选一**（选一个）：散弹（20%+ 概率触发范围散弹）/ 暗杀（25%+ 概率触发高额暗杀伤害）/ 分裂箭（攻击同时打附近 2 个敌人）。
 - 共 **21 个强化**：17 个常规强化 + 3 个开局独特强化 + 1 个「范围处决」；每个最高 5 级（少数 maxLevel 1），**满级触发"进化"**，获得额外效果。新增了叠层 / 条件 / 任务 / 转化 / 触发专精五条机制型强化，见下方「机制型强化」。
 - 按 **F4** 打开 **Dota 原生装备商店**，**右键**点装备即可直接购买（原生金币、原生价格；已开启「通用商店」，野外/神秘商店的物品也能买，见下文「商店与装备」）。
-- 每 5 波出现一个 Boss（6 个英雄 Boss 轮换：斧王 / 莉娜 / 帕吉 / 影魔 / 卓尔游侠 / 虚空假面；波次只在清完当前波后前进）。
+- **扩展装备库**：左上角「装备库」按钮打开自建面板，额外 **157 件装备**用原生金币购买 —— 中立装备 120 件（现版本宝饰 T1–T4 + 历代经典中立）/ 活动模式装备 32 件 / 自创装备 5 件，悬停看原生 tooltip，左键购买。
+- **敌人**：普通小兵 + 13 种中立野怪（随波次解锁，从狗头人到黑龙）；从第 2 波起每波还会刷出 **1.6–2.0 倍大的 Dota 英雄精英**（18 个英雄：斯温 / 小小 / 潮汐 / 末日 / 原始野兽…，会放范围技、拉人、召唤），第 1 波之后逐步加量。
+- 每 5 波出现一个 Boss（6 个英雄 Boss 轮换：斧王 / 莉娜 / 帕吉 / 影魔 / 卓尔游侠 / 虚空假面，模型 1.9 倍；波次只在清完当前波后前进）。
+- **地图**：两阶悬崖围成的圆形竞技场，中心是环形水带 + 铺石广场 + 环路 + 对角路，四角有水池，四周摆了古柱 / 雕像 / 火盆等装饰；刷怪点限制在竞技场地面内（半径 ≤ 4500）。
 - **全图无迷雾**（`SetFogOfWarDisabled(true)`，整张地图可见）。
 - **每局环境词条**：开局随机 1 条（10 条等权池），如「泰坦之握：攻击力 +25，攻击速度 -15」「兽潮：每波敌人 +20%」「命运宠儿：额外 1 次免费重抽」，显示在顶栏下方。
 - 死亡后显示结算面板（存活时间 / 波次 / 击杀 / 英雄等级），点击 **再来一局** 重新开始（换新英雄：1 级、清空装备与金币）。
@@ -54,16 +57,25 @@
 
 > 关键词（普通攻击 / 攻击命中 / 触发类）与所有公式见 [docs/rules.md](docs/rules.md)；游戏内左上角 **规则** 与 **图鉴** 按钮可随时查。
 
-## 商店与装备（Dota 原生商店）
+## 商店与装备（Dota 原生商店 + 「装备库」面板）
+
+**A. F4 原生商店（只卖原版物品）**
 
 - 商店就是 **Dota 原生的装备商店**：按 **F4** 打开（和平时 Dota 一样），商品、价格、tooltip、攻略都是游戏本体的内容。
 - **购买**：在商店里 **右键**点装备图标即可直接购买（和正常游戏一样；左键是加进快速购买）。
 - **金币**就是 Dota 原生金币：击杀小兵 / 野怪 / Boss 按 Dota 的赏金给钱（引擎计算）。我们的自建顶栏不再显示金币——屏幕右下角那个金色数字才是真的。
 - 可买 Dota 的所有装备，**没有**自定义目录/自定义价格/「每件唯一」「最多 6 件」之类的限制；背包就是原生的 6 格 + 背包栏。
-- **通用商店**：`GameRules:SetUseUniversalShopMode(true)` → **野外商店（边路商店）/ 神秘商店的物品也都能在基地商店买到**（只要在商店范围内）。
+- **通用商店**：`GameRules:SetUseUniversalShopMode(true)` → **野外商店（边路商店）/ 神秘商店的物品也都能在基地商店买到**（只要在商店范围内）。另外 consumables 里加了 3 个属性药水（力量/敏捷/智力，`item_rogue_potion_str/agi/int`）。
 - 原生商店与升级三选一都**不暂停**战斗。
 - **再来一局**会移除身上所有装备并把金币清零。
 - 实现要点：地图 vmap 里加了 `ent_dota_shop`（home 商店、team 2、shopkeeper 模型）；`GameMode.setupNativeShop()` 每次开局/重开调用 `SpawnDOTAShopTriggerRadiusApproximate(Vector(0,0,0), 12000)` 铺一个覆盖全场的大商店触发区 → 英雄始终"在商店范围内"，购买直接进背包。`hud.ts` 的隐藏清单放开了 `INVENTORY_SHOP`、`INVENTORY_GOLD`、`INVENTORY_QUICKBUY`、`SHOP_SUGGESTEDITEMS`、`SHOP_COMMONITEMS`。
+- ⚠️ 原生商店面板是固定高度、不能滚动的，`sideshop1/2` 又是边路商店不显示，所以**超过原版的装备不要塞进 `game/scripts/shops.txt`**（会被裁剪）。
+
+**B. 左上「装备库」面板（157 件扩展装备）**
+
+- 点左上角 **装备库** 按钮打开：三个页签 **中立装备 (120) / 活动装备 (32) / 自创装备 (5)**；每张卡显示图标 + 价格，买不起的会变暗；鼠标悬停显示原生 tooltip；**左键点击购买**（同样花 Dota 原生金币，直接进背包；金币不足 / 背包已满 / 买不起会在面板底部红字提示，成功绿字提示）。
+- 中立装备 = 现版本 48 个宝饰（按 T1–T4 定价 700 / 1400 / 2400 / 3800）+ 72 个历代经典中立（700–1500）；活动装备 = 32 个 Dota 活动模式物品（400–4500）；自创装备 5 个：草木之灵 1800 / 烈焰斗篷 2400 / 巨人戒指 2600 / 雷神之锤·真 5200 / 福佑礼盒 600（`src/vscripts/items/rogue_custom_items.ts` + `game/scripts/npc/items/rogue_custom_items.txt`）。
+- 实现：`src/vscripts/roguelike/extra_shop_data.ts`（`EXTRA_SHOP_ITEMS`）；KV 定价在 `game/scripts/npc/items/rogue_shop_overrides.txt`；HUD→server `rogue_extra_buy`，server→HUD `rogue_extra_result`；net table `rogue_hud.extrashop` 与 `rogue_hud.state.gold`；server `GameMode.onExtraBuy(id)` 校验后 `CreateItem` + `AddItem` + `SetGold`。
 
 ## 人物 UI、小地图与外观
 
@@ -112,6 +124,8 @@ npm run build        # 编译 TypeScript → Lua / Panorama JS
 │       ├── gamemode.ts               # 游戏主循环（接线层）：波次/Boss/选卡/重抽/词条/死亡/重开
 │       ├── roguelike/                # upgrades.ts 文案/标签 + upgrade_values.ts 数值唯一来源
 │       │                             # + draft.ts 权重抽取 + rng.ts + run_events.ts 词条 + attack_context.ts
+│       │                             # + extra_shop_data.ts 装备库 157 件数据
+│       ├── items/rogue_custom_items.ts  # 5 个自创装备的 item_lua 实现
 │       ├── modifiers/rogue_modifiers.ts  # 全部 modifier 实现
 │       ├── lib/                      # tstl-utils、dota_ts_adapter、timers
 │       └── mcp_debug.lua             # MCP DebugSDK（开发调试用，可选）
@@ -127,6 +141,8 @@ npm run build        # 编译 TypeScript → Lua / Panorama JS
 │   ├── scripts/custom_net_tables.txt # 声明 rogue_hud net table
 │   └── scripts/npc/
 │       ├── npc_abilities_custom.txt
+│       ├── npc_items_custom.txt      # #base 引入 items/rogue_shop_overrides.txt + items/rogue_custom_items.txt
+│       ├── items/                    # rogue_shop_overrides.txt（152 件定价/可购）+ rogue_custom_items.txt（5 个自创装备）
 │       └── npc_heroes_custom.txt     # 狙击手饰品覆盖（AttachWearables，纯 ASCII 注释！）
 ├── scripts/                          # install / launch / copy-debug 脚本
 ├── tests/                            # 纯逻辑测试（npm test；编译到 tests/.build，不入库）
