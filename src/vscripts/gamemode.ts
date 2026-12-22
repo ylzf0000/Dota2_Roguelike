@@ -32,6 +32,12 @@ const MAX_PER_GROUP = 16;
 const ARENA_HALF = 5000;
 /** Spawn ring cap (radial): keeps every spawn inside the flat arena floor, away from the cliff rim. */
 const SPAWN_RADIUS_MAX = 4500;
+/**
+ * Playable cap for the hero. The boundary ring is 96 rock monoliths at R=6500
+ * whose inner faces start around r=6100; they have no nav collision, so the
+ * hero is clamped radially just in front of them.
+ */
+const ARENA_BOUND_RADIUS = 5850;
 
 interface EnemyInfo {
     unit: CDOTA_BaseNPC;
@@ -453,6 +459,9 @@ export class GameMode {
             if (!this.respawnPending) this.onHeroDeath();
             return;
         }
+
+        // The rock ring has no nav collision, so keep the hero in front of it.
+        this.clampHeroToArena(hero);
 
         // NOTE: upgrade offers no longer pause the game (side panel, pick whenever).
         this.runTime += TICK;
@@ -894,6 +903,22 @@ export class GameMode {
         if (mod !== undefined) mod.SetStackCount(stack);
         if (unit.IsHero()) unit.CalculateStatBonus(true);
         unit.SetHealth(unit.GetMaxHealth());
+    }
+
+    /** Radial clamp: stops the hero at ARENA_BOUND_RADIUS so he never walks into the rock wall. */
+    private clampHeroToArena(hero: CDOTA_BaseNPC_Hero): void {
+        const p = hero.GetAbsOrigin();
+        const c = this.center;
+        const dx = p.x - c.x;
+        const dy = p.y - c.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d <= ARENA_BOUND_RADIUS) return;
+        const k = ARENA_BOUND_RADIUS / d;
+        hero.SetAbsOrigin(Vector(c.x + dx * k, c.y + dy * k, p.z));
+        ExecuteOrderFromTable({
+            UnitIndex: hero.entindex(),
+            OrderType: UnitOrder.STOP,
+        });
     }
 
     private spawnPoint(radiusMin: number, radiusMax: number): Vector {

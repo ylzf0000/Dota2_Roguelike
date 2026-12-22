@@ -276,3 +276,7 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - 截图 `ui_click.ps1` / `dota_shot.ps1` 的 PNG 含标题栏：**屏幕坐标 = PNG 坐标 + (638,122)**。装备库按钮 PNG≈(377,130)；页签 PNG y≈228，x：中立 479 / 活动 697 / 自创 915；网格第一张卡 PNG≈(414,314)，每列 +84px、每行 +100px。
 - `mcp_call.mjs dota_reload_scripts '{"build":false}'`（PowerShell 单引号里直接写 JSON，别写 `\"`）。`dota_reload_scripts` 会触发 `Reload()` → 重启本局（实例上的 monkey-patch 可能保留，重置要重启游戏）。
 - `vcon_eval.mjs` 里的 Lua 不支持 `+=`；eval 片段保持短、单行。
+
+## Session 55 增量（地图边界）
+- `content/maps/rogue_arena.vmap` 外圈新增 96 块 `props_rock/riveredge_rock_wall00Xa` 巨岩（R=6500，scale 1.5–1.85，弧距 425）围成一圈；重生成用 scratch `gen_rock_ring.mjs`（先关 dota2 → 还原备份/删除旧实体 → `map_add_entity` 批量 → `map_compile {"name":"rogue_arena"}`）。
+- 岩壁无寻路碰撞：`gamemode.ts` 的 `ARENA_BOUND_RADIUS = 5850` + `clampHeroToArena()`（onTick 径向拉回 + STOP）把英雄挡在岩壁内侧；别去掉。

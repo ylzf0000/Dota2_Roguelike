@@ -502,3 +502,14 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
   2. 新增 `scripts/gen-shop-overrides.mjs` + `npm run gen:shop`：从 `extra_shop_data.ts` 单一来源生成上述 KV（价格和装备库一致，避免手改漂移）；旧的 scratch `gen_shop.mjs` 标记废弃（它会重写 shops.txt 的 sideshop，别再用）。
   3. `gamemode.ts onExtraBuy` 加保险：`AddItem` 后若物品仍存在且 `GetItemSlot() > 8`（被引擎塞进中立槽/仓库）→ `RemoveItem` + 退款 + 提示「这件装备无法放进物品栏，已退款」，不再出现“扣钱看不见”。
 - **验证（重启后新局）**：`onExtraBuy('item_paladin_sword')` → 槽 0、金币 6000→5139（含赏金）、`HasItemInInventory=true`；再买 `item_vampire_fangs`（槽 1）、`item_philosophers_stone`（槽 2）均 L1 正常入包；`FindAllModifiers` 有 `modifier_item_paladin_sword / modifier_item_vampire_fangs / modifier_item_philosophers_stone`；截图确认物品栏出现骑士剑/吸血鬼獠牙/贤者石 3 个图标。`npm run build` OK、`npm test` 9/9。
+
+---
+
+### Session 55（2026-12-22）—— 地图边界：96 块岩壁巨石围成一圈 + 径向移动钳制
+
+- **需求**：用户希望地图四周有可见的边界把场地"围起来一圈"。
+- **方案**：`content/maps/rogue_arena.vmap` 新增 96 个 `prop_dynamic`（`models/props_rock/riveredge_rock_wall001a..004a`，`solid=1`，`modelscale 1.50–1.85`，z = `128 + (-minY)*scale` 抬高到地面），沿 R=6500±70 等距（弧距≈425）围成一整圈，`yaw = 切向角 + 90° ± 25°` 做自然错落。生成器：session scratch `gen_rock_ring.mjs`（确定性种子 20261222）→ `rock_calls.json` → `map_add_entity` 批量 → `map_compile {"name":"rogue_arena"}`（108 compiled / 0 failed）。改 vmap 前必须先关 dota2。
+- **为什么不用斗兽场砖墙**：第一版用 40 段 `colosseum_wall001..005` 放大 2.52 倍，实机是巨型方盒且段间有缺口，观感生硬，已还原备份重做。
+- **实机验证**：`#Entities:FindAllByClassname('prop_dynamic') == 186`（原 90 + 96）；岩壁把视野围成一圈：从东墙脚看英雄（2m）只到巨石脚边，南/西南/西北都是连绵蓝灰色巨岩壁，带压迫感；fog 下远景也可见。
+- **穿墙问题 & 修复**：`prop_dynamic solid=1` 不会挡寻路——英雄能直接穿过岩体走到地形 nav 边缘 r≈6688。`gamemode.ts` 新增 `ARENA_BOUND_RADIUS = 5850` + `clampHeroToArena(hero)`（onTick 每 tick 径向钳制：超出则 `SetAbsOrigin` 拉回圆上并 `UnitOrder.STOP` 停步）。实测 `SetAbsOrigin(5700,0)` 后 `MoveToPosition(7200,0)` 3 秒后停在 r=5850 整。
+- **已知遗留**：老装饰里 4 个 `ancient_wall_statue001`（r≈6297）被岩壁吞没（无功能影响）；4 个对角水池的浅蓝图块是 Session 53 遗留观感问题，与边界无关。
