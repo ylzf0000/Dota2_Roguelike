@@ -15,6 +15,7 @@
     "../src/vscripts/roguelike/draft.ts",
     "../src/vscripts/roguelike/rng.ts",
     "../src/vscripts/roguelike/run_events.ts",
-    "../src/vscripts/roguelike/attack_context.ts"
+    "../src/vscripts/roguelike/attack_context.ts",
+    "../src/vscripts/roguelike/wave_table.ts"
   ]
 }

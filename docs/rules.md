@@ -59,6 +59,23 @@
 - 每局开局（StartGame / OnRestart）用同一 `Rng` 权重随机抽 1 条，写进顶部 OmenLabel 和结算面板。
 - 属性类由 `modifier_rogue_omen`（params）提供；规则类由 GameMode 读 `runOmen`（killGold/bossKillGold/waveHealPct/extraReroll/hordePct）。
 
+## 波次、Boss 与敌人原型（Session 57，`wave_table.ts`）
+
+- 波次表的唯一来源：`src/vscripts/roguelike/wave_table.ts`。1–20 波是显式批次表（每批 `at` 秒 / `unit` / `count` / 可选 `hpPct` `dmgPct` `gold` `arch` `stackDelta`），总量仍等于旧的 `10 + 5×波次`（W1 15 → W20 110）；21 波起为程序化无尽波（总量 `110 + (波次-20)×8`，每 5 波额外 +10% 批次强度）。
+- 词条 `omen_horde`：每批数量 ×1.2 四舍五入、至少 1 只；不修改源表。
+- Boss：每 5 波一个英雄 Boss（`HERO_BOSSES` 轮换，`bossTierFor(wave)` 决定档位）。
+  - 普通 Boss（W5/15/25…）：模型 ×1.9，额外 +8 层，1 次 Boss 掉落草稿。
+  - 小 Boss（W10/30/50…）：模型 ×2.1，额外 +12 层，击杀 +150 金，1 次草稿。
+  - 总 Boss（W20/40/60…）：模型 ×2.35，额外 +18 层，击杀 +300 金，**2 次**草稿。
+- 英雄精英（18 个，每波 1–4 个）不再占波次配额，在波次开始的第一个 tick 出场。波次结束条件：所有批次已放出 + 精英已全部出场 + 场上敌人清空。
+- 敌人原型 `arch`（批次未写时按 `defaultArchetype(unit)`）：
+  - `dasher`（豺狼刺客 / 半人马）：每 3.4s 在 320–1250 距离内朝英雄瞬移突进最多 330 距离。
+  - `turret`（远程兵种）：原地不动，3.6s 一次对英雄当前位置放 1.2s 闪电预警，随后 240 范围爆炸（5% 最大生命 + 10 + 波次×2 魔法伤害，可走位躲开）。
+  - `exploder`（狗头人）：进入 260 范围后停下点引信 0.9s，随后 300 范围自爆（7% 最大生命 + 10 + 波次×3 魔法伤害）；自爆无攻击者 → 不给击杀数/金币。
+  - `flyer`（鹰身女妖）：生成时基础移速 ×1.3。
+- 首次出现：W4 自爆 + 冲刺，W6 飞行，W7 炮台。
+- `modifier_rogue_creep` 的 `OnCreated(kv)` 读取 `{hpPct, dmgPct}`，叠加在波次缩放之上（非英雄乘进 BaseMaxHealth / BaseDamage；英雄加到 EXTRA_HEALTH / BASEDAMAGEOUTGOING 回调）。
+
 ## 状态同步
 
 - `rogue_hud.state`：小表（波次/击杀/时间/命数/词条/攻速/移速等），每秒一次。
@@ -76,6 +93,6 @@
 ## 工程约定
 
 - 数值只写在 `upgrade_values.ts` 的 `upgradeNumbers(id,lvl)`，文案模板里只允许 `{placeholder}`。`tests/upgrades.test.cjs` 会断言「模板内没有硬编码数字 / 没有没被替换的 {占位} / 效果字符串非空」。
-- 纯逻辑（draft / rng / run_events / attack_context / upgrade_values）不引用 Dota 全局；`npm test` 用 tsc 编到 `tests/.build` 后 Node 跑。
+- 纯逻辑（draft / rng / run_events / attack_context / upgrade_values / wave_table）不引用 Dota 全局；`npm test` 用 tsc 编到 `tests/.build` 后 Node 跑。
 - 选择/抽取的随机数走 `GameMode.rng`（Lehmer），seed 在 `[roguelike] run started seed=...` / `run restarted seed=...` 打印，方便复现。
 - 新文件：`roguelike/{upgrade_values,draft,rng,run_events,attack_context}.ts`；`tests/*`；`docs/rules.md`。

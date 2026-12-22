@@ -357,6 +357,9 @@ export class modifier_rogue_burn_dot extends BaseModifier {
 @registerModifier()
 export class modifier_rogue_creep extends BaseModifier {
     private applied = false;
+    /** Extra percentages from the wave-table spawn batch (AddNewModifier kv). */
+    private extraHpPct = 0;
+    private extraDmgPct = 0;
     IsHidden(): boolean { return true; }
     DeclareFunctions(): ModifierFunction[] {
         const funcs: ModifierFunction[] = [ModifierFunction.MOVESPEED_BONUS_PERCENTAGE];
@@ -379,18 +382,18 @@ export class modifier_rogue_creep extends BaseModifier {
         const stack = this.GetStackCount();
         // Exponential scaling: wave 1 = 10% of base HP, ×1.18 per wave
         // (wave 10 ≈ 44%, wave 15 ≈ 100%, wave 20 ≈ 232%, wave 24 ≈ 450%, wave 30 ≈ 1220%).
-        return Math.round((0.10 * Math.pow(1.18, stack - 1) - 1) * 100);
+        return Math.round((0.10 * Math.pow(1.18, stack - 1) - 1) * 100) + this.extraHpPct;
     }
     GetModifierBaseDamageOutgoing_Percentage(): number {
         const stack = this.GetStackCount();
         // 35% at wave 1, ×1.10 per wave (wave 10 ≈ 83%, wave 20 ≈ 214%, wave 24 ≈ 313%, wave 30 ≈ 553%).
-        return Math.round((0.35 * Math.pow(1.10, stack - 1) - 1) * 100);
+        return Math.round((0.35 * Math.pow(1.10, stack - 1) - 1) * 100) + this.extraDmgPct;
     }
     /** Non-hero creeps: write the scaled HP / base damage straight onto the unit. */
     private applyCreepScaling(parent: CDOTA_BaseNPC): void {
         const stack = Math.max(1, this.GetStackCount());
-        const hpMult = 0.10 * Math.pow(1.18, stack - 1);
-        const dmgMult = 0.35 * Math.pow(1.10, stack - 1);
+        const hpMult = 0.10 * Math.pow(1.18, stack - 1) * (1 + this.extraHpPct / 100);
+        const dmgMult = 0.35 * Math.pow(1.10, stack - 1) * (1 + this.extraDmgPct / 100);
         const maxHp = parent.GetBaseMaxHealth() * hpMult;
         parent.SetBaseMaxHealth(maxHp);
         parent.SetMaxHealth(maxHp);
@@ -398,7 +401,11 @@ export class modifier_rogue_creep extends BaseModifier {
         parent.SetBaseDamageMin(parent.GetBaseDamageMin() * dmgMult);
         parent.SetBaseDamageMax(parent.GetBaseDamageMax() * dmgMult);
     }
-    OnCreated(): void {
+    OnCreated(kv?: { hpPct?: number; dmgPct?: number }): void {
+        if (kv) {
+            this.extraHpPct = kv.hpPct ?? 0;
+            this.extraDmgPct = kv.dmgPct ?? 0;
+        }
         if (!IsServer()) return;
         // OnCreated runs while the stack count is still 0 (GameMode sets it right after
         // AddNewModifier), so read the stack and apply everything one tick later.

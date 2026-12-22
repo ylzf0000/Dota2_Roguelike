@@ -288,3 +288,10 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - **常量**：`SPAWN_RADIUS_MAX = 1600`、`ARENA_BOUND_RADIUS = 2000`（`clampHeroToArena` 不变）。实测钳制停在 r=1999。
 - **小地图**：旧 tga 实际是纯草纹理；`gen_overview_small.mjs` 程序化重绘 512² 俯视图，`game/resource/overviews/rogue_arena.txt` → `pos_x -3000 pos_y 3000 scale 11.7188`；`content/materials/overviews/rogue_arena.tga` 为新图，`addon_compile_content` 已编译。**游戏内显示未目视确认**。
 - **待修（下次用户停玩后）**：场内 props 偏多（删 6 外圈残柱+4 池边残柱）；水池方块浅蓝 tile 观感；缩图后节奏/数值实测。Brodota 可借鉴玩法清单见研究笔记 §6。
+
+## Session 57 增量（波次表 + 敌人技能化；仅源码，待用户停玩后编译验证）
+- **规则**：修改了刷新逻辑 —— 旧的「每 SPAWN_INTERVAL 秒 spawnGroup/pickUnitType/quotaForWave」已全部删除；波次由 `src/vscripts/roguelike/wave_table.ts` 数据驱动（1–20 波显式批次，每批 `{at,unit,count,hpPct?,dmgPct?,gold?,arch?,stackDelta?}`，总量 = `10+5×波次`；21+ 无尽生成）。`docs/rules.md` 有完整「波次、Boss 与敌人原型」一节。改表只改 `wave_table.ts` 并跑 `npm test`（`tests/wave_table.test.cjs` 会校验总量、时间排序、单位合法、Boss 档位、omen 缩放、无尽确定性）。
+- **Boss 档位**：`bossTierFor(wave)` → 5 的倍数：`normal`；10 的倍数：`mini`（scale 2.1 / +12 stacks / +150 金）；20 的倍数：`final`（scale 2.35 / +18 stacks / +300 金 / 2 次 Boss 草稿）；`bossName` 带 `【小Boss】/【总Boss】`。
+- **敌人原型**：`EnemyInfo.arch`；`defaultArchetype(unit)`：gnoll/centaur→dasher（3.4s 瞬移 330）、kobold→exploder（260 内点 0.9s 引信自爆，自爆无击杀/金币）、harpy→flyer（基础移速 ×1.3）、远程批 `arch:"turret"`（站桩，3.6s 一次 1.2s 预警 + 240 范围爆炸）。逻辑集中在 `GameMode.tickEnemyArchetypes()`；`chaseElapsed` 循环对 turret/已点引信的 exploder 跳过。
+- **modifier_rogue_creep**：`OnCreated(kv)` 接受 `{hpPct, dmgPct}` 额外百分比（叠加在系数缩放上，非英雄乘 BaseMaxHealth/BaseDamage，英雄加到 EXTRA_HEALTH/BASEDAMAGEOUTGOING 回调）；`GameMode.scaleCreep(unit, stack, hpPct=0, dmgPct=0)`。
+- **验证**：`npx tsc -p src/vscripts/tsconfig.json --noEmit` OK；`npx tstl --project src/vscripts/tsconfig.json --outDir <TEMP>` OK（验证不写 game/ 的转译）；`npm test` 14/14。**未 `npm run build`、未实机**（用户在玩）→ 停玩后先 build 再实机验证（清单见 STATUS.md Session 57）。

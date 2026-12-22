@@ -524,3 +524,28 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **小地图**：发现旧 `rogue_arena.tga` 实际只是纯草纹理；`gen_overview_small.mjs` 重绘 512×512 俯视图（草地/崖壁/48 岩环/4 水池/护城河/广场/环路/十字+对角路/8 石柱），`game/resource/overviews/rogue_arena.txt` 改为 `pos_x -3000 pos_y 3000 scale 11.7188`；`addon_compile_content` 已编译（2 compiled）。**未进游戏目视确认**。
 - **未验证/待修**：（1）新小地图实际显示；（2）场内白色残柱/壁像偏多 → 建议删 6 外圈残柱 + 4 池边残柱；（3）水池方块浅蓝 tile 观感（S53 遗留）；（4）缩图后 `SPAWN_RADIUS_MAX=1600` 怪贴脸很快，节奏/数值待实测。
 - **用户规则**：用户 21:54 自己启动了游戏（pid 42748，`-tools` 模式）；**用户玩游戏期间不要 `npm run build` / `map_compile` / `addon_compile_content`（会写 game/ 触发热重载或锁 vpk），也不要 attach/启动游戏**，只改源代码/文档，等用户说停再编译验证。
+
+---
+
+### Session 57（2026-12-22）—— Brodota 借鉴落地：数据化波次表 + 敌人原型技能化（仅源码，未编译未实机）
+
+> 用户说「这些你觉得能干的就接着干」（指研究笔记里的 7 条借鉴项），且用户正在自己玩游戏 → 本轮只改 `src/`、`tests/`、文档，**没有 `npm run build` / 地图编译 / 启动游戏**。已通过 `npx tsc -p src/vscripts/tsconfig.json --noEmit`、临时目录 `npx tstl --outDir $env:TEMP\tstl_check_rogue`（不写 game/）和 `npm test`（14/14）。
+
+- **新增 `src/vscripts/roguelike/wave_table.ts`**（纯数据 + 纯函数，无 Dota 全局）：
+  - 1–20 波显式批次表 `WAVE_TABLE`：每批 `{at, unit, count, hpPct?, dmgPct?, gold?, arch?, stackDelta?}`；总量严格等于旧曲线 `10 + 5×波次`（W1 15 … W20 110），最多 14 批、最晚 14s。批次从 W3 起混入远程，W4 起自爆/冲刺，W6 飞行+半人马+泥傀儡，W7 炮台，W12 雷霆蜥蜴，W16 黑龙，W20 终局。
+  - `bossTierFor(wave)`：每 5 波 Boss；`wave % 20 === 0` → `final`，`wave % 10 === 0` → `mini`，否则 `normal`。
+  - `waveDefFor(wave)`：21 波起程序化无尽（总量 `110 + (wave-20)*8`，15 种单位轮转，每 5 波批次 +10% hp/dmg）。
+  - `scaleWaveForOmen(def, hordePct)`：每批数量 ×(1+hordePct/100) 四舍五入、至少 1，不改源表；`totalCount` / `latestSpawnTime`；`defaultArchetype(unit)`：gnoll/centaur→dasher，kobold→exploder，harpy→flyer，其余 normal。
+- **新增 `tests/wave_table.test.cjs`**（5 个测试）：20 波总量/排序/时长；单位合法 & 原型首次出现（W4 exploder、W4 dasher、W6 flyer、W7 turret）；Boss 档位；omen 缩放不改源表；无尽波确定性 & 递增。`tests/tsconfig.json` include + `package.json` test 命令已加。
+- **`src/vscripts/gamemode.ts`**：
+  - 删除 `WAVE_QUOTA_BASE/PER_WAVE`、`SPAWN_INTERVAL`、`MAX_PER_GROUP`、`quotaForWave()`、`pickUnitType()`、`spawnGroup()`、`spawnElapsed`。
+  - 新字段 `wavePlan / waveClock / nextBatch / batchSpawned`；`prepareWavePlan()`（StartGame / onWaveStart / OnRestart 调用）；`tickWaveSpawns()` 每 tick 按 `batch.at <= waveClock` 放批次（受 `MAX_ALIVE=120` 节流，放不下的下 tick 继续）；波次结束条件 = `nextBatch >= batches.length && heroElitesPending<=0 && waveSpawned>=waveQuota && enemies.length===0`。
+  - 英雄精英不再占配额，开局第一个 tick 出场（`heroElitesPending` 递减不再 `waveSpawned+=1`）。
+  - Boss 档位：`BOSS_SCALE_MINI 2.1 / BOSS_SCALE_FINAL 2.35`、`BOSS_EXTRA_STACKS_MINI 12 / FINAL 18`；`bossName` 加后缀 `【小Boss】/【总Boss】`；击杀小 Boss +150 金、总 Boss +300 金且 `pendingBossRewards += 2`（普通 1）。
+  - `spawnEnemy(unitName, boss, opts?: SpawnOpts)`：按 `opts.arch ?? defaultArchetype(unit)` 定原型；`flyer` 生成时 `SetBaseMoveSpeed ×1.3`；`turret` 不发移动命令；批次 `hpPct/dmgPct/stackDelta/gold` 传递；`EnemyInfo` 新增 `arch/gold/skillCd/fuse/turretX/turretY/turretDelay/bossTier`；`scaleCreep(unit, stack, hpPct?, dmgPct?)` 把额外百分比经 kv 传给 `modifier_rogue_creep`。
+  - `tickEnemyArchetypes(hero)`（onTick 每 tick，迭代 `enemies.slice()`）：`dasher` 每 3.4s 在 320–1250 距离瞬移 330（`FindClearSpaceForUnit`）；`turret` 3.6s 一次对英雄位置 1.2s 闪电预警 + 240 范围爆炸（5% maxHP+10+波次×2 魔法，用 `lightningWarn`/`spawnExplosionFx`）；`exploder` 260 内停步点 0.9s 引信 → 300 范围自爆（7% maxHP+10+波次×3；`unit.Kill(undefined, undefined)` 无攻击者→不给击杀/金币）；chase 循环对 `turret` 与已点引信的 `exploder` 跳过（`continue`）。
+  - `onEntityKilled`：击杀时若 `info.gold` 额外 `hero.ModifyGold`；Boss 奖励按档位。
+  - `Precache` 额外 `PrecacheUnitByNameSync` 遍历 `WAVE_UNITS`。
+- **`src/vscripts/modifiers/rogue_modifiers.ts`**：`modifier_rogue_creep` 新增 `extraHpPct/extraDmgPct`，`OnCreated(kv?: {hpPct?,dmgPct?})` 读取；`GetModifierExtraHealthPercentage` / `GetModifierBaseDamageOutgoing_Percentage` 加额外值；`applyCreepScaling` 乘 `(1+extra/100)`。
+- **文档**：`docs/rules.md` 新增「波次、Boss 与敌人原型」一节；`AGENTS.md` 追加 Session 57。7 条借鉴项进度：① 地图缩小（S56 已做）；② 波次表数据化 + Boss 档位、⑤ 敌人技能化（本轮源码完成）；③ 可吸附掉落 / ④ 装备升级链与标签 / ⑥ 难度档位 / ⑦ 4–6 技能栏暂未开始。
+- **用户停玩后要做的验证**：`npm run build` → 实机（或 `dota_reload_scripts {build:false}` 先热更）检查：`[roguelike] wave N plan batches=… units=… boss=…` 日志；W1 总量 15 且约 4s 内刷完；W4 有 kobold（自爆）和 gnoll（瞬移）；W7 远程兵站桩放闪电+爆炸；W5 Boss 正常、W10 为【小Boss】（模型 2.1）；`modifier_rogue_creep` 额外 hpPct 生效（炮台批次更肉）；W20 总Boss 击杀后 2 次 Boss 草稿排队。另外 S56 遗留：新小地图显示、props 精简、水池浅蓝 tile。

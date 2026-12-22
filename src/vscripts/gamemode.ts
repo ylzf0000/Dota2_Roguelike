@@ -6,6 +6,17 @@ import { Rng } from "./roguelike/rng";
 import { rollUpgradeOffer } from "./roguelike/draft";
 import { RunOmenDef, rollOmen } from "./roguelike/run_events";
 import { EXTRA_SHOP_ITEMS } from "./roguelike/extra_shop_data";
+import {
+    EnemyArchetype,
+    BossTier,
+    WaveDef,
+    WAVE_UNITS,
+    waveDefFor,
+    scaleWaveForOmen,
+    totalCount,
+    bossTierFor,
+    defaultArchetype,
+} from "./roguelike/wave_table";
 
 declare function type(this: void, value: unknown): string;
 declare function GetSystemTimeMS(this: void): number;
@@ -21,14 +32,9 @@ declare global {
 const HERO_NAME = "npc_dota_hero_sniper";
 const PLAYER_ID: PlayerID = 0;
 const TICK = 0.25;
-/** A wave has to be fully cleared: enemies to spawn = BASE + wave * PER. */
-const WAVE_QUOTA_BASE = 10;
-const WAVE_QUOTA_PER_WAVE = 5;
-const SPAWN_INTERVAL = 1;
+/** Every 5th wave is a hero boss wave (the wave table decides the boss tier). */
 const BOSS_EVERY = 5;
 const MAX_ALIVE = 120;
-/** Max creeps in one spawn pulse (a "wave of the tide"). */
-const MAX_PER_GROUP = 16;
 const ARENA_HALF = 5000;
 /** Spawn ring cap (radial): keeps every spawn inside the flat arena floor, away from the cliff rim. */
 const SPAWN_RADIUS_MAX = 1600;
@@ -48,6 +54,29 @@ interface EnemyInfo {
     bossSkill?: string;
     /** Hero elite: an oversized Dota hero that shows up inside normal waves. */
     heroElite?: boolean;
+    /** Boss tier (only for real hero bosses): mini (W10/30…) or final (W20/40…). */
+    bossTier?: BossTier;
+    /** Behaviour archetype from the wave table (undefined = classic chase/attack). */
+    arch?: EnemyArchetype;
+    /** Flat bonus gold credited when the hero kills this unit. */
+    gold?: number;
+    /** Shared cooldown for the archetype ability (dasher dash / turret shot). */
+    skillCd?: number;
+    /** Exploder: seconds left on the fuse (undefined = not triggered yet). */
+    fuse?: number;
+    /** Turret: telegraphed blast position + remaining delay. */
+    turretX?: number;
+    turretY?: number;
+    turretDelay?: number;
+}
+
+/** Per-batch spawn modifiers coming from the wave table. */
+interface SpawnOpts {
+    hpPct?: number;
+    dmgPct?: number;
+    gold?: number;
+    arch?: EnemyArchetype;
+    stackDelta?: number;
 }
 
 interface HeroBossDef {
@@ -67,8 +96,33 @@ const HERO_BOSSES: HeroBossDef[] = [
 ];
 /** Hero bosses and hero elites are both scaled up so they loom over the arena. */
 const BOSS_SCALE = 1.9;
+/** Mini boss (every 10th wave) and final boss (every 20th wave) are even bigger. */
+const BOSS_SCALE_MINI = 2.1;
+const BOSS_SCALE_FINAL = 2.35;
 /** Extra modifier_rogue_creep stacks on top of the wave for hero bosses (bigger HP/damage). */
 const BOSS_EXTRA_STACKS = 8;
+const BOSS_EXTRA_STACKS_MINI = 12;
+const BOSS_EXTRA_STACKS_FINAL = 18;
+
+// Enemy archetype tuning (Brodota-inspired enemy skills, see wave_table.ts)
+/** Dasher: short teleport-dash toward the hero on a cooldown. */
+const DASHER_CD = 3.4;
+const DASHER_MIN_DIST = 320;
+const DASHER_MAX_DIST = 1250;
+const DASHER_STEP = 330;
+/** Turret: stationary caster that telegraphs and blasts the hero's position. */
+const TURRET_CD = 3.6;
+const TURRET_RANGE = 1350;
+const TURRET_DELAY = 1.2;
+const TURRET_RADIUS = 240;
+const TURRET_PCT = 0.05;
+/** Exploder: runs in, lights a fuse, blows up in an area after 0.9s. */
+const EXPLODER_TRIGGER = 260;
+const EXPLODER_FUSE = 0.9;
+const EXPLODER_RADIUS = 300;
+const EXPLODER_PCT = 0.07;
+/** Flyer: faster than normal runners. */
+const FLYER_SPEED_MULT = 1.3;
 
 interface HeroEliteDef {
     hero: string;
@@ -183,7 +237,14 @@ export class GameMode {
     private waveSpawned = 0;
     /** Hero elites still to spawn in the current wave. */
     private heroElitesPending = 0;
-    private spawnElapsed = 0;
+    /** Current wave plan (data-driven batches from wave_table.ts). */
+    private wavePlan?: WaveDef;
+    /** Seconds since the current wave started (drives batch release). */
+    private waveClock = 0;
+    /** Index of the next batch to release. */
+    private nextBatch = 0;
+    /** Units already released from the current batch (MAX_ALIVE throttling). */
+    private batchSpawned = 0;
     private runTime = 0;
     private kills = 0;
     private gameOver = false;
@@ -251,6 +312,11 @@ export class GameMode {
         }
         for (const creep of EXTRA_CREEPS) {
             PrecacheUnitByNameSync(creep.unit, context);
+        }
+        // Every unit referenced by the data-driven wave table must be precached
+        // (CreateUnitByName on an unprecached unit crashes/asserts).
+        for (const unitName of WAVE_UNITS) {
+            PrecacheUnitByNameSync(unitName, context);
         }
     }
 
@@ -426,8 +492,7 @@ export class GameMode {
         this.rng = new Rng(this.runSeed);
         this.rerollsUsed = 0;
         this.rollRunOmen();
-        this.waveQuota = this.quotaForWave(this.wave);
-        this.waveSpawned = 0;
+        this.prepareWavePlan();
         this.heroElitesPending = 0;
 
         print(`[roguelike] run started seed=${this.runSeed}`);
@@ -465,17 +530,15 @@ export class GameMode {
 
         // NOTE: upgrade offers no longer pause the game (side panel, pick whenever).
         this.runTime += TICK;
-        this.spawnElapsed += TICK;
+        this.waveClock += TICK;
+        this.tickWaveSpawns();
 
-        if (this.spawnElapsed >= SPAWN_INTERVAL) {
-            this.spawnElapsed -= SPAWN_INTERVAL;
-            this.spawnGroup();
-        }
-
-        // Wave ends ONLY when the whole quota has spawned and every one of
-        // them is dead. (No more timer-based "leftovers vanish" transition.)
-        if ((this.waveQuota ?? 0) > 0
-            && (this.waveSpawned ?? 0) >= this.waveQuota
+        // Wave ends ONLY when every batch of the plan has been released,
+        // all pending hero elites are out, and every enemy is dead.
+        if (this.wavePlan !== undefined
+            && this.nextBatch >= this.wavePlan.batches.length
+            && (this.heroElitesPending ?? 0) <= 0
+            && (this.waveSpawned ?? 0) >= (this.waveQuota ?? 0)
             && this.enemies.length === 0) {
             this.onWaveCleared();
             this.wave += 1;
@@ -527,6 +590,9 @@ export class GameMode {
             for (const info of this.enemies) {
                 const unit = info.unit;
                 if (!unit || unit.IsNull() || !unit.IsAlive()) continue;
+                // Turrets hold their position; a fused exploder stands still until it blows.
+                if (info.arch === "turret") continue;
+                if (info.fuse !== undefined) continue;
                 const up = unit.GetAbsOrigin();
                 const dx = up.x - heroPos.x;
                 const dy = up.y - heroPos.y;
@@ -547,6 +613,10 @@ export class GameMode {
                 }
             }
         }
+
+        // Brodota-inspired enemy archetypes: dasher dash, turret telegraphed
+        // blast, exploder fuse. (Flyers only get a speed boost at spawn.)
+        this.tickEnemyArchetypes(hero);
 
         // Bosses AND oversized hero elites both cast their signature skill every 8s.
         const hasSkillCaster = this.bossActive || this.enemies.some(e => e.heroElite === true && !!e.bossSkill);
@@ -583,12 +653,183 @@ export class GameMode {
     // Waves and enemies
     // ------------------------------------------------------------------
 
-    private quotaForWave(wave: number): number {
-        let q = WAVE_QUOTA_BASE + wave * WAVE_QUOTA_PER_WAVE;
-        if (this.runOmen && this.runOmen.hordePct) {
-            q = Math.round(q * (1 + this.runOmen.hordePct / 100));
+    /**
+     * Build this wave's batch plan from wave_table.ts (omen horde scaling applied)
+     * and reset the spawn cursor. Called at run start and on every wave start.
+     */
+    private prepareWavePlan(): void {
+        const base = waveDefFor(this.wave);
+        const horde = this.runOmen && this.runOmen.hordePct ? this.runOmen.hordePct : 0;
+        const plan = scaleWaveForOmen(base, horde);
+        this.wavePlan = plan;
+        this.waveQuota = totalCount(plan);
+        this.waveSpawned = 0;
+        this.waveClock = 0;
+        this.nextBatch = 0;
+        this.batchSpawned = 0;
+    }
+
+    /**
+     * Release wave-table batches whose time has come. A batch is released up to
+     * MAX_ALIVE; whatever does not fit stays queued for the next tick.
+     */
+    private tickWaveSpawns(): void {
+        const plan = this.wavePlan;
+        if (!plan) return;
+        // Hero elites come out first, as soon as there is room on the field.
+        if ((this.heroElitesPending ?? 0) > 0 && this.enemies.length < MAX_ALIVE) {
+            const pending = this.heroElitesPending;
+            this.spawnHeroElite();
+            this.heroElitesPending = pending - 1;
         }
-        return q;
+        let guard = 0;
+        while (this.nextBatch < plan.batches.length && guard < 8) {
+            guard += 1;
+            const batch = plan.batches[this.nextBatch];
+            if (batch.at > this.waveClock) break;
+            if (this.enemies.length >= MAX_ALIVE) break;
+            while (this.batchSpawned < batch.count && this.enemies.length < MAX_ALIVE) {
+                this.spawnEnemy(batch.unit, false, {
+                    hpPct: batch.hpPct,
+                    dmgPct: batch.dmgPct,
+                    gold: batch.gold,
+                    arch: batch.arch,
+                    stackDelta: batch.stackDelta,
+                });
+                this.batchSpawned += 1;
+                this.waveSpawned += 1;
+            }
+            if (this.batchSpawned < batch.count) break;
+            this.nextBatch += 1;
+            this.batchSpawned = 0;
+        }
+    }
+
+    /** Explosion particle at a world position (turret blast / exploder). */
+    private spawnExplosionFx(pos: Vector, life: number): void {
+        const fx = ParticleManager.CreateParticle(
+            "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf",
+            ParticleAttachment.WORLDORIGIN,
+            undefined,
+        );
+        ParticleManager.SetParticleControl(fx, 0, pos);
+        Timers.CreateTimer(life, () => {
+            ParticleManager.DestroyParticle(fx, false);
+            ParticleManager.ReleaseParticleIndex(fx);
+        });
+    }
+
+    /** Telegraphed sky bolts over a spot (same particle as the arena hazard). */
+    private lightningWarn(spot: Vector, bolts: number, step: number): void {
+        for (let i = 0; i < bolts; i++) {
+            Timers.CreateTimer(i * step, () => {
+                const warn = ParticleManager.CreateParticle(
+                    "particles/items_fx/chain_lightning.vpcf",
+                    ParticleAttachment.WORLDORIGIN,
+                    undefined,
+                );
+                ParticleManager.SetParticleControl(warn, 0, Vector(spot.x, spot.y, spot.z + 900));
+                ParticleManager.SetParticleControl(warn, 1, spot);
+                Timers.CreateTimer(0.4, () => {
+                    ParticleManager.DestroyParticle(warn, false);
+                    ParticleManager.ReleaseParticleIndex(warn);
+                });
+            });
+        }
+    }
+
+    /**
+     * Per-tick enemy archetype behaviour:
+     *  - dasher (gnoll / centaur): teleport-dash toward the hero every few seconds
+     *  - turret (stationary ranged creep): telegraphs the hero's position and blasts it
+     *  - exploder (kobold): runs in, lights a fuse at 260 range, blows up after 0.9s
+     *  - flyer (harpy): only a spawn-time speed boost (see spawnEnemy)
+     * The exploder kills itself without an attacker so the hero gets no credit.
+     */
+    private tickEnemyArchetypes(hero: CDOTA_BaseNPC_Hero): void {
+        const heroPos = hero.GetAbsOrigin();
+        const list = this.enemies.slice();
+        for (const info of list) {
+            const unit = info.unit;
+            if (!unit || unit.IsNull() || !unit.IsAlive()) continue;
+            const arch = info.arch;
+            if (!arch || arch === "normal" || arch === "flyer") continue;
+            const up = unit.GetAbsOrigin();
+            const dx = heroPos.x - up.x;
+            const dy = heroPos.y - up.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (arch === "dasher") {
+                info.skillCd = (info.skillCd ?? 0) - TICK;
+                if (info.skillCd <= 0 && dist > DASHER_MIN_DIST && dist < DASHER_MAX_DIST) {
+                    info.skillCd = DASHER_CD;
+                    const step = Math.min(DASHER_STEP, dist - 160);
+                    if (step > 40) {
+                        const nx = up.x + (dx / dist) * step;
+                        const ny = up.y + (dy / dist) * step;
+                        FindClearSpaceForUnit(unit, Vector(nx, ny, up.z), true);
+                    }
+                }
+            } else if (arch === "turret") {
+                info.skillCd = (info.skillCd ?? 0) - TICK;
+                if (info.turretDelay === undefined && info.skillCd <= 0 && dist < TURRET_RANGE) {
+                    info.skillCd = TURRET_CD;
+                    info.turretX = heroPos.x;
+                    info.turretY = heroPos.y;
+                    info.turretDelay = TURRET_DELAY;
+                    this.lightningWarn(Vector(heroPos.x, heroPos.y, heroPos.z), 2, 0.35);
+                }
+                if (info.turretDelay !== undefined) {
+                    info.turretDelay -= TICK;
+                    if (info.turretDelay <= 0) {
+                        const tx = info.turretX !== undefined ? info.turretX : heroPos.x;
+                        const ty = info.turretY !== undefined ? info.turretY : heroPos.y;
+                        info.turretDelay = undefined;
+                        info.turretX = undefined;
+                        info.turretY = undefined;
+                        this.spawnExplosionFx(Vector(tx, ty, heroPos.z), 0.8);
+                        const bx = heroPos.x - tx;
+                        const by = heroPos.y - ty;
+                        if (bx * bx + by * by <= TURRET_RADIUS * TURRET_RADIUS) {
+                            ApplyDamage({
+                                victim: hero,
+                                attacker: unit,
+                                damage: hero.GetMaxHealth() * TURRET_PCT + 10 + this.wave * 2,
+                                damage_type: DamageTypes.MAGICAL,
+                            });
+                        }
+                        print("[roguelike] turret blast");
+                    }
+                }
+            } else if (arch === "exploder") {
+                if (info.fuse === undefined) {
+                    if (dist < EXPLODER_TRIGGER) {
+                        info.fuse = EXPLODER_FUSE;
+                        ExecuteOrderFromTable({
+                            UnitIndex: unit.entindex(),
+                            OrderType: UnitOrder.STOP,
+                        });
+                    }
+                } else {
+                    info.fuse -= TICK;
+                    if (info.fuse <= 0) {
+                        info.fuse = undefined;
+                        this.spawnExplosionFx(Vector(up.x, up.y, up.z), 0.8);
+                        if (dist <= EXPLODER_RADIUS) {
+                            ApplyDamage({
+                                victim: hero,
+                                attacker: unit,
+                                damage: hero.GetMaxHealth() * EXPLODER_PCT + 10 + this.wave * 3,
+                                damage_type: DamageTypes.MAGICAL,
+                            });
+                        }
+                        print("[roguelike] exploder blast");
+                        // No attacker → self-destruct gives the hero no kill credit/reward.
+                        unit.Kill(undefined, undefined);
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -717,28 +958,32 @@ export class GameMode {
 
     private onWaveStart(): void {
         print(`[roguelike] wave ${this.wave}`);
-        this.waveQuota = this.quotaForWave(this.wave);
-        this.waveSpawned = 0;
-        const isBossWave = this.wave % BOSS_EVERY === 0;
+        this.prepareWavePlan();
+        const tier: BossTier = this.wavePlan ? this.wavePlan.boss : bossTierFor(this.wave);
+        const isBossWave = tier !== "none";
         // Hero elites: from wave 2 on, every wave brings oversized Dota heroes.
         // Boss waves only add one elite from wave 10 on (the boss already is a hero).
         this.heroElitesPending = this.wave >= 2
             ? Math.min(4, (isBossWave ? (this.wave >= 10 ? 1 : 0) : 1 + Math.floor((this.wave - 2) / 4)))
             : 0;
         if (isBossWave) {
-            this.spawnBoss();
+            this.spawnBoss(tier);
         }
         if (this.heroElitesPending > 0) {
             print(`[roguelike] wave ${this.wave} hero elites: ${this.heroElitesPending}`);
         }
+        print(`[roguelike] wave ${this.wave} plan batches=${this.wavePlan ? this.wavePlan.batches.length : 0} units=${this.waveQuota} boss=${tier}`);
         this.publishState();
     }
 
-    private spawnBoss(): void {
+    private spawnBoss(tier: BossTier): void {
         const hero = this.hero;
         if (!hero) return;
         const idx = Math.max(0, Math.floor(this.wave / BOSS_EVERY) - 1);
         const def = HERO_BOSSES[idx % HERO_BOSSES.length];
+        const scale = tier === "final" ? BOSS_SCALE_FINAL : tier === "mini" ? BOSS_SCALE_MINI : BOSS_SCALE;
+        const extraStacks = tier === "final" ? BOSS_EXTRA_STACKS_FINAL : tier === "mini" ? BOSS_EXTRA_STACKS_MINI : BOSS_EXTRA_STACKS;
+        const label = def.name + (tier === "final" ? "【总Boss】" : tier === "mini" ? "【小Boss】" : "");
         const pos = this.spawnPoint(900, 1100);
         const unit = CreateUnitByName(def.hero, pos, true, undefined, undefined, DotaTeam.BADGUYS);
         if (!unit || unit.IsNull()) {
@@ -746,19 +991,19 @@ export class GameMode {
             return;
         }
         unit.SetTeam(DotaTeam.BADGUYS);
-        unit.SetModelScale(BOSS_SCALE);
-        this.scaleCreep(unit, this.wave + BOSS_EXTRA_STACKS);
+        unit.SetModelScale(scale);
+        this.scaleCreep(unit, this.wave + extraStacks);
         ExecuteOrderFromTable({
             UnitIndex: unit.entindex(),
             OrderType: UnitOrder.MOVE_TO_POSITION,
             Position: hero.GetAbsOrigin(),
         });
-        this.enemies.push({ unit, boss: true, bossName: def.name, bossSkill: def.skill });
+        this.enemies.push({ unit, boss: true, bossName: label, bossSkill: def.skill, bossTier: tier });
         this.bossActive = true;
-        this.bossName = def.name;
+        this.bossName = label;
         this.bossSkillElapsed = 0;
         this.publishState();
-        print(`[roguelike] hero boss spawn ${def.hero} (${def.name})`);
+        print(`[roguelike] hero boss spawn ${def.hero} (${label}, tier=${tier}, scale=${scale}, stacks=${this.wave + extraStacks})`);
     }
 
     /** Very simple signature skill of the current hero boss (every 8s). */
@@ -806,34 +1051,7 @@ export class GameMode {
         }
     }
 
-    /**
-     * Pick a regular creep for this wave:
-     *  - classic badguys melee / ranged / gnoll assassin
-     *  - plus neutral-creep species that unlock as waves go on (kobold → satyr →
-     *    centaur → wildkin → mud golem → furbolg → ogre → troll → harpy → …).
-     */
-    private pickUnitType(): string {
-        const r = RandomInt(1, 100);
-        if (this.wave >= 6 && r <= 12) return "npc_dota_neutral_gnoll_assassin";
-        if (this.wave >= 3 && r <= 45) return "npc_dota_creep_badguys_ranged";
-        if (r > 52) {
-            const pool = EXTRA_CREEPS.filter((c) => this.wave >= c.minWave);
-            const chance = Math.min(50, 14 + (this.wave - 1) * 4);
-            if (pool.length > 0 && RandomInt(1, 100) <= chance) {
-                let total = 0;
-                for (const c of pool) total += c.weight;
-                let roll = RandomFloat(0, total);
-                for (const c of pool) {
-                    roll -= c.weight;
-                    if (roll <= 0) return c.unit;
-                }
-                return pool[pool.length - 1].unit;
-            }
-        }
-        return "npc_dota_creep_badguys_melee";
-    }
-
-    /** Spawn one oversized Dota hero as an elite enemy (counts toward the wave quota). */
+    /** Spawn one oversized Dota hero as an elite enemy (extra threat, not part of the wave quota). */
     private spawnHeroElite(): void {
         const hero = this.hero;
         if (!hero) return;
@@ -858,38 +1076,6 @@ export class GameMode {
         print(`[roguelike] hero elite spawn ${def.hero} (${def.name}) wave ${this.wave}`);
     }
 
-    private spawnGroup(): void {
-        const hero = this.hero;
-        if (!hero) return;
-        if ((this.waveSpawned ?? 0) >= (this.waveQuota ?? 0)) return;
-        if (this.enemies.length >= MAX_ALIVE) return;
-
-        // A proper tide: every second a pulse, growing quickly with the wave,
-        // but never more than the wave's quota (the rest of the wave must be
-        // killed before the next wave starts).
-        let count = 1 + Math.floor(this.wave / 2);
-        count = Math.min(
-            count,
-            MAX_PER_GROUP,
-            this.waveQuota - this.waveSpawned,
-            MAX_ALIVE - this.enemies.length,
-        );
-
-        // Hero elites come first in the wave's first pulses.
-        while (this.heroElitesPending > 0 && count > 0 && this.enemies.length < MAX_ALIVE) {
-            this.spawnHeroElite();
-            this.heroElitesPending -= 1;
-            this.waveSpawned += 1;
-            count -= 1;
-        }
-
-        for (let i = 0; i < count; i++) {
-            const unitName = this.pickUnitType();
-            this.spawnEnemy(unitName, false);
-            this.waveSpawned += 1;
-        }
-    }
-
     /**
      * Apply modifier_rogue_creep at the given stack and make the scaling take effect.
      *  - Hero units (elite heroes / bosses): engine percentage callbacks only re-evaluate
@@ -897,9 +1083,13 @@ export class GameMode {
      *    value (≈8.5% HP / 32% damage) — hero elites and bosses were paper-thin.
      *  - Regular creeps have no CalculateStatBonus; modifier_rogue_creep writes their
      *    scaled HP / base damage directly in its OnCreated timer.
+     *  - hpPct / dmgPct come from the wave-table batch and stack on top of the wave scaling.
      */
-    private scaleCreep(unit: CDOTA_BaseNPC, stack: number): void {
-        const mod = unit.AddNewModifier(undefined, undefined, "modifier_rogue_creep", {});
+    private scaleCreep(unit: CDOTA_BaseNPC, stack: number, hpPct = 0, dmgPct = 0): void {
+        const kv: { hpPct?: number; dmgPct?: number } = {};
+        if (hpPct !== 0) kv.hpPct = hpPct;
+        if (dmgPct !== 0) kv.dmgPct = dmgPct;
+        const mod = unit.AddNewModifier(undefined, undefined, "modifier_rogue_creep", kv);
         if (mod !== undefined) mod.SetStackCount(stack);
         if (unit.IsHero()) unit.CalculateStatBonus(true);
         unit.SetHealth(unit.GetMaxHealth());
@@ -945,10 +1135,17 @@ export class GameMode {
         return Vector(x, y, origin.z);
     }
 
-    private spawnEnemy(unitName: string, boss: boolean): void {
+    private spawnEnemy(unitName: string, boss: boolean, opts?: SpawnOpts): void {
         const hero = this.hero;
         if (!hero) return;
 
+        // Spawn batches from the wave table carry opts (hp/dmg %, gold, archetype).
+        // No opts = classic boss-skill summon creep (plain chaser).
+        const arch: EnemyArchetype = boss
+            ? "normal"
+            : opts
+                ? (opts.arch !== undefined ? opts.arch : defaultArchetype(unitName))
+                : "normal";
         const pos = this.spawnPoint(boss ? 900 : 1200, boss ? 1100 : 1600);
         const unit = CreateUnitByName(unitName, pos, true, undefined, undefined, DotaTeam.BADGUYS);
         if (!unit || unit.IsNull()) {
@@ -960,19 +1157,39 @@ export class GameMode {
         if (boss) {
             unit.SetModelScale(BOSS_SCALE);
         }
+        if (arch === "flyer") {
+            // Harpies are the fast runners: +30% base move speed on top of the creep bonus.
+            unit.SetBaseMoveSpeed(unit.GetBaseMoveSpeed() * FLYER_SPEED_MULT);
+        }
 
-        this.scaleCreep(unit, this.wave + (boss ? BOSS_EXTRA_STACKS : 0));
+        const stack = this.wave
+            + (boss ? BOSS_EXTRA_STACKS : 0)
+            + (opts && opts.stackDelta ? opts.stackDelta : 0);
+        this.scaleCreep(
+            unit,
+            stack,
+            opts && opts.hpPct ? opts.hpPct : 0,
+            opts && opts.dmgPct ? opts.dmgPct : 0,
+        );
 
-        // Walk the creep toward the hero. A target order (ATTACK_TARGET) is rejected
-        // while the hero is outside the team's vision, but a position order always
-        // works; the unit auto-attacks the hero once it is in range.
-        ExecuteOrderFromTable({
-            UnitIndex: unit.entindex(),
-            OrderType: UnitOrder.MOVE_TO_POSITION,
-            Position: hero.GetAbsOrigin(),
+        if (arch !== "turret") {
+            // Stationary turrets never move. For everyone else: walk toward the hero.
+            // A target order (ATTACK_TARGET) is rejected while the hero is outside the
+            // team's vision, but a position order always works; the unit auto-attacks
+            // the hero once it is in range.
+            ExecuteOrderFromTable({
+                UnitIndex: unit.entindex(),
+                OrderType: UnitOrder.MOVE_TO_POSITION,
+                Position: hero.GetAbsOrigin(),
+            });
+        }
+
+        this.enemies.push({
+            unit,
+            boss,
+            arch,
+            gold: opts && opts.gold ? opts.gold : undefined,
         });
-
-        this.enemies.push({ unit, boss });
         if (boss) this.bossActive = true;
         this.publishState();
     }
@@ -1015,6 +1232,10 @@ export class GameMode {
                 const gold = (this.runOmen.killGold ?? 0) + (info.boss ? (this.runOmen.bossKillGold ?? 0) : 0);
                 if (gold > 0) hero.ModifyGold(gold, false, ModifyGoldReason.UNSPECIFIED);
             }
+            // Wave-table batches can carry their own flat bonus gold.
+            if (info.gold && info.gold > 0) {
+                hero.ModifyGold(info.gold, false, ModifyGoldReason.UNSPECIFIED);
+            }
             if (info.heroElite) {
                 // Hero elites are mini-bosses: a small gold bounty on top of the normal kill reward.
                 const eliteGold = 50 + this.wave * 8;
@@ -1024,9 +1245,14 @@ export class GameMode {
             if (info.boss) {
                 hero.Heal(hero.GetMaxHealth() * 0.25, undefined);
                 ScreenShake(killed.GetAbsOrigin(), 20, 120, 0.5, 3000, 0, true);
-                // Hero boss killed → a 3-choice boss loot draft.
-                this.pendingBossRewards = (this.pendingBossRewards ?? 0) + 1;
-                print(`[roguelike] boss ${info.bossName ?? ""} killed -> boss reward queued`);
+                // Mini bosses drop 1 loot draft, the final boss of a block (W20/40…)
+                // drops 2 drafts and pays extra gold on top of the native bounty.
+                const tier = info.bossTier ?? "normal";
+                const rewardCount = tier === "final" ? 2 : 1;
+                this.pendingBossRewards = (this.pendingBossRewards ?? 0) + rewardCount;
+                if (tier === "mini") hero.ModifyGold(150, false, ModifyGoldReason.UNSPECIFIED);
+                if (tier === "final") hero.ModifyGold(300, false, ModifyGoldReason.UNSPECIFIED);
+                print(`[roguelike] boss ${info.bossName ?? ""} (${tier}) killed -> ${rewardCount} boss reward(s) queued`);
                 this.pumpNext();
             }
         }
@@ -1557,8 +1783,12 @@ export class GameMode {
         this.kills = 0;
         this.wave = 1;
         this.waveSpawned = 0;
+        this.waveQuota = 0;
         this.heroElitesPending = 0;
-        this.spawnElapsed = 0;
+        this.wavePlan = undefined;
+        this.waveClock = 0;
+        this.nextBatch = 0;
+        this.batchSpawned = 0;
         this.runTime = 0;
         this.gameOver = false;
         this.lastPublishSecond = -1;
@@ -1592,7 +1822,7 @@ export class GameMode {
 
         this.setupNativeShop();
         this.rollRunOmen();
-        this.waveQuota = this.quotaForWave(1);
+        this.prepareWavePlan();
         this.offerOpeningDraft();
         print(`[roguelike] run restarted seed=${this.runSeed}`);
         this.publishState();
