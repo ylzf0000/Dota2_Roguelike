@@ -305,3 +305,7 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 
 ## Session 57c（去色块）
 - 地图 `cellsTileSet` 全 0（草）+ `verticesWater` 全 0，去掉 S53/S56 的 256u 方块拼布（广场/环路/路/水池/护城河）；保留 heights/岩环/props；minimap 同步重画（`scratch/gen_overview_clean.mjs`）；旧 vmap 备份 `scratch/rogue_arena.blocky.bak.vmap`。**不要再用 setTileset/setWater 在场地画形状**。
+
+## Session 57d（小地图坐标修正）
+- Dota overview 按 **1024 宽虚拟画布**换算：worldSpan = 1024 × scale（TGA 实际 512 也一样）。S56/S57c 的 `scale 11.7188` 实际覆盖 ±6000 世界（比例 2×、中心偏到 (0,0) 左上角），所以小地图与真实坐标对不上。
+- 修复：`game/resource/overviews/rogue_arena.txt` → `pos_x -3000 / pos_y 3000 / scale 5.8594`（6000/1024）；`scratch/gen_overview_clean.mjs` 同步用 `(HALF*2)/1024`。重启地图后实测：hero (0,0) 在岩环正中，±1500u 四向位移各约 ±72.3 屏幕 px，完全对齐。以后改小地图覆盖范围/尺寸，scale 一律按 `范围/1024` 写。

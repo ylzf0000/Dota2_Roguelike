@@ -580,3 +580,8 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - 用户反馈地图色块一块一块（缩图后很明显）。根因：Dota 地形 `cellsTileSet` 是 256u 单元格硬切（0 草 / 1 石 / 2 浅水岸 / 3 水池芯），加上 `verticesWater` 也按 256u 顶点格子开关——S53/S56 用 `setTileset` 画广场/环路/十字+对角路/四个水池/护城河，全部变成大方块硬边；缩图后整场可见，非常丑。
 - 修复（scratch `fix_ground_clean.mjs`）：全图 `cellsTileSet` 归 0（自然草地）、`verticesWater` 全 0（去水），保留 heights（外圈两阶悬崖）、岩环、全部 prop；`content/maps/rogue_arena.vmap` 已改并 `map_compile` OK。`gen_overview_clean.mjs` 同步把 minimap 重画成纯草地+岩环+8 柱，`addon_compile_content` OK。实机截图确认无方块色块；开局中心视野以草地为主，装饰在环形半径 800–2200 一带。
 - 备份：`scratch/rogue_arena.blocky.bak.vmap`（旧拼布版 vmap，可回退）。**以后不要再用 `setTileset`/`setWater` 在场地内画形状**（Dota 地形单位是 256u 硬格），要铺装/水池请考虑 prop/overlay 模型。
+
+#### Session 57d —— 修正小地图坐标映射（2026-12-23）
+- 用户反馈「小地图和实际地图坐标对不上」。实机测试（hero 传送到 (0,0)/(+-1500,0)/(0,+-1500) 后截图量 minimap 图标）：修前 (0,0) 图标画在岩环左上角，世界→图像实际比例是预期 2 倍。
+- 根因：Dota 的 overview 配置按 **1024 宽虚拟画布**换算世界跨度（`worldSpan = 1024 * scale`），与 TGA 实际 512 尺寸无关。S56/S57c 用 512 TGA + `scale 11.7188` 被当成 12000 世界跨度（且左上角 pos 固定），导致中心偏移到 (128,128) texel、比例翻倍。
+- 修复：`game/resource/overviews/rogue_arena.txt` 的 `scale` 改为 `5.8594`（= 6000/1024，pos_x -3000 / pos_y 3000 不变）；`scratch/gen_overview_clean.mjs` 同步改为 `OVERVIEW_SCALE = (HALF*2)/1024`。重启后实机复测：hero (0,0) 图标在岩环正中；东/西/北/南 1500u 位移各约 +-72.3 png px（1500/20.75），四向对称；世界坐标与小地图完全对应。

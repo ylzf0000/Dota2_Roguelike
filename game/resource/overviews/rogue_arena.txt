@@ -3,5 +3,5 @@ rogue_arena
 	material materials/overviews/rogue_arena.vmat
 	pos_x -3000
 	pos_y 3000
-	scale 11.7188
+	scale 5.8594
 }
