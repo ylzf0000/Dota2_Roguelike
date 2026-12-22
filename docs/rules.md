@@ -68,6 +68,7 @@
   - 小 Boss（W10/30/50…）：模型 ×2.1，额外 +12 层，击杀 +150 金，1 次草稿。
   - 总 Boss（W20/40/60…）：模型 ×2.35，额外 +18 层，击杀 +300 金，**2 次**草稿。
 - 英雄精英（18 个，每波 1–4 个）不再占波次配额，在波次开始的第一个 tick 出场。波次结束条件：所有批次已放出 + 精英已全部出场 + 场上敌人清空。
+- **英雄 Boss / 精英血量保底（Session 57 实机验证修正）**：英雄单位基础血量小（600–1100），纯波次系数 `0.10×1.18^(stack-1)` 在低波会把它们削成纸（W5 斧王仅 ~510 HP，没放技能就被秒；W2 精英 ~180 HP）。`gamemode.ts` 的 `heroHpBonusPct(stack, targetMult)` 通过 `scaleCreep` 的 `hpPct` 把英雄血量顶到目标倍数：精英 **2.2×** 基础血、普通 Boss **4.0×**、小 Boss **7.0×**（总 Boss 保持纯指数，已足够肉）；指数超过目标倍数后自然交回指数曲线。只加血不改伤害。实测 W5 斧王 3758 HP。
 - **Boss / 英雄精英会真正放技能（不是只平 A）**：每个 Boss 与精英都带 `kit: BossAbilityDef[]`（原版 Dota 技能 key + 类型 `target/point/no_target` + 等级上限 + 触发距离 + 可选施法锁定时间）。每 5s（`BOSS_SKILL_INTERVAL`）`castBossSkill()` 按轮转游标 `skillIdx` 尝试施放；`tryBossAbility()` 用 `ExecuteOrderFromTable` 下单（`UnitOrder.CAST_TARGET / CAST_POSITION / CAST_NO_TARGET`，`AbilityIndex = ability.entindex()`），施法前摇、动画、音效、特效、冷却、伤害与眩晕全部交给引擎。技能等级 = `min(技能上限, ceil(波次/5))`（1-5 波 1 级、6-10 波 2 级 … 16+ 满级）。
   - 下发前先 `SetForceAttackTarget(undefined)` 解除追杀钉住；`castUntil`（默认 0.9s，引导类 1.8–3.2s）内 chase 循环跳过该单位，`unit.IsChanneling()` 也算施法中，避免打断施法。技能 key 加载失败（`info.kitBroken`）时才回退旧脚本技能 `nova/pull/summon`（`castLegacySkill`）。
   - Boss 技能组：斧王=战斗饥渴 / 狂战士之吼 / 淘汰之刃；莉娜=龙破斩 / 光击阵 / 神灭斩；帕吉=肉钩 / 肢解；影魔=毁灭阴影×3 / 魂之挽歌；卓尔游侠=狂风 / 多重射击；虚空假面=时间漫游 / 时间膨胀 / 时间结界。

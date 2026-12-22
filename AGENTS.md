@@ -296,3 +296,9 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - **modifier_rogue_creep**：`OnCreated(kv)` 接受 `{hpPct, dmgPct}` 额外百分比（叠加在系数缩放上，非英雄乘 BaseMaxHealth/BaseDamage，英雄加到 EXTRA_HEALTH/BASEDAMAGEOUTGOING 回调）；`GameMode.scaleCreep(unit, stack, hpPct=0, dmgPct=0)`。
 - **验证**：`npx tsc -p src/vscripts/tsconfig.json --noEmit` OK；`npx tstl --project src/vscripts/tsconfig.json --outDir <TEMP>` OK（验证不写 game/ 的转译）；`npm test` 14/14。**未 `npm run build`、未实机**（用户在玩）→ 停玩后先 build 再实机验证（清单见 STATUS.md Session 57）。
 - **Boss / 英雄精英技能化（S57 补充）**：`HERO_BOSSES`/`HERO_ELITES` 每条带 `kit: BossAbilityDef[]`（`{name,label,kind:'target'|'point'|'no_target',level,range,lock?}`，技能表见 `docs/rules.md`）；`castBossSkill()` 每 5s（`BOSS_SKILL_INTERVAL`）按 `EnemyInfo.skillIdx` 轮转，`tryBossAbility()` 用 `ExecuteOrderFromTable` 下 `UnitOrder.CAST_TARGET/CAST_POSITION/CAST_NO_TARGET`（`AbilityIndex = ability.entindex()`），失败才回退 `castLegacySkill()`（旧 nova/pull/summon）；等级 `min(skill.level, ceil(wave/5))`；施法前 `SetForceAttackTarget(undefined)`、`castUntil`（默认 0.9s，引导 1.8–3.2s）内 chase 循环 + `IsChanneling()` 跳过以免打断施法。若实机“有日志无效果”，备用路径是 `unit:CastAbilityOnTarget/OnPosition/NoTarget(ability, -1)`（typings 已有）。
+
+## Session 57 实机验证（2026-12-22，已 build）
+- `npm run build` OK + `npm test` 14/14；实机确认 Boss/英雄精英**真的施放原版 Dota 技能**（不只日志）：莉娜 W10 三连（龙破斩/光击阵/神灭斩，L2 且进冷却）、帕吉肉钩把英雄拉开 + 肢解 debuff、影魔 W20 毁灭阴影 debuff + 魂之挽歌、斯温风暴之锤眩晕、巫妖霜冻新星减速、哈斯卡牺牲减速、斧王战斗饥渴都命中生效；原型（dasher/exploder/turret 预警爆炸）与批次 `hpPct`（W12 炮台 40 / 雷霆蜥蜴 20）实测生效；总 Boss 击杀 `pendingBossRewards +2`、+300 金；新小地图截图确认正常。
+- **修正**：低波英雄 Boss/精英原本按纯指数缩放太脆（W5 斧王仅 510 HP 放不出技能）→ `gamemode.ts` 加 `heroHpBonusPct` 血量保底（精英 2.2× / 普通 Boss 4.0× / 小 Boss 7.0× 基础血；总 Boss 维持指数）；实测 W5 斧王 3758 HP 并施放 `axe_battle_hunger`。
+- 测试技巧：`mcp_eval` 用 `Timers:CreateTimer(...)` 必须冒号；命令要短（>~700 字符会被丢）；复活后站原地会带 `modifier_fountain_invulnerability` 导致 Boss 指向技能报 invulnerable（测试时删掉）；验证 Boss 击杀用 `ApplyDamage({victim=u, attacker=hero, ...})` 不要用 `u:Kill`。
+- 详情见 STATUS.md「Session 57 实机验证结果」与 `docs/rules.md`。

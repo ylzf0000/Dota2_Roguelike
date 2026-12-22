@@ -172,6 +172,23 @@ const BOSS_SCALE_FINAL = 2.35;
 const BOSS_EXTRA_STACKS = 8;
 const BOSS_EXTRA_STACKS_MINI = 12;
 const BOSS_EXTRA_STACKS_FINAL = 18;
+/**
+ * Hero elites / bosses are real Dota heroes with small base HP pools (~600-1100),
+ * and the creep exponential scaling (0.10 × 1.18^(stack-1)) leaves early ones
+ * paper-thin (W5 Axe ≈ 510 HP, W2 elite ≈ 180 HP) — they died before their first
+ * ability cast. Boost their HP up to a target multiple of base HP through the
+ * extraHpPct hook; once the exponential curve exceeds the target it takes over.
+ * The final boss keeps the plain exponential curve (already very tanky).
+ */
+const HERO_ELITE_TARGET_HP_MULT = 2.2;
+const HERO_BOSS_TARGET_HP_MULT = 4.0;
+const HERO_MINI_BOSS_TARGET_HP_MULT = 7.0;
+function heroHpBonusPct(stack: number, targetMult: number): number {
+    if (targetMult <= 0) return 0;
+    const cur = 0.10 * Math.pow(1.18, stack - 1);
+    if (cur >= targetMult) return 0;
+    return Math.round((targetMult / cur - 1) * 100);
+}
 
 // Enemy archetype tuning (Brodota-inspired enemy skills, see wave_table.ts)
 /** Dasher: short teleport-dash toward the hero on a cooldown. */
@@ -1069,7 +1086,9 @@ export class GameMode {
         }
         unit.SetTeam(DotaTeam.BADGUYS);
         unit.SetModelScale(scale);
-        this.scaleCreep(unit, this.wave + extraStacks);
+        const bossStack = this.wave + extraStacks;
+        const bossTargetHp = tier === "final" ? 0 : tier === "mini" ? HERO_MINI_BOSS_TARGET_HP_MULT : HERO_BOSS_TARGET_HP_MULT;
+        this.scaleCreep(unit, bossStack, heroHpBonusPct(bossStack, bossTargetHp));
         ExecuteOrderFromTable({
             UnitIndex: unit.entindex(),
             OrderType: UnitOrder.MOVE_TO_POSITION,
@@ -1235,7 +1254,8 @@ export class GameMode {
         }
         unit.SetTeam(DotaTeam.BADGUYS);
         unit.SetModelScale(def.scale);
-        this.scaleCreep(unit, this.wave + def.power);
+        const eliteStack = this.wave + def.power;
+        this.scaleCreep(unit, eliteStack, heroHpBonusPct(eliteStack, HERO_ELITE_TARGET_HP_MULT));
         ExecuteOrderFromTable({
             UnitIndex: unit.entindex(),
             OrderType: UnitOrder.MOVE_TO_POSITION,

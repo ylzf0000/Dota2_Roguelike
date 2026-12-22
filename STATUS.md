@@ -562,3 +562,16 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **技能组**：Boss：斧王=战斗饥渴/狂战士之吼/淘汰之刃；莉娜=龙破斩/光击阵/神灭斩；帕吉=肉钩/肢解(lock 3.2)；影魔=毁灭阴影×3/魂之挽歌(lock 2.0)；卓尔游侠=狂风/多重射击(lock 1.8)；虚空假面=时间漫游/时间膨胀/时间结界。精英 18 个各 1 个原版技能（斯温风暴之锤 / 水晶室女冰封禁制 / 巫妖霜冻新星 / 小小山崩 / 龙骑士神龙摆尾 / 裂魂人幽冥一击 / 混沌骑士混乱之箭 / 撼地者沟壑 / 食人魔火焰爆轰 / 半人马马蹄践踏 / 冥魂大帝冥火暴击 / 潮汐猎人巨浪 / 军团指挥官压倒性优势 / 末日使者末日 / 原始野兽原始咆哮 / 不朽尸王墓碑 / 齐天大圣棒击大地 / 哈斯卡牺牲）。
 - **验证**：`npx tsc -p src/vscripts/tsconfig.json --noEmit` OK；临时目录 `npx tstl --outDir $env:TEMP\tstl_check_rogue` 转译 OK（已目视确认生成的 Lua 里 `DOTA_UNIT_ORDER_CAST_*` + `AbilityIndex = ability:entindex()` 与 chase 跳过逻辑）；`npm test` 14/14。**仍未 build、未实机**。
 - **停玩后实机要验证**：`[roguelike] boss cast ...` 日志是否出现；Boss 是否真的播放技能动作/特效/音效（如莉娜龙破斩、帕吉肉钩/肢解、影魔魂之挽歌、斧王吼）；若日志出现但无效果 → 考虑改用 `unit:CastAbilityOnTarget/OnPosition/NoTarget(ability, -1)` 路径（typings 已确认存在：api.generated.d.ts 1697–1705）；若报 `AddAbility` 失败 → 检查技能 key 是否在当前 Dota 版本改名（`kitBroken` 会自动回退脚本技能）；另注意 `chronosphere` 会把英雄定住 4s，若太恶心可换掉；精英技能等级随波次缩放是否符合手感。
+
+#### Session 57 实机验证结果（2026-12-22，build OK）
+- **编译**：`npm run build` OK（tsc + tstl + copy-debug）；`npm test` 14/14。
+- **Boss / 精英原版技能已真实施放（非只有日志）**：
+  - W6 食人魔精英 `ogre_magi_fireblast` 日志出现；W10 小 Boss 莉娜依次 `lina_dragon_slave` → `lina_light_strike_array` → `lina_laguna_blade`，实查技能等级 L2（= ceil(10/5)）且龙破斩 cd7s、神灭斩 cd52s（确认进冷却=引擎真的施放）；撼地者精英 `earthshaker_fissure`。
+  - W15 帕吉：`pudge_meat_hook` 命中 → 英雄获得 `modifier_pudge_meat_hook` 且位置从 (-547,247) 被拉到 (-657,236)；`pudge_dismember` → `modifier_pudge_dismember`；同时巫妖精英 `lich_frost_nova` → `modifier_lich_frostnova_slow`。
+  - W20 总 Boss 影魔：`nevermore_shadowraze3` → `modifier_nevermore_shadowraze_debuff/counter`；`nevermore_requiem`；斯温精英 `sven_storm_bolt` → `modifier_stunned`。
+  - 击杀总 Boss（ApplyDamage 走正常击杀）：日志 `boss 影魔【总Boss】 (final) killed -> 2 boss reward(s) queued`，`pendingBossRewards +2`、金币 +410（+300 奖励 + 原版赏金）。W10 日志确认 `(莉娜【小Boss】, tier=mini, scale=2.1, stacks=22)`、W20 `(影魔【总Boss】, tier=final, scale=2.35, stacks=38)`。
+- **敌人原型 / 批次词条**：W4 冲刺（gnoll/centaur dasher）与自爆（kobold exploder，日志 `exploder blast`）出现；炮台日志 `turret blast` + 1.2s 预警；W12 实查 `modifier_rogue_creep`：雷霆蜥蜴 `extraHpPct=20 stack=12 maxHP 1259`、炮台远程兵 `arch=turret extraHpPct=40 stack=12 maxHP 259` → 批次 `hpPct` 生效。
+- **验证中发现并已修的问题**：低波 Boss/英雄精英血量按纯指数缩放在低波过脆（W5 斧王 510 HP，没放出技能就被击杀）。已加 `heroHpBonusPct` 血量保底（精英 2.2× / 普通 Boss 4.0× / 小 Boss 7.0× 基础血；总 Boss 保持指数），改后实测 W5 斧王 3758 HP 并成功施放 `axe_battle_hunger`。详见 `docs/rules.md`。
+- **S56 遗留**：实机截图确认新小地图正常显示（圆形场地、外圈岩壁、四角水池、环路与十字路均与场景一致）；相机开局在中心、装饰/水池观感可接受。
+- **测试脚本注意**：`mcp_eval` 里用 `Timers:CreateTimer(...)` 必须用冒号（`timers.lua` 是冒号方法）；`mcp_eval` 单条命令过长会被引擎丢弃（约 700 字符上限），需拆短；英雄死亡复活后会带 `modifier_fountain_invulnerability`（站在复活点不动会一直无敌，导致 Boss 指向技能报 target invulnerable，测试时需移除）；`u:Kill(hero)` 不算英雄击杀（无奖励/金币），验证击杀请用 `ApplyDamage({victim=u, attacker=hero, ...})`。
+- **待观察手感**：W1 玩家完全不操作站桩仍会掉血/死一次（缩图后刷怪半径 1600 内）；真实玩法需走位。可按用户实玩反馈再调。
