@@ -309,3 +309,8 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 ## Session 57d（小地图坐标修正）
 - Dota overview 按 **1024 宽虚拟画布**换算：worldSpan = 1024 × scale（TGA 实际 512 也一样）。S56/S57c 的 `scale 11.7188` 实际覆盖 ±6000 世界（比例 2×、中心偏到 (0,0) 左上角），所以小地图与真实坐标对不上。
 - 修复：`game/resource/overviews/rogue_arena.txt` → `pos_x -3000 / pos_y 3000 / scale 5.8594`（6000/1024）；`scratch/gen_overview_clean.mjs` 同步用 `(HALF*2)/1024`。重启地图后实测：hero (0,0) 在岩环正中，±1500u 四向位移各约 ±72.3 屏幕 px，完全对齐。以后改小地图覆盖范围/尺寸，scale 一律按 `范围/1024` 写。
+## Session 57e（「打不过」修复 + 软暂停 + 自动加点）
+- **数值 bug**：`modifier_rogue_creep` 的 `EXTRA_HEALTH_PERCENTAGE` 是加法（最终 = cur + extra/100），`heroHpBonusPct` 旧公式 `(target/cur-1)*100` 把英雄 Boss/精英血量放大 ~3–4 倍（W2 水晶室女 4600 HP）。已改为 `(targetMult - cur)*100`；精英目标倍率 2.2→1.8；普通 Boss 4.0 / 小 Boss 7.0 不变。
+- **软暂停**：`onTick` 中 `this.offering || this.openingPending || this.extraShopOpen` → `freezeGameplayForOffer()`（freeze timer/spawn/hazard/skill，并 STOP 敌人 + 清 ForceAttackTarget）；StartGame 立刻 `openingPending=true`；装备库开关由 HUD 发 `rogue_shop_ui {open:0|1}` 同步；开局选牌标题「选择一个强化（已暂停）」。
+- **节奏/容错**：清波回 20% max HP；落雷英雄伤害 12%→8%；英雄精英数量 2–6 波 1 个 / 7–11 波 2 个 / 12+ 波 3 个（Boss 波 10 起 +1，W5 无）；技能点 6s 未用自动学习（散弹×4→瞄准→暗杀…）；首波清完金币≥700 且无装备时 toast 提示点左上角「装备库」。
+- **实测**：服务器侧 bot（`scratch/bot.lua` + `bot_runner.mjs`，vconsole `mcp_eval` 驱动）修复前 90s 死光 3 命在 W4；修复后连续清完 W1–W20（含 W20 总 Boss）进 W23 才掉第 1 条命，4 命存活到 384s。`npm run build` / `npm test` 14/14 通过。

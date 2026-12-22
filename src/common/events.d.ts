@@ -26,6 +26,12 @@ interface CustomGameEventDeclarations {
     rogue_extra_buy: RogueExtraBuyEvent;
     /** server -> HUD 扩展装备面板：购买结果提示 */
     rogue_extra_result: RogueExtraResultEvent;
+    /** HUD 扩展装备面板打开/关闭 -> server：打开时软暂停游戏 */
+    rogue_shop_ui: RogueShopUiEvent;
+}
+
+interface RogueShopUiEvent {
+    open: number;
 }
 
 interface RogueExtraBuyEvent {

@@ -180,14 +180,17 @@ const BOSS_EXTRA_STACKS_FINAL = 18;
  * extraHpPct hook; once the exponential curve exceeds the target it takes over.
  * The final boss keeps the plain exponential curve (already very tanky).
  */
-const HERO_ELITE_TARGET_HP_MULT = 2.2;
+const HERO_ELITE_TARGET_HP_MULT = 1.8;
 const HERO_BOSS_TARGET_HP_MULT = 4.0;
 const HERO_MINI_BOSS_TARGET_HP_MULT = 7.0;
 function heroHpBonusPct(stack: number, targetMult: number): number {
     if (targetMult <= 0) return 0;
     const cur = 0.10 * Math.pow(1.18, stack - 1);
     if (cur >= targetMult) return 0;
-    return Math.round((targetMult / cur - 1) * 100);
+    // modifier_rogue_creep's EXTRA_HEALTH_PERCENTAGE is additive with the wave
+    // multiplier: final = cur + extra/100. (The old target/cur formula produced
+    // cur * (target/cur) + 1 ≈ 3-4x the intended HP → wave-2 CM had 4600 HP.)
+    return Math.round((targetMult - cur) * 100);
 }
 
 // Enemy archetype tuning (Brodota-inspired enemy skills, see wave_table.ts)
@@ -363,6 +366,12 @@ export class GameMode {
     private lastPublishSecond = -1;
     private chaseElapsed = 0;
     private autoAttackElapsed = 0;
+    private freezeElapsed = 0;
+    private autoLearnElapsed = 0;
+    private autoLearnToast = false;
+    private shopHintShown = false;
+    /** HUD 装备库面板打开时也软暂停（客户端 rogue_shop_ui 通知）。 */
+    private extraShopOpen = false;
     /** "三条命": lives left before the run really ends. */
     private lives = START_LIVES;
     /** Waiting for the 2s revive timer after a death. */
@@ -438,6 +447,9 @@ export class GameMode {
         });
         CustomGameEventManager.RegisterListener("rogue_extra_buy", (_playerId, data) => {
             this.onExtraBuy(data.id);
+        });
+        CustomGameEventManager.RegisterListener("rogue_shop_ui", (_playerId, data) => {
+            this.extraShopOpen = !!(data && (data.open as unknown as number) > 0);
         });
     }
 
@@ -588,8 +600,9 @@ export class GameMode {
         print(`[roguelike] run started seed=${this.runSeed}`);
         this.publishState();
         this.publishExtraShop();
-        // The HUD now sends rogue_client_ready after subscribing; this timer
-        // only covers the normal load path (HUD subscribes after StartGame).
+        // Freeze the first wave until the opening draft is picked (the offer
+        // itself is sent 0.5s later so the HUD has time to subscribe).
+        this.openingPending = true;
         Timers.CreateTimer(0.5, () => {
             this.offerOpeningDraft();
         });
@@ -605,6 +618,28 @@ export class GameMode {
     // Main loop
     // ------------------------------------------------------------------
 
+    /**
+     * Kills enemy momentum while a draft panel is open: stop every chaser,
+     * clear its force-attack pin (otherwise neutral creeps keep walking),
+     * and skip all timers in onTick. Re-issued chase orders resume on pick.
+     */
+    private freezeGameplayForOffer(): void {
+        this.freezeElapsed = (this.freezeElapsed ?? 0) + TICK;
+        if (this.freezeElapsed < 0.2) return;
+        this.freezeElapsed = 0;
+        for (const info of this.enemies) {
+            const unit = info.unit;
+            if (!unit || unit.IsNull() || !unit.IsAlive()) continue;
+            unit.SetForceAttackTarget(undefined);
+            if (!unit.IsChanneling()) {
+                ExecuteOrderFromTable({
+                    UnitIndex: unit.entindex(),
+                    OrderType: UnitOrder.STOP,
+                });
+            }
+        }
+    }
+
     private onTick(): void {
         if (!this.started || this.gameOver) return;
 
@@ -618,7 +653,32 @@ export class GameMode {
         // The rock ring has no nav collision, so keep the hero in front of it.
         this.clampHeroToArena(hero);
 
-        // NOTE: upgrade offers no longer pause the game (side panel, pick whenever).
+        // Draft / reward picks and browsing the extra shop are a real tactical
+        // pause: timers, spawns, hazard and enemy orders all freeze.
+        if (this.offering || this.openingPending || this.extraShopOpen) {
+            this.freezeGameplayForOffer();
+            return;
+        }
+        this.freezeElapsed = 0;
+
+        // Auto-learn: if the player leaves ability points unspent for 6s,
+        // spend them along a sensible Sniper order so new players never run
+        // around with 5 unspent points like the last playtest run did.
+        if (hero.GetAbilityPoints() > 0) {
+            this.autoLearnElapsed = (this.autoLearnElapsed ?? 0) + TICK;
+            if (this.autoLearnElapsed >= 6) {
+                this.autoLearnElapsed = 0;
+                if (this.autoLearnAbility(hero)) {
+                    if (!this.autoLearnToast) {
+                        this.autoLearnToast = true;
+                        this.toast("已自动学习技能（也可以点英雄旁「+」自己加点）");
+                    }
+                }
+            }
+        } else {
+            this.autoLearnElapsed = 0;
+        }
+
         this.runTime += TICK;
         this.waveClock += TICK;
         this.tickWaveSpawns();
@@ -928,7 +988,7 @@ export class GameMode {
 
     /**
      * 地图机制：每隔 14 秒在英雄附近随机标出一个「落雷区」(先 1.6s 预警)，
-     * 爆炸时对范围内英雄造成 12% 最大生命魔法伤害，对敌人造成 15% 最大生命魔法伤害。
+     * 爆炸时对范围内英雄造成 8% 最大生命魔法伤害，对敌人造成 15% 最大生命魔法伤害。
      * 玩家可以走位躲开；把怪引到圈里也能炸怪。
      */
     private tickHazard(): void {
@@ -956,7 +1016,7 @@ export class GameMode {
                     ApplyDamage({
                         victim: hero,
                         attacker: hero,
-                        damage: hero.GetMaxHealth() * 0.12,
+                        damage: hero.GetMaxHealth() * 0.08,
                         damage_type: DamageTypes.MAGICAL,
                     });
                 }
@@ -1058,7 +1118,7 @@ export class GameMode {
         // Hero elites: from wave 2 on, every wave brings oversized Dota heroes.
         // Boss waves only add one elite from wave 10 on (the boss already is a hero).
         this.heroElitesPending = this.wave >= 2
-            ? Math.min(4, (isBossWave ? (this.wave >= 10 ? 1 : 0) : 1 + Math.floor((this.wave - 2) / 4)))
+            ? Math.min(3, isBossWave ? (this.wave >= 10 ? 1 : 0) : 1 + Math.floor((this.wave - 2) / 5))
             : 0;
         if (isBossWave) {
             this.spawnBoss(tier);
@@ -1562,6 +1622,25 @@ export class GameMode {
      */
     private onWaveCleared(): void {
         const hero = this.hero;
+        if (hero && hero.IsAlive()) {
+            // Baseline sustain: recover 20% max HP after clearing a wave, so
+            // chip damage from hazard / one bad fight does not snowball a run
+            // into a death-spiral before the next wave even starts.
+            hero.Heal(hero.GetMaxHealth() * 0.20, undefined);
+            // First time the player can afford a 700g item and still owns
+            // nothing, point them at the extra shop (which now pauses the game).
+            if (!this.shopHintShown && hero.GetGold() >= 700) {
+                let hasItem = false;
+                for (let slot = 0; slot < 9; slot++) {
+                    const it = hero.GetItemInSlot(slot);
+                    if (it && !it.IsNull()) { hasItem = true; break; }
+                }
+                if (!hasItem) {
+                    this.shopHintShown = true;
+                    this.toast("金币够了：点击左上角「装备库」可暂停挑装备");
+                }
+            }
+        }
         if (hero && hero.IsAlive() && this.runOmen && (this.runOmen.waveHealPct ?? 0) > 0) {
             hero.Heal(hero.GetMaxHealth() * (this.runOmen.waveHealPct ?? 0) / 100, undefined);
         }
@@ -1987,6 +2066,10 @@ export class GameMode {
         this.rerollsUsed = 0;
         this.runSeed = Math.floor((GetSystemTimeMS() + Math.random() * 1000000) % 2000000000) + 1;
         this.rng = new Rng(this.runSeed);
+        this.autoLearnElapsed = 0;
+        this.autoLearnToast = false;
+        this.shopHintShown = false;
+        this.extraShopOpen = false;
 
         const oldHero = this.hero;
         if (oldHero && !oldHero.IsNull()) {
@@ -2032,6 +2115,36 @@ export class GameMode {
         SpawnDOTAShopTriggerRadiusApproximate(Vector(0, 0, 0), 12000);
         const shops = Entities.FindAllByClassname("ent_dota_shop");
         print(`[roguelike] native shop setup: shops=${shops.length}`);
+    }
+
+    /**
+     * Spend one unspent ability point on a sensible Sniper skill order
+     * (Shrapnel max first for wave clear, then Take Aim / Assassinate / Headshot,
+     * then level-10+ talents).
+     */
+    private autoLearnAbility(hero: CDOTA_BaseNPC_Hero): boolean {
+        const order = [
+            "sniper_shrapnel", "sniper_shrapnel", "sniper_shrapnel", "sniper_shrapnel",
+            "sniper_take_aim", "sniper_assassinate", "sniper_take_aim", "sniper_headshot",
+            "sniper_take_aim", "sniper_take_aim", "sniper_assassinate", "sniper_headshot",
+            "sniper_headshot", "sniper_assassinate", "sniper_headshot",
+        ];
+        for (const name of order) {
+            const ab = hero.FindAbilityByName(name);
+            if (ab && ab.GetLevel() < ab.GetMaxLevel()) {
+                hero.UpgradeAbility(ab);
+                return true;
+            }
+        }
+        const count = hero.GetAbilityCount();
+        for (let i = 0; i < count; i++) {
+            const ab = hero.GetAbilityByIndex(i);
+            if (ab && ab.GetAbilityName().indexOf("special_bonus") >= 0 && ab.GetLevel() < 1) {
+                hero.UpgradeAbility(ab);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

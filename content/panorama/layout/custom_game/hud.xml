@@ -53,7 +53,7 @@
 
         <!-- Upgrade offer: right-side dock, NOT a full-screen modal, game does not pause -->
         <Panel id="OfferOverlay" class="OfferDock Hidden" hittest="true">
-            <Label class="OfferTitle" text="选择一个强化" />
+            <Label class="OfferTitle" text="选择一个强化（已暂停）" />
             <Panel id="OfferCards" class="OfferCards" />
             <Button id="RerollButton" class="RerollButton" onactivate="OnRerollClicked()">
                 <Label id="RerollLabel" text="重抽" />

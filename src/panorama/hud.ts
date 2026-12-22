@@ -555,14 +555,17 @@ function OnExtraShopClicked(): void {
     if (overlay.BHasClass("Hidden")) {
         RenderExtraShop();
         overlay.RemoveClass("Hidden");
+        GameEvents.SendCustomGameEventToServer("rogue_shop_ui", { open: 1 });
     } else {
         overlay.AddClass("Hidden");
+        GameEvents.SendCustomGameEventToServer("rogue_shop_ui", { open: 0 });
     }
 }
 
 function OnExtraShopClose(): void {
     const overlay = $("#ExtraShopOverlay") as Panel;
     if (overlay) overlay.AddClass("Hidden");
+    GameEvents.SendCustomGameEventToServer("rogue_shop_ui", { open: 0 });
 }
 
 // ---------------------------------------------------------------------------
