@@ -575,3 +575,8 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **S56 遗留**：实机截图确认新小地图正常显示（圆形场地、外圈岩壁、四角水池、环路与十字路均与场景一致）；相机开局在中心、装饰/水池观感可接受。
 - **测试脚本注意**：`mcp_eval` 里用 `Timers:CreateTimer(...)` 必须用冒号（`timers.lua` 是冒号方法）；`mcp_eval` 单条命令过长会被引擎丢弃（约 700 字符上限），需拆短；英雄死亡复活后会带 `modifier_fountain_invulnerability`（站在复活点不动会一直无敌，导致 Boss 指向技能报 target invulnerable，测试时需移除）；`u:Kill(hero)` 不算英雄击杀（无奖励/金币），验证击杀请用 `ApplyDamage({victim=u, attacker=hero, ...})`。
 - **待观察手感**：W1 玩家完全不操作站桩仍会掉血/死一次（缩图后刷怪半径 1600 内）；真实玩法需走位。可按用户实玩反馈再调。
+
+#### Session 57c —— 去掉地图「色块拼布」（2026-12-22）
+- 用户反馈地图色块一块一块（缩图后很明显）。根因：Dota 地形 `cellsTileSet` 是 256u 单元格硬切（0 草 / 1 石 / 2 浅水岸 / 3 水池芯），加上 `verticesWater` 也按 256u 顶点格子开关——S53/S56 用 `setTileset` 画广场/环路/十字+对角路/四个水池/护城河，全部变成大方块硬边；缩图后整场可见，非常丑。
+- 修复（scratch `fix_ground_clean.mjs`）：全图 `cellsTileSet` 归 0（自然草地）、`verticesWater` 全 0（去水），保留 heights（外圈两阶悬崖）、岩环、全部 prop；`content/maps/rogue_arena.vmap` 已改并 `map_compile` OK。`gen_overview_clean.mjs` 同步把 minimap 重画成纯草地+岩环+8 柱，`addon_compile_content` OK。实机截图确认无方块色块；开局中心视野以草地为主，装饰在环形半径 800–2200 一带。
+- 备份：`scratch/rogue_arena.blocky.bak.vmap`（旧拼布版 vmap，可回退）。**以后不要再用 `setTileset`/`setWater` 在场地内画形状**（Dota 地形单位是 256u 硬格），要铺装/水池请考虑 prop/overlay 模型。

@@ -302,3 +302,6 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - **修正**：低波英雄 Boss/精英原本按纯指数缩放太脆（W5 斧王仅 510 HP 放不出技能）→ `gamemode.ts` 加 `heroHpBonusPct` 血量保底（精英 2.2× / 普通 Boss 4.0× / 小 Boss 7.0× 基础血；总 Boss 维持指数）；实测 W5 斧王 3758 HP 并施放 `axe_battle_hunger`。
 - 测试技巧：`mcp_eval` 用 `Timers:CreateTimer(...)` 必须冒号；命令要短（>~700 字符会被丢）；复活后站原地会带 `modifier_fountain_invulnerability` 导致 Boss 指向技能报 invulnerable（测试时删掉）；验证 Boss 击杀用 `ApplyDamage({victim=u, attacker=hero, ...})` 不要用 `u:Kill`。
 - 详情见 STATUS.md「Session 57 实机验证结果」与 `docs/rules.md`。
+
+## Session 57c（去色块）
+- 地图 `cellsTileSet` 全 0（草）+ `verticesWater` 全 0，去掉 S53/S56 的 256u 方块拼布（广场/环路/路/水池/护城河）；保留 heights/岩环/props；minimap 同步重画（`scratch/gen_overview_clean.mjs`）；旧 vmap 备份 `scratch/rogue_arena.blocky.bak.vmap`。**不要再用 setTileset/setWater 在场地画形状**。
