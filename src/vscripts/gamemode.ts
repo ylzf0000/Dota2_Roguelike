@@ -68,6 +68,31 @@ interface EnemyInfo {
     turretX?: number;
     turretY?: number;
     turretDelay?: number;
+    /** Native Dota ability kit of a hero boss / hero elite (real casts, not just auto-attacks). */
+    kit?: BossAbilityDef[];
+    /** Rotation cursor into `kit`. */
+    skillIdx?: number;
+    /** runTime until which chase orders are paused (cast point / channel in progress). */
+    castUntil?: number;
+    /** True once a kit ability failed to load (missing key) → fall back to the scripted skill. */
+    kitBroken?: boolean;
+}
+
+type BossAbilityKind = "no_target" | "target" | "point";
+
+/** One native Dota ability a hero boss / hero elite casts on the player hero. */
+interface BossAbilityDef {
+    /** Native Dota ability key (e.g. "lina_dragon_slave"). */
+    name: string;
+    /** Chinese display name for logs. */
+    label: string;
+    kind: BossAbilityKind;
+    /** Max ability level assigned (actual level is capped by wave — see tryBossAbility). */
+    level: number;
+    /** Max distance from the boss to the hero for the order to be issued. */
+    range: number;
+    /** Seconds to pause chase/attack orders after issuing (cast point / channel). */
+    lock?: number;
 }
 
 /** Per-batch spawn modifiers coming from the wave table. */
@@ -82,17 +107,61 @@ interface SpawnOpts {
 interface HeroBossDef {
     hero: string;
     name: string;
+    /** Fallback scripted skill used only when the native kit cannot be loaded/cast. */
     skill: string;
+    /** Native Dota abilities this boss rotates through every 5s. */
+    kit: BossAbilityDef[];
 }
 
-/** Every 5 waves: a real Dota hero shows up as the boss (rotates). */
+/** Every 5 waves: a real Dota hero shows up as the boss (rotates), casting real abilities. */
 const HERO_BOSSES: HeroBossDef[] = [
-    { hero: "npc_dota_hero_axe", name: "斧王", skill: "nova" },
-    { hero: "npc_dota_hero_lina", name: "莉娜", skill: "nova" },
-    { hero: "npc_dota_hero_pudge", name: "帕吉", skill: "pull" },
-    { hero: "npc_dota_hero_nevermore", name: "影魔", skill: "nova" },
-    { hero: "npc_dota_hero_drow_ranger", name: "卓尔游侠", skill: "summon" },
-    { hero: "npc_dota_hero_faceless_void", name: "虚空假面", skill: "nova" },
+    {
+        hero: "npc_dota_hero_axe", name: "斧王", skill: "nova",
+        kit: [
+            { name: "axe_battle_hunger", label: "战斗饥渴", kind: "target", level: 4, range: 850 },
+            { name: "axe_berserkers_call", label: "狂战士之吼", kind: "no_target", level: 4, range: 330 },
+            { name: "axe_culling_blade", label: "淘汰之刃", kind: "target", level: 2, range: 150 },
+        ],
+    },
+    {
+        hero: "npc_dota_hero_lina", name: "莉娜", skill: "nova",
+        kit: [
+            { name: "lina_dragon_slave", label: "龙破斩", kind: "point", level: 4, range: 800 },
+            { name: "lina_light_strike_array", label: "光击阵", kind: "point", level: 4, range: 700 },
+            { name: "lina_laguna_blade", label: "神灭斩", kind: "target", level: 2, range: 800 },
+        ],
+    },
+    {
+        hero: "npc_dota_hero_pudge", name: "帕吉", skill: "pull",
+        kit: [
+            { name: "pudge_meat_hook", label: "肉钩", kind: "point", level: 4, range: 1100 },
+            { name: "pudge_dismember", label: "肢解", kind: "target", level: 2, range: 150, lock: 3.2 },
+        ],
+    },
+    {
+        hero: "npc_dota_hero_nevermore", name: "影魔", skill: "nova",
+        kit: [
+            { name: "nevermore_shadowraze1", label: "毁灭阴影·近", kind: "no_target", level: 4, range: 230 },
+            { name: "nevermore_shadowraze2", label: "毁灭阴影·中", kind: "no_target", level: 4, range: 470 },
+            { name: "nevermore_shadowraze3", label: "毁灭阴影·远", kind: "no_target", level: 4, range: 720 },
+            { name: "nevermore_requiem", label: "魂之挽歌", kind: "no_target", level: 1, range: 650, lock: 2.0 },
+        ],
+    },
+    {
+        hero: "npc_dota_hero_drow_ranger", name: "卓尔游侠", skill: "summon",
+        kit: [
+            { name: "drow_ranger_wave_of_silence", label: "狂风", kind: "point", level: 4, range: 900 },
+            { name: "drow_ranger_multishot", label: "多重射击", kind: "point", level: 4, range: 950, lock: 1.8 },
+        ],
+    },
+    {
+        hero: "npc_dota_hero_faceless_void", name: "虚空假面", skill: "nova",
+        kit: [
+            { name: "faceless_void_time_walk", label: "时间漫游", kind: "point", level: 4, range: 600 },
+            { name: "faceless_void_time_dilation", label: "时间膨胀", kind: "no_target", level: 4, range: 750 },
+            { name: "faceless_void_chronosphere", label: "时间结界", kind: "point", level: 1, range: 500 },
+        ],
+    },
 ];
 /** Hero bosses and hero elites are both scaled up so they loom over the arena. */
 const BOSS_SCALE = 1.9;
@@ -127,34 +196,37 @@ const FLYER_SPEED_MULT = 1.3;
 interface HeroEliteDef {
     hero: string;
     name: string;
+    /** Fallback scripted skill used only when the native kit cannot be loaded/cast. */
     skill: string;
     minWave: number;
     /** Model scale (heroes are enlarged so they feel oppressive). */
     scale: number;
     /** Extra modifier_rogue_creep stacks over the wave (higher = tankier/harder). */
     power: number;
+    /** Native Dota ability this elite casts every 5s. */
+    kit: BossAbilityDef[];
 }
 
 /** Non-boss Dota heroes that appear as oversized elite enemies inside normal waves. */
 const HERO_ELITES: HeroEliteDef[] = [
-    { hero: "npc_dota_hero_sven", name: "斯温", skill: "nova", minWave: 2, scale: 1.8, power: 6 },
-    { hero: "npc_dota_hero_crystal_maiden", name: "水晶室女", skill: "nova", minWave: 2, scale: 1.6, power: 5 },
-    { hero: "npc_dota_hero_lich", name: "巫妖", skill: "nova", minWave: 3, scale: 1.7, power: 5 },
-    { hero: "npc_dota_hero_tiny", name: "小小", skill: "nova", minWave: 3, scale: 1.9, power: 7 },
-    { hero: "npc_dota_hero_dragon_knight", name: "龙骑士", skill: "nova", minWave: 4, scale: 1.8, power: 6 },
-    { hero: "npc_dota_hero_spirit_breaker", name: "裂魂人", skill: "pull", minWave: 4, scale: 1.8, power: 6 },
-    { hero: "npc_dota_hero_chaos_knight", name: "混沌骑士", skill: "summon", minWave: 5, scale: 1.8, power: 6 },
-    { hero: "npc_dota_hero_earthshaker", name: "撼地者", skill: "nova", minWave: 5, scale: 1.8, power: 6 },
-    { hero: "npc_dota_hero_ogre_magi", name: "食人魔魔法师", skill: "summon", minWave: 6, scale: 1.8, power: 6 },
-    { hero: "npc_dota_hero_centaur", name: "半人马战行者", skill: "pull", minWave: 6, scale: 1.9, power: 7 },
-    { hero: "npc_dota_hero_skeleton_king", name: "冥魂大帝", skill: "summon", minWave: 7, scale: 1.8, power: 6 },
-    { hero: "npc_dota_hero_tidehunter", name: "潮汐猎人", skill: "nova", minWave: 7, scale: 1.9, power: 7 },
-    { hero: "npc_dota_hero_legion_commander", name: "军团指挥官", skill: "nova", minWave: 8, scale: 1.7, power: 6 },
-    { hero: "npc_dota_hero_doom_bringer", name: "末日使者", skill: "nova", minWave: 8, scale: 1.9, power: 7 },
-    { hero: "npc_dota_hero_primal_beast", name: "原始野兽", skill: "pull", minWave: 9, scale: 2.0, power: 7 },
-    { hero: "npc_dota_hero_undying", name: "不朽尸王", skill: "summon", minWave: 9, scale: 1.8, power: 6 },
-    { hero: "npc_dota_hero_monkey_king", name: "齐天大圣", skill: "summon", minWave: 10, scale: 1.7, power: 6 },
-    { hero: "npc_dota_hero_huskar", name: "哈斯卡", skill: "nova", minWave: 10, scale: 1.7, power: 6 },
+    { hero: "npc_dota_hero_sven", name: "斯温", skill: "nova", minWave: 2, scale: 1.8, power: 6, kit: [{ name: "sven_storm_bolt", label: "风暴之锤", kind: "target", level: 4, range: 650 }] },
+    { hero: "npc_dota_hero_crystal_maiden", name: "水晶室女", skill: "nova", minWave: 2, scale: 1.6, power: 5, kit: [{ name: "crystal_maiden_frostbite", label: "冰封禁制", kind: "target", level: 4, range: 500 }] },
+    { hero: "npc_dota_hero_lich", name: "巫妖", skill: "nova", minWave: 3, scale: 1.7, power: 5, kit: [{ name: "lich_frost_nova", label: "霜冻新星", kind: "target", level: 4, range: 600 }] },
+    { hero: "npc_dota_hero_tiny", name: "小小", skill: "nova", minWave: 3, scale: 1.9, power: 7, kit: [{ name: "tiny_avalanche", label: "山崩", kind: "point", level: 4, range: 600 }] },
+    { hero: "npc_dota_hero_dragon_knight", name: "龙骑士", skill: "nova", minWave: 4, scale: 1.8, power: 6, kit: [{ name: "dragon_knight_dragon_tail", label: "神龙摆尾", kind: "target", level: 4, range: 150 }] },
+    { hero: "npc_dota_hero_spirit_breaker", name: "裂魂人", skill: "pull", minWave: 4, scale: 1.8, power: 6, kit: [{ name: "spirit_breaker_nether_strike", label: "幽冥一击", kind: "target", level: 1, range: 700 }] },
+    { hero: "npc_dota_hero_chaos_knight", name: "混沌骑士", skill: "summon", minWave: 5, scale: 1.8, power: 6, kit: [{ name: "chaos_knight_chaos_bolt", label: "混乱之箭", kind: "target", level: 4, range: 500 }] },
+    { hero: "npc_dota_hero_earthshaker", name: "撼地者", skill: "nova", minWave: 5, scale: 1.8, power: 6, kit: [{ name: "earthshaker_fissure", label: "沟壑", kind: "point", level: 4, range: 1200 }] },
+    { hero: "npc_dota_hero_ogre_magi", name: "食人魔魔法师", skill: "summon", minWave: 6, scale: 1.8, power: 6, kit: [{ name: "ogre_magi_fireblast", label: "火焰爆轰", kind: "target", level: 4, range: 600 }] },
+    { hero: "npc_dota_hero_centaur", name: "半人马战行者", skill: "pull", minWave: 6, scale: 1.9, power: 7, kit: [{ name: "centaur_hoof_stomp", label: "马蹄践踏", kind: "no_target", level: 4, range: 300 }] },
+    { hero: "npc_dota_hero_skeleton_king", name: "冥魂大帝", skill: "summon", minWave: 7, scale: 1.8, power: 6, kit: [{ name: "skeleton_king_hellfire_blast", label: "冥火暴击", kind: "target", level: 4, range: 525 }] },
+    { hero: "npc_dota_hero_tidehunter", name: "潮汐猎人", skill: "nova", minWave: 7, scale: 1.9, power: 7, kit: [{ name: "tidehunter_gush", label: "巨浪", kind: "target", level: 4, range: 550 }] },
+    { hero: "npc_dota_hero_legion_commander", name: "军团指挥官", skill: "nova", minWave: 8, scale: 1.7, power: 6, kit: [{ name: "legion_commander_overwhelming_odds", label: "压倒性优势", kind: "no_target", level: 4, range: 550 }] },
+    { hero: "npc_dota_hero_doom_bringer", name: "末日使者", skill: "nova", minWave: 8, scale: 1.9, power: 7, kit: [{ name: "doom_bringer_doom", label: "末日", kind: "target", level: 1, range: 550 }] },
+    { hero: "npc_dota_hero_primal_beast", name: "原始野兽", skill: "pull", minWave: 9, scale: 2.0, power: 7, kit: [{ name: "primal_beast_uproar", label: "原始咆哮", kind: "no_target", level: 4, range: 600 }] },
+    { hero: "npc_dota_hero_undying", name: "不朽尸王", skill: "summon", minWave: 9, scale: 1.8, power: 6, kit: [{ name: "undying_tombstone", label: "墓碑", kind: "point", level: 4, range: 1000 }] },
+    { hero: "npc_dota_hero_monkey_king", name: "齐天大圣", skill: "summon", minWave: 10, scale: 1.7, power: 6, kit: [{ name: "monkey_king_boundless_strike", label: "棒击大地", kind: "point", level: 4, range: 900 }] },
+    { hero: "npc_dota_hero_huskar", name: "哈斯卡", skill: "nova", minWave: 10, scale: 1.7, power: 6, kit: [{ name: "huskar_life_break", label: "牺牲", kind: "target", level: 1, range: 550 }] },
 ];
 
 interface CreepTypeDef {
@@ -207,7 +279,8 @@ const BOSS_REWARDS: BossRewardDef[] = [
 
 const START_LIVES = 3;
 const MAX_LIVES = 5;
-const BOSS_SKILL_INTERVAL = 8;
+/** Every 5s each hero boss / hero elite tries to cast one ability from its native kit. */
+const BOSS_SKILL_INTERVAL = 5;
 
 /** Boss 遗物 → 对应的永久 modifier 名（用于在「已选强化」里显示已拿到的遗物）。 */
 const RELIC_MODIFIERS: Record<string, string> = {
@@ -593,6 +666,10 @@ export class GameMode {
                 // Turrets hold their position; a fused exploder stands still until it blows.
                 if (info.arch === "turret") continue;
                 if (info.fuse !== undefined) continue;
+                // A hero boss / elite mid-cast (or channeling) must not be interrupted
+                // by chase orders — that would cancel the ability cast.
+                if (info.castUntil !== undefined && this.runTime < info.castUntil) continue;
+                if (unit.IsChanneling()) continue;
                 const up = unit.GetAbsOrigin();
                 const dx = up.x - heroPos.x;
                 const dy = up.y - heroPos.y;
@@ -998,7 +1075,7 @@ export class GameMode {
             OrderType: UnitOrder.MOVE_TO_POSITION,
             Position: hero.GetAbsOrigin(),
         });
-        this.enemies.push({ unit, boss: true, bossName: label, bossSkill: def.skill, bossTier: tier });
+        this.enemies.push({ unit, boss: true, bossName: label, bossSkill: def.skill, bossTier: tier, kit: def.kit, skillIdx: 0 });
         this.bossActive = true;
         this.bossName = label;
         this.bossSkillElapsed = 0;
@@ -1006,48 +1083,140 @@ export class GameMode {
         print(`[roguelike] hero boss spawn ${def.hero} (${label}, tier=${tier}, scale=${scale}, stacks=${this.wave + extraStacks})`);
     }
 
-    /** Very simple signature skill of the current hero boss (every 8s). */
+    /**
+     * Hero bosses and hero elites cast real Dota abilities from their kit every
+     * BOSS_SKILL_INTERVAL seconds (rotation cursor per enemy, ability level scales
+     * with the wave). If a kit fails to load, fall back to the old scripted skill.
+     */
     private castBossSkill(): void {
         const hero = this.hero;
         if (!hero || hero.IsNull() || !hero.IsAlive()) return;
-        for (const info of this.enemies) {
-            if (!info.bossSkill) continue;
-            const boss = info.unit;
-            if (!boss || boss.IsNull() || !boss.IsAlive()) continue;
-            const bp = boss.GetAbsOrigin();
-            const hp = hero.GetAbsOrigin();
-            const dx = bp.x - hp.x;
-            const dy = bp.y - hp.y;
-            const dist = Math.sqrt(dx * dx + dy * dy);
-            // Hero elites hit softer than real bosses (they come in groups).
-            const power = info.boss ? 1 : 0.6;
-            if (info.bossSkill === "pull") {
-                if (dist < (info.boss ? 1400 : 1100)) {
-                    FindClearSpaceForUnit(hero, bp, true);
-                    print(`[roguelike] boss skill pull ${info.bossName}`);
-                }
-            } else if (info.bossSkill === "summon") {
-                const n = info.boss ? 3 : 2;
-                for (let i = 0; i < n; i++) this.spawnEnemy("npc_dota_creep_badguys_melee", false);
-                print(`[roguelike] boss skill summon ${info.bossName}`);
-            } else if (dist <= 800) {
-                ApplyDamage({
-                    victim: hero,
-                    attacker: boss,
-                    damage: hero.GetMaxHealth() * 0.08 * power,
-                    damage_type: DamageTypes.MAGICAL,
-                });
-                const fx = ParticleManager.CreateParticle(
-                    "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf",
-                    ParticleAttachment.ABSORIGIN_FOLLOW,
-                    hero,
-                );
-                Timers.CreateTimer(0.8, () => {
-                    ParticleManager.DestroyParticle(fx, false);
-                    ParticleManager.ReleaseParticleIndex(fx);
-                });
-                print(`[roguelike] boss skill nova ${info.bossName}`);
+        for (const info of this.enemies.slice()) {
+            if (!info.boss && !info.heroElite) continue;
+            const unit = info.unit;
+            if (!unit || unit.IsNull() || !unit.IsAlive()) continue;
+            // Still casting / channeling the previous ability — don't queue another.
+            if (info.castUntil !== undefined && this.runTime < info.castUntil) continue;
+            if (unit.IsChanneling()) continue;
+            const kit = info.kit;
+            if (!kit || kit.length === 0) {
+                this.castLegacySkill(info, hero);
+                continue;
             }
+            const start = info.skillIdx ?? 0;
+            let cast = false;
+            for (let n = 0; n < kit.length && !cast; n++) {
+                const idx = (start + n) % kit.length;
+                const skill = kit[idx];
+                if (this.tryBossAbility(info, hero, skill)) {
+                    info.skillIdx = (idx + 1) % kit.length;
+                    print(`[roguelike] boss cast ${info.bossName ?? ""} -> ${skill.name} (${skill.label})`);
+                    cast = true;
+                }
+            }
+            if (!cast && info.kitBroken) {
+                // None of the native abilities exist in this Dota build → old scripted skill.
+                this.castLegacySkill(info, hero);
+            }
+        }
+    }
+
+    /**
+     * Issue one native ability cast order from a boss towards the hero.
+     * Returns true when the order was issued (the engine then handles cast point,
+     * animation, VFX, sound, cooldown, damage and debuffs).
+     */
+    private tryBossAbility(info: EnemyInfo, hero: CDOTA_BaseNPC_Hero, skill: BossAbilityDef): boolean {
+        const unit = info.unit;
+        const bp = unit.GetAbsOrigin();
+        const hp = hero.GetAbsOrigin();
+        const dx = hp.x - bp.x;
+        const dy = hp.y - bp.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist > skill.range) return false;
+
+        let ability: CDOTABaseAbility | undefined = undefined;
+        if (unit.HasAbility(skill.name)) {
+            ability = unit.FindAbilityByName(skill.name);
+        } else {
+            const [addedOk] = pcall(() => unit.AddAbility(skill.name));
+            if (!addedOk) {
+                info.kitBroken = true;
+                return false;
+            }
+            ability = unit.FindAbilityByName(skill.name);
+        }
+        if (!ability || ability.IsNull() || ability.IsPassive()) {
+            info.kitBroken = true;
+            return false;
+        }
+        // Ability level ramps with the wave (wave 1-5 → 1, 6-10 → 2, 11-15 → 3, 16+ → cap).
+        const lvl = Math.max(1, Math.min(skill.level, Math.ceil(this.wave / 5)));
+        if (ability.GetLevel() !== lvl) ability.SetLevel(lvl);
+        if (!ability.IsCooldownReady()) return false;
+        if (unit.GetMana() < ability.GetManaCost(-1)) unit.SetMana(unit.GetMaxMana());
+        if (!ability.IsFullyCastable()) return false;
+
+        // Release any pinned force-attack so the cast order is not overridden.
+        unit.SetForceAttackTarget(undefined);
+        const order: ExecuteOrderOptions = {
+            UnitIndex: unit.entindex(),
+            OrderType: UnitOrder.CAST_NO_TARGET,
+            AbilityIndex: ability.entindex(),
+        };
+        if (skill.kind === "target") {
+            order.OrderType = UnitOrder.CAST_TARGET;
+            order.TargetIndex = hero.entindex();
+        } else if (skill.kind === "point") {
+            order.OrderType = UnitOrder.CAST_POSITION;
+            order.Position = Vector(hp.x, hp.y, hp.z);
+        }
+        const [ok] = pcall(() => {
+            ExecuteOrderFromTable(order);
+        });
+        if (!ok) return false;
+        info.castUntil = this.runTime + (skill.lock ?? 0.9);
+        return true;
+    }
+
+    /** Old scripted skill (pull / summon / nova) — only used if a hero's native kit is missing. */
+    private castLegacySkill(info: EnemyInfo, hero: CDOTA_BaseNPC_Hero): void {
+        if (!info.bossSkill) return;
+        const boss = info.unit;
+        if (!boss || boss.IsNull() || !boss.IsAlive()) return;
+        const bp = boss.GetAbsOrigin();
+        const hp = hero.GetAbsOrigin();
+        const dx = bp.x - hp.x;
+        const dy = bp.y - hp.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        // Hero elites hit softer than real bosses (they come in groups).
+        const power = info.boss ? 1 : 0.6;
+        if (info.bossSkill === "pull") {
+            if (dist < (info.boss ? 1400 : 1100)) {
+                FindClearSpaceForUnit(hero, bp, true);
+                print(`[roguelike] boss skill pull ${info.bossName}`);
+            }
+        } else if (info.bossSkill === "summon") {
+            const n = info.boss ? 3 : 2;
+            for (let i = 0; i < n; i++) this.spawnEnemy("npc_dota_creep_badguys_melee", false);
+            print(`[roguelike] boss skill summon ${info.bossName}`);
+        } else if (dist <= 800) {
+            ApplyDamage({
+                victim: hero,
+                attacker: boss,
+                damage: hero.GetMaxHealth() * 0.08 * power,
+                damage_type: DamageTypes.MAGICAL,
+            });
+            const fx = ParticleManager.CreateParticle(
+                "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf",
+                ParticleAttachment.ABSORIGIN_FOLLOW,
+                hero,
+            );
+            Timers.CreateTimer(0.8, () => {
+                ParticleManager.DestroyParticle(fx, false);
+                ParticleManager.ReleaseParticleIndex(fx);
+            });
+            print(`[roguelike] boss skill nova ${info.bossName}`);
         }
     }
 
@@ -1072,7 +1241,7 @@ export class GameMode {
             OrderType: UnitOrder.MOVE_TO_POSITION,
             Position: hero.GetAbsOrigin(),
         });
-        this.enemies.push({ unit, boss: false, bossName: def.name, bossSkill: def.skill, heroElite: true });
+        this.enemies.push({ unit, boss: false, bossName: def.name, bossSkill: def.skill, heroElite: true, kit: def.kit, skillIdx: 0 });
         print(`[roguelike] hero elite spawn ${def.hero} (${def.name}) wave ${this.wave}`);
     }
 

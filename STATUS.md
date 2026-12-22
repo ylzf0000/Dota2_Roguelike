@@ -549,3 +549,16 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **`src/vscripts/modifiers/rogue_modifiers.ts`**：`modifier_rogue_creep` 新增 `extraHpPct/extraDmgPct`，`OnCreated(kv?: {hpPct?,dmgPct?})` 读取；`GetModifierExtraHealthPercentage` / `GetModifierBaseDamageOutgoing_Percentage` 加额外值；`applyCreepScaling` 乘 `(1+extra/100)`。
 - **文档**：`docs/rules.md` 新增「波次、Boss 与敌人原型」一节；`AGENTS.md` 追加 Session 57。7 条借鉴项进度：① 地图缩小（S56 已做）；② 波次表数据化 + Boss 档位、⑤ 敌人技能化（本轮源码完成）；③ 可吸附掉落 / ④ 装备升级链与标签 / ⑥ 难度档位 / ⑦ 4–6 技能栏暂未开始。
 - **用户停玩后要做的验证**：`npm run build` → 实机（或 `dota_reload_scripts {build:false}` 先热更）检查：`[roguelike] wave N plan batches=… units=… boss=…` 日志；W1 总量 15 且约 4s 内刷完；W4 有 kobold（自爆）和 gnoll（瞬移）；W7 远程兵站桩放闪电+爆炸；W5 Boss 正常、W10 为【小Boss】（模型 2.1）；`modifier_rogue_creep` 额外 hpPct 生效（炮台批次更肉）；W20 总Boss 击杀后 2 次 Boss 草稿排队。另外 S56 遗留：新小地图显示、props 精简、水池浅蓝 tile。
+
+#### Session 57 补充 —— Boss / 英雄精英改为施放原版 Dota 技能（仍仅源码，未编译）
+
+- **背景**：用户反馈「Boss 英雄只会平 A，希望会放技能」。旧实现只有每 8s 一次的脚本技能（pull/summon/nova，且 nova 只在 800 内扣 8% 血、几乎看不出是技能）。
+- **实现**（`src/vscripts/gamemode.ts`）：
+  - 新增 `BossAbilityKind = "no_target" | "target" | "point"` 与 `BossAbilityDef { name, label, kind, level, range, lock? }`；`HERO_BOSSES`（6 个）与 `HERO_ELITES`（18 个）每条新增 `kit: BossAbilityDef[]`（原版技能 key 列表，见 `docs/rules.md`）。
+  - `EnemyInfo` 新增 `kit / skillIdx / castUntil / kitBroken`；`spawnBoss`、`spawnHeroElite` 把 `def.kit` 带进 `enemies`（`skillIdx: 0`）。
+  - `BOSS_SKILL_INTERVAL 8 → 5`；`castBossSkill()` 重写：只处理 boss/heroElite，正在施法（`castUntil` 未到或 `IsChanneling()`）跳过；有 `kit` 就按 `skillIdx` 轮转尝试（最多绕一圈）`tryBossAbility()`；成功则推进 `skillIdx` 并打印 `[roguelike] boss cast 名字 -> 技能key (中文名)`；全部失败且 `kitBroken` 时才走 `castLegacySkill()`（旧 nova/pull/summon 逻辑原样保留为兜底）。
+  - `tryBossAbility(info, hero, skill)`：距离 ≤ `skill.range` → `HasAbility ? FindAbilityByName : pcall(AddAbility) → FindAbilityByName`（不存在/被动 → `kitBroken`，返回 false）→ 等级 = `max(1, min(skill.level, ceil(wave/5)))`，不同则 `SetLevel` → `IsCooldownReady` / 补满蓝 / `IsFullyCastable` → `SetForceAttackTarget(undefined)` → `ExecuteOrderFromTable({UnitIndex, OrderType: CAST_NO_TARGET|CAST_TARGET(+TargetIndex=hero)|CAST_POSITION(+Position=hero pos), AbilityIndex: ability.entindex()})` 包在 `pcall` 里 → `info.castUntil = runTime + (skill.lock ?? 0.9)`。
+  - chase 循环（每 0.5s）新增：`castUntil` 未到或 `unit.IsChanneling()` → `continue`，避免 `SetForceAttackTarget(hero)` 把施法/引导打断。
+- **技能组**：Boss：斧王=战斗饥渴/狂战士之吼/淘汰之刃；莉娜=龙破斩/光击阵/神灭斩；帕吉=肉钩/肢解(lock 3.2)；影魔=毁灭阴影×3/魂之挽歌(lock 2.0)；卓尔游侠=狂风/多重射击(lock 1.8)；虚空假面=时间漫游/时间膨胀/时间结界。精英 18 个各 1 个原版技能（斯温风暴之锤 / 水晶室女冰封禁制 / 巫妖霜冻新星 / 小小山崩 / 龙骑士神龙摆尾 / 裂魂人幽冥一击 / 混沌骑士混乱之箭 / 撼地者沟壑 / 食人魔火焰爆轰 / 半人马马蹄践踏 / 冥魂大帝冥火暴击 / 潮汐猎人巨浪 / 军团指挥官压倒性优势 / 末日使者末日 / 原始野兽原始咆哮 / 不朽尸王墓碑 / 齐天大圣棒击大地 / 哈斯卡牺牲）。
+- **验证**：`npx tsc -p src/vscripts/tsconfig.json --noEmit` OK；临时目录 `npx tstl --outDir $env:TEMP\tstl_check_rogue` 转译 OK（已目视确认生成的 Lua 里 `DOTA_UNIT_ORDER_CAST_*` + `AbilityIndex = ability:entindex()` 与 chase 跳过逻辑）；`npm test` 14/14。**仍未 build、未实机**。
+- **停玩后实机要验证**：`[roguelike] boss cast ...` 日志是否出现；Boss 是否真的播放技能动作/特效/音效（如莉娜龙破斩、帕吉肉钩/肢解、影魔魂之挽歌、斧王吼）；若日志出现但无效果 → 考虑改用 `unit:CastAbilityOnTarget/OnPosition/NoTarget(ability, -1)` 路径（typings 已确认存在：api.generated.d.ts 1697–1705）；若报 `AddAbility` 失败 → 检查技能 key 是否在当前 Dota 版本改名（`kitBroken` 会自动回退脚本技能）；另注意 `chronosphere` 会把英雄定住 4s，若太恶心可换掉；精英技能等级随波次缩放是否符合手感。
