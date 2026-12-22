@@ -31,13 +31,13 @@ const MAX_ALIVE = 120;
 const MAX_PER_GROUP = 16;
 const ARENA_HALF = 5000;
 /** Spawn ring cap (radial): keeps every spawn inside the flat arena floor, away from the cliff rim. */
-const SPAWN_RADIUS_MAX = 4500;
+const SPAWN_RADIUS_MAX = 1600;
 /**
- * Playable cap for the hero. The boundary ring is 96 rock monoliths at R=6500
- * whose inner faces start around r=6100; they have no nav collision, so the
- * hero is clamped radially just in front of them.
+ * Playable cap for the hero. The compact arena (Session 56) has 48 rock
+ * monoliths at R=2225 whose inner faces start around r=2080; they have no nav
+ * collision, so the hero is clamped radially just in front of them.
  */
-const ARENA_BOUND_RADIUS = 5850;
+const ARENA_BOUND_RADIUS = 2000;
 
 interface EnemyInfo {
     unit: CDOTA_BaseNPC;
@@ -930,7 +930,7 @@ export class GameMode {
         let x = origin.x + Math.cos(angle) * r;
         let y = origin.y + Math.sin(angle) * r;
 
-        // Keep spawns on the flat arena floor. The rim (r >= 6784) is raised cliff
+        // Keep spawns on the flat arena floor. The rim (r >= 2330) is raised cliff
         // terrain, so a radial clamp (not just a square one) is required: a corner
         // spawn clamped only by x/y could land on the cliff and get stuck forever.
         const dx = x - center.x;

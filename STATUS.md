@@ -513,3 +513,14 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **实机验证**：`#Entities:FindAllByClassname('prop_dynamic') == 186`（原 90 + 96）；岩壁把视野围成一圈：从东墙脚看英雄（2m）只到巨石脚边，南/西南/西北都是连绵蓝灰色巨岩壁，带压迫感；fog 下远景也可见。
 - **穿墙问题 & 修复**：`prop_dynamic solid=1` 不会挡寻路——英雄能直接穿过岩体走到地形 nav 边缘 r≈6688。`gamemode.ts` 新增 `ARENA_BOUND_RADIUS = 5850` + `clampHeroToArena(hero)`（onTick 每 tick 径向钳制：超出则 `SetAbsOrigin` 拉回圆上并 `UnitOrder.STOP` 停步）。实测 `SetAbsOrigin(5700,0)` 后 `MoveToPosition(7200,0)` 3 秒后停在 r=5850 整。
 - **已知遗留**：老装饰里 4 个 `ancient_wall_statue001`（r≈6297）被岩壁吞没（无功能影响）；4 个对角水池的浅蓝图块是 Session 53 遗留观感问题，与边界无关。
+
+---
+
+### Session 56（2026-12-22）—— 按 Brodota 思路把竞技场缩成单屏"小碗" + 重绘小地图（部分验证）
+
+- **Brodota 研究**：已订阅地图 `2062735018`（刀刀兄弟，类土豆兄弟）VPK 解包；Lua 全加密，数据来自 `resource/*.csv`、`scripts/npc/diff/diff_1..79.txt`、`enemy.txt`、`overviews/*.txt` 与 8 张 512² 俯视图。完整笔记见 `docs/studies/brodota-2062735018.md`（含竞技场尺寸表、20 波节奏表、敌人原型、424 道具/72 技能/属性体系、可借鉴优先级）。要点：8 张战斗图宽 **2021–5648**（均值≈3700），封闭碗 + 中心留空 + 对称边缘装饰 + 大色块地面；20 波/档、79 档难度；W10 迷你 Boss、W20 总 Boss（14.7M HP + 117s 691 只）。
+- **缩图**：还原 `4235437^`（S53 前）地图 → session scratch `edit_map_small.mjs`（h2 9.1→20 / h3 12.8→21 瓦片；4 水池中心 C∓4.5 瓦片 r1.35/岸2.0/芯1.15；护城河 2.7–3.05；广场 r2.35；环路 3.5–4.25；十字路 ±8.2、对角路宽 1.4）→ `gen_props_small.mjs`（54 props：16 崖顶树、每池 2 树+1 残柱+1 火盆、6 火把、4 龙雕像、2 巨型骨架、6 残柱、4 壁像；另保留 pre-S53 的 8 根 solid 石柱）→ `gen_rock_ring_small.mjs`（48 块 `riveredge_rock_wall*`，R=2225±35，scale 0.98–1.22，seed 20261223）→ `map_compile` OK（126 compiled/0 failed）。
+- **常量**：`gamemode.ts` `SPAWN_RADIUS_MAX 4500→1600`、`ARENA_BOUND_RADIUS 5850→2000`。实机（改完后、用户接管前）验证：`state=10`、波次 1 正常、`SetAbsOrigin(1800,0)`+`MoveToPosition(5000,0)` 停在 r=1999。截图 `small_center.png` / `small_east.jpg`（scratch）。
+- **小地图**：发现旧 `rogue_arena.tga` 实际只是纯草纹理；`gen_overview_small.mjs` 重绘 512×512 俯视图（草地/崖壁/48 岩环/4 水池/护城河/广场/环路/十字+对角路/8 石柱），`game/resource/overviews/rogue_arena.txt` 改为 `pos_x -3000 pos_y 3000 scale 11.7188`；`addon_compile_content` 已编译（2 compiled）。**未进游戏目视确认**。
+- **未验证/待修**：（1）新小地图实际显示；（2）场内白色残柱/壁像偏多 → 建议删 6 外圈残柱 + 4 池边残柱；（3）水池方块浅蓝 tile 观感（S53 遗留）；（4）缩图后 `SPAWN_RADIUS_MAX=1600` 怪贴脸很快，节奏/数值待实测。
+- **用户规则**：用户 21:54 自己启动了游戏（pid 42748，`-tools` 模式）；**用户玩游戏期间不要 `npm run build` / `map_compile` / `addon_compile_content`（会写 game/ 触发热重载或锁 vpk），也不要 attach/启动游戏**，只改源代码/文档，等用户说停再编译验证。

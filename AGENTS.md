@@ -280,3 +280,11 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 ## Session 55 增量（地图边界）
 - `content/maps/rogue_arena.vmap` 外圈新增 96 块 `props_rock/riveredge_rock_wall00Xa` 巨岩（R=6500，scale 1.5–1.85，弧距 425）围成一圈；重生成用 scratch `gen_rock_ring.mjs`（先关 dota2 → 还原备份/删除旧实体 → `map_add_entity` 批量 → `map_compile {"name":"rogue_arena"}`）。
 - 岩壁无寻路碰撞：`gamemode.ts` 的 `ARENA_BOUND_RADIUS = 5850` + `clampHeroToArena()`（onTick 径向拉回 + STOP）把英雄挡在岩壁内侧；别去掉。
+
+## Session 56 增量（缩图 + Brodota 研究；**用户可能在玩游戏，先看这条**）
+- **工作约定**：用户会自己用 `play_local.bat`（`-tools` 模式）玩游戏。**用户说在玩游戏/未明确说停时，不要启动/attach 游戏，也不要跑 `npm run build`、`map_compile`、`addon_compile_content`**（会写 `game/` 触发热重载或锁 vpk）；只改 `src/`、`content/` 源文件与文档、git。等用户说"不玩了/可以编译"再统一编译+实机验证。
+- **Brodota 研究笔记**：`docs/studies/brodota-2062735018.md` + `docs/studies/img/brodota-arenas.png`（本地订阅 VPK `D:\SteamLibrary\steamapps\workshop\content\570\2062735018\2062735018.vpk` 解包，Lua 加密）。8 张战斗竞技场宽 2021–5648，封闭小碗、中心留空、对称边缘装饰、大色块地面；20 波 × 79 档难度；W10 迷你 Boss、W20 总 Boss；424 道具/72 技能/大量属性与升级链。
+- **当前地图已缩成小碗（Session 56）**：`content/maps/rogue_arena.vmap` 基于 `4235437^` 重建：h2 9.1→20 / h3 12.8→21 瓦片；水池 C∓4.5 瓦片 r1.35；护城河 2.7–3.05；广场 2.35；环路 3.5–4.25；十字路 ±8.2；54 props + **48 块** `riveredge_rock_wall*`（R=2225，scale 0.98–1.22，seed 20261223）+ 保留 pre-S53 的 8 根 solid 石柱（r=1000）。生成脚本在 S56 scratch：`edit_map_small.mjs` / `gen_props_small.mjs` / `gen_rock_ring_small.mjs`；旧版备份 `rogue_arena.s55.bak.vmap`（96 岩壁 R=6500，= commit c31a692）。
+- **常量**：`SPAWN_RADIUS_MAX = 1600`、`ARENA_BOUND_RADIUS = 2000`（`clampHeroToArena` 不变）。实测钳制停在 r=1999。
+- **小地图**：旧 tga 实际是纯草纹理；`gen_overview_small.mjs` 程序化重绘 512² 俯视图，`game/resource/overviews/rogue_arena.txt` → `pos_x -3000 pos_y 3000 scale 11.7188`；`content/materials/overviews/rogue_arena.tga` 为新图，`addon_compile_content` 已编译。**游戏内显示未目视确认**。
+- **待修（下次用户停玩后）**：场内 props 偏多（删 6 外圈残柱+4 池边残柱）；水池方块浅蓝 tile 观感；缩图后节奏/数值实测。Brodota 可借鉴玩法清单见研究笔记 §6。
