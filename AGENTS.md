@@ -7,22 +7,26 @@
 >
 > **Session 53 增量（优先）**：18 个放大版 Dota 英雄精英 + 13 种中立怪 + 6 英雄 Boss（见文末「Session 53 增量」）；地图换了两阶悬崖/水池/铺石广场新地形（`SPAWN_RADIUS_MAX=4500`）；**扩展装备 157 件不在 F4 原生商店里**，而在 HUD 左上「装备库」面板（`extra_shop_data.ts` + `rogue_extra_buy` + `rogue_hud.extrashop`，原生金币）；`shops.txt` 保持原版 + 3 个药水。
 >
-> **Session 58 口径（最新，覆盖前文旧描述）**：商店 2.0（每波 6 件随机纯正面货架、每波 2 次 50 金刷新、全量只读图鉴 347 件、流派/已选强化标签加权、已装备原价回收）；开局先选**难度**（普通/困难/噩梦，`difficulty.ts`）再选**三大流派**（处决狙击/弹幕风暴/烈焰炮台）；10 条环境词条**全部纯正面**（用户硬偏好：装备/词条不得有任何负面效果）；规则见 [docs/rules.md](docs/rules.md)，详见文末「Session 58」。
+> **Session 58 口径**：商店 2.0（每波 6 件随机纯正面货架、全量只读图鉴 347 件、流派/已选强化标签加权、已装备原价回收）；开局先选**难度**再选**流派**；环境词条**全部纯正面**（用户硬偏好：装备/词条不得有任何负面效果）；规则见 [docs/rules.md](docs/rules.md)，详见文末「Session 58」。
+>
+> **Session 62 口径（最新，覆盖前文所有旧描述）**：当前版本 **1.0.6**，Steam 创意工坊公开条目 `3858675797`（最新封面 2026-12-24 22:43 上传，三英雄主视觉 `docs/workshop/preview.png` / `cover_three_heroes.png`）。
+> - **三英雄**：狙击手（远程，3 流派）、剑圣（近战，3 流派）、幻影刺客（近战，4 流派：撒币飞刀/暗影突袭/魅影硬刚/玻璃大炮）；开局顺序 **难度（普通/困难/噩梦）→ 英雄 → 流派 → 本局契约（3 选 1）**。共 **27 强化**（9 独特、5 级进化）、10 条纯正面环境词条、3 契约；所有装备/词条/契约**绝无负面效果**。
+> - **战斗/经济**：20 波数据化波次表 + 21 波起无尽；每 5 波 Boss（W10 小 Boss / W20 总 Boss）；18 个会放原版 Dota 技能的英雄精英、13 种中立怪、自爆/冲刺/飞行/炮台原型；清完一波三选一（软暂停），通用闪避 6s CD，三条命复活恢复全部构筑。**统一装备库**（原生 F4 商店已移除）：每波 6 件纯正面货架（120 件精选池）、120 金刷新每波 1 次、6 格可用物品栏（槽 0..5）、原价回收、347 件只读图鉴。
+> - **地图/画面**：半径 2000 圆形竞技场（岩环 + 边缘装饰；**禁止再用 setTileset/setWater 画色块**）；小地图 `pos_x -3000 pos_y 3000 scale 5.8594` 已按 Dota 1024 虚拟画布校准。HUD/选卡/装备库为黑金风；狙击手穿亚达兰封锁舰传说饰品；**幻影刺客官方至宝** = `pa_arcana.vmdl` 身体 + 运行时 `spawnPaArcanaWeapon()` 绑定 `pa_arcana_weapons.vmdl` + 官方刃焰/全身余烬粒子（默认蓝刃橙火）。
+> - **验证状态**：`npm run build` OK，`npm test` 30/30（Session 60/61）；Session 62 仅封面/文档。**未经用户许可不得上传工坊**；**用户要自己玩游戏时不要启动/attach 游戏、不要 build 或 map_compile**。详见文末「Session 59」「Session 60」「Session 61–62」。
 
 ## 0. 一句话
 
-**Dota 2 自定义游戏（类吸血鬼幸存者动作肉鸽，单人 MVP）**：TypeScript（tstl → Lua VScript）+ Panorama HUD，
-使用 Dota 2 Workshop Tools 运行。含升级三选一、**Dota 原生装备商店**（原生金币、F4 打开、右键购买）、原生人物 HUD/小地图/物品栏，
-狙击手穿着 **亚达兰封锁舰传说**（Tales of the Ardalan Interdictor）饰品套装。仓库：<https://github.com/ylzf0000/Dota2_Roguelike>（public，`main`）。
+**Dota 2 自定义游戏（类吸血鬼幸存者动作肉鸽，单人 MVP 已完成并上架创意工坊 1.0.6）**：TypeScript（tstl → Lua VScript）+ Panorama HUD，使用 Dota 2 Workshop Tools 运行。三英雄（狙击手 / 剑圣 / 幻影刺客）多流派、难度+契约开局、27 强化三选一、统一黑金装备库、20 波 + 无尽、18 英雄精英 / 13 中立怪 / 6 英雄 Boss；原生人物 HUD/小地图/6 格物品栏/原生金币；狙击手亚达兰饰品、幻影刺客官方至宝完整装配。仓库：<https://github.com/ylzf0000/Dota2_Roguelike>（public，`main`）。
 
 ## 1. 用户已确认的设计方向（不要擅自改）
 
 - 玩法：**类幸存者俯视角动作肉鸽**（自动攻击 + 波次刷怪 + 升级三选一 + 满级进化 + Boss）。**用 Dota 原生英雄经验/等级**（击杀给原生 XP；强化改为**每清完一波**给一次三选一，Session 9 起不再按等级给）。自绘顶栏只显示 波次 / 击杀 / 时间 / 复活（**不要**再显示自建「等级」/XP 条——用户说看不懂让删了）。**无战争迷雾**（`SetFogOfWarDisabled(true)`，整图可见）。
 - 第一版：**单人**（联机以后再说）。
 - 美术：**原生 Dota 英雄 / 单位 / 特效 / 饰品**（不引入原创模型/贴图）。
-- 成长：**数值强化 + 技能进化**（多数强化 5 级，满级触发进化）+ **Dota 原生装备商店**（Dota 原生金币；F4 打开；**右键**点装备直接购买；左键 = 加入快速购买；不暂停；重开清空装备与金币）。
-- UI（用户明确要求）：**保留原生人物面板（头像/血蓝/技能）、小地图、原生物品栏、原生商店/原生金币/快速购买**；**不要自绘商店 UI，不要在顶栏显示金币/商店按钮**（曾自绘过，Session 6 已全部删掉并删除自建 gold——自建金币和真实金币对不上，用户点过名）。只隐藏原生顶栏/击杀信息等。
-- 外观（用户确认）：**狙击手用「亚达兰封锁舰传说」Tales of the Ardalan Interdictor**（不是 Odogaron；英文叫 Ardalan，用户口中的“亚特兰蒂斯/亚达兰”就是它），经 `npc_heroes_custom.txt` 的 `Creature/AttachWearables/ItemDef` 挂载，换套装要改 KV 并重启游戏。**KV 注释必须纯 ASCII**。
+- 成长：**数值强化 + 技能进化**（多数强化 5 级，满级触发进化）+ **统一装备库随机货架**（纯正面 120 件精选池、6 格物品栏、原价回收；**原生 F4 商店已移除**）。
+- UI（用户明确要求）：**保留原生人物面板（头像/血蓝/技能）、小地图、6 格物品栏、原生金币**；自绘 HUD/选卡/装备库/结算统一为**黑金风卡片**（Session 60 重做）。原生 F4 商店与 native shop 按钮已移除，**不要自绘旧式商店或恢复自建金币**。
+- 外观（用户确认）：**狙击手用「亚达兰封锁舰传说」Tales of the Ardalan Interdictor**（不是 Odogaron；英文叫 Ardalan，用户口中的“亚特兰蒂斯/亚达兰”就是它），经 `npc_heroes_custom.txt` 的 `Creature/AttachWearables/ItemDef` 挂载，换套装要改 KV 并重启游戏。**KV 注释必须纯 ASCII**。**幻影刺客用官方至宝 Manifold Paradox**：运行时 `pa_arcana.vmdl` 身体 + `pa_arcana_weapons.vmdl` 专属双弧刃 + 官方刃焰/全身余烬粒子（默认 skin0 蓝刃橙火）；不要再用默认蓝镰刀或额外叠壳道具。
 - 沟通语言：**中文**。
 - 用户希望后续在新会话里以本目录为工作区继续；**任何重要状态/决定/踩坑都要写进本目录的文档**（本文件 / STATUS.md / README.md）。
 - 用户希望 AI 干活时**不长期占用屏幕/抢焦点**（要看剧）：见 §6「无头/后台运行」。
@@ -360,3 +364,17 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - **UI 重做**：`hud.xml` 的 `#OfferOverlay` 改为全屏遮罩 `OfferOverlay > OfferBackdrop + OfferDock`；选卡/难度/英雄/流派/契约统一为居中横向大卡（英雄金、流派青、契约橙、难度银；图标框 + 分隔线 + 标签胶囊 + 悬停缩放；3 卡/4 卡宽度自适应）。`hud.ts` 给卡片加 `CardType*` 与 `Count3/Count4` 类、限制最多 4 个标签。`hud.css` 重写顶栏、左侧构筑面板、闪避按钮、装备库（6 张大货架卡、圆角金框、悬停缩放）、弹条 Banner（更小的药丸形）与关闭/刷新按钮。**UI 元素 id 未变**。
 - **实机验证**：PA UI 选难度→英雄（3 卡：狙击手/剑圣/幻影刺客）→ 4 个流派卡 → 契约；4 个流派 bot 分别实机 75 秒跑通（撒币 W4 / 暗影突袭 W3 / 魅影硬刚 W4 三命 1600 血 / 玻璃大炮 W4），`ab` 在 7 级为 `[1,1,4,1]`（Q1 W1 E4 R1），6 级已学大招；`modifier_rogue_base_assassin` 与各流派 modifier 实际挂载。`npm run build` 通过、`npm test` 30/30。
 - **bot harness 更新**：`bot.lua` 增 PA 战斗分支（甩匕、幻影突袭、闪避、近战贴脸）、`styleUnique` 映射（流派卡 offeredIds 是 unique id，不是 style id）；`bot_runner.mjs` 第 8 参数可选 `style_*`。
+
+## Session 61 增量（PA 官方至宝完整装配 + 工坊 1.0.6）
+
+- **官方至宝 = 身体 + 专属武器 + 官方粒子**：`pa_arcana.vmdl` 只是身体（高冠/肩甲/羽披/胸核蓝光），不含双弧刃；完整外观必须再挂 `pa_arcana_weapons.vmdl`（两把细长弧刃）。`ReplaceHeroWith` 生成的 PA **不读** `npc_heroes_custom.txt` override，并会生成 5 个默认 `dota_item_wearable`（`phantom_assassin_weapon/daggers/helmet/shoulders/cape.vmdl`）——这就是之前一直看到默认蓝镰刀/叠壳的根因。
+- **运行时实现（`src/vscripts/gamemode.ts`）**：`suppressClientsideWearables()` → `removePaStockWearables()` 按模型路径删默认件 → `spawnPaArcanaWeapon()` 用 `SpawnEntityFromTableSynchronous("prop_dynamic") + SetParent(hero, "!bonemerge")` 绑官方双弧刃 → 重开 `spawnOfficialArcanaParticles()`（CP0/CP4 手动写武器 attach 变换，CP4 位置保持 0 只转朝向，独立 0.03s `ensurePaArcanaFlameLoop()` 高频更新）+ `spawnOfficialArcanaAmbient()`（CP0..3 绑四肢 attach）；`clearPaArcanaLook()` 一并销毁武器 prop 与粒子；`applyPaArcanaLook()` 在 0.05/0.3/0.8s 二次清扫晚生成默认件。`SpawnEntityFromTableSynchronous` 必须 `declare function ... this: void`，否则 TSTL 多传 nil self。
+- **注意**：默认 `skin0`（青蓝刃 + style2 橙火）最好看；`SetSkin(2)` 会变灰不要用；PA 不在英雄精英列表，不会误删敌人武器。
+- **工坊 1.0.6（22:25 用户授权）**：标题不变，描述更新为三英雄/27 强化/装备库 2.0/契约与难度版，changelog 四行；重新选 `docs/workshop/preview.png`；成功窗确认，publish_data 22:25:58、Steam API file_size 7,694,186。
+
+## Session 62 增量（三英雄封面 + 工坊封面更新，2026-12-24）
+
+- **新封面**：`docs/workshop/cover_three_heroes.png`（2730x1536，16:9，无文字）：PA 官方至宝居中挥橙金双刃火弧，左剑圣持刀突进，右狙击手开火带闪电，背景熔岩角魔 + 怪潮 + 竞技场。`docs/workshop/preview.png` 已设为同一张图；旧封面可从 git `ac1dcb5` 找回。
+- **工坊更新**：仅更换封面，标题/描述/版本 1.0.6 不变；changelog 写明封面更新；publish_data 22:43:16、Steam API `time_updated=1798123415`、新 `preview_url` 目视确认是新图。**仍须记住：未经用户许可不得上传工坊。**
+- **操作踩坑**：Workshop 的文件选择对话框里，正斜杠/双反斜杠路径会弹「文件名无效。」——用单个 Windows 反斜杠（`split('/').join(String.fromCharCode(92))`）；同名窗口可能有两个（一个被 warning 禁用），先关 warning 再在 enabled 对话框确认。
+- **当前用户指示**：用户要自己打游戏；**不要启动/attach 游戏、不要 build 或编译地图**。`npm run build` 与 `npm test`（30/30）最后验证于 Session 61。

@@ -1,6 +1,8 @@
 # Dota 2 Roguelike（类幸存者动作肉鸽）
 
-一个基于 **Dota 2 Workshop Tools**（TypeScript → Lua / Panorama UI）的自定义游戏：自动攻击、波次刷怪、升级三选一、满级进化、装备商店、每 5 波 Boss、死亡重开。
+一个基于 **Dota 2 Workshop Tools**（TypeScript → Lua / Panorama UI）的自定义游戏：自动攻击、波次刷怪、开局选难度/英雄/流派/契约、每清完一波三选一强化、27 强化与满级进化、统一装备库、20 波 + 无尽、每 5 波 Boss、三条命保护与死亡重开。
+
+**Steam 创意工坊**：<https://steamcommunity.com/sharedfiles/filedetails/?id=3858675797>（公开，当前 addonversion `1.0.6`；完整发布记录见 [docs/workshop/README.md](docs/workshop/README.md)）。
 
 <p>
   <img src="docs/screenshots/upgrade-pick.jpg" width="49%" alt="升级三选一" />
@@ -81,7 +83,7 @@
 - **人物 UI / 小地图 / 物品栏**：`src/panorama/hud.ts` 通过 `GameUI.SetDefaultUIEnabled` 只隐藏原生顶栏、击杀信息与原生商店相关面板（6/8/12/13），保留 `ACTION_PANEL`（英雄头像/血蓝/技能）、`ACTION_MINIMAP`（小地图）、`INVENTORY_PANEL`/`INVENTORY_ITEMS`（6 格物品栏）和原生金币显示。
 - **顶栏**：只显示 波次 / 击杀 / 时间 —— 原来的自绘「等级」与 XP 条（跟原生等级对不上）已删除；等级看原生英雄面板。
 - **升级**：使用 Dota 原生经验/等级（原生人物面板）。强化**不再**按等级给——每清完一波给一次三选一（Session 9 起 `checkHeroLevelUp` 已删）。`OnRestart` 用 `PlayerResource:ReplaceHeroWith(...)` 换一个新英雄（回到 1 级，清空 XP / 技能等级），并把旧英雄 `RemoveSelf()`。
-- **小地图**：地图刚克隆模板时没有 overview，已用控制台 `dota_minimap_create` 生成 `content/materials/overviews/rogue_arena.{tga,txt,vmat}` 与 `game/resource/overviews/rogue_arena.txt`（`pos_x -8192, pos_y 8192, scale 16`）。如果小地图再次变空白，重新执行 `dota_minimap_create` 并重载地图即可。
+- **小地图**：使用 512×512 俯视 TGA（`content/materials/overviews/rogue_arena.*`）与 `game/resource/overviews/rogue_arena.txt`（`pos_x -3000, pos_y 3000, scale 5.8594`）。注意 Dota 的 overview 配置按 **1024 宽虚拟画布**换算世界跨度（`worldSpan = 1024 × scale`），与 TGA 实际尺寸无关；`scale = 6000 / 1024 = 5.8594` 对应世界半径 ±3000（竞技场半径 2000 + 外圈）。实机已核对 hero 在 (0,0) 与 ±1500 位移时小地图图标位置对称正确。如果小地图再次变空白，重新执行 `dota_minimap_create` 并重载地图即可。
 - **狙击手外观**：`game/scripts/npc/npc_heroes_custom.txt` 覆盖 `npc_dota_hero_sniper`，用 `Creature → AttachWearables → ItemDef` 挂上 **亚达兰封锁舰传说 / Tales of the Ardalan Interdictor** 五件套（ItemDef `14971` 武器 / `14968` 头 / `14970` 肩 / `14969` 臂 / `14972` 背）。换套装 = 改这 5 个 ItemDef（`scripts/items/items_game.txt` 里任意狙击手套装）并**重启游戏**（KV 不能热更）。**注意这个 KV 的注释必须是纯 ASCII**——带中文注释会导致整个覆盖不生效。
 - **幻影刺客外观（运行时官方至宝 Manifold Paradox 装配）**：草稿通过 `ReplaceHeroWith` 创建的 PA 不读 `npc_heroes_custom.txt` override，因此外观由 `GameMode.applyPaArcanaLook()` 在选人/重生时运行时装配：使用 `pa_arcana.vmdl` 至宝身体（`SetOriginalModel` + `SetModel` + `AddActivityModifier("arcana")` + `SetSequence("arcana_idle")`）+ 官方专属武器 `pa_arcana_weapons.vmdl`（双弧刃；身体模型不含武器顶点）。`ReplaceHeroWith` 流程会在服务器生成 5 个默认 `dota_item_wearable`（`phantom_assassin_weapon/daggers/helmet/shoulders/cape.vmdl`）且不读 KV override，所以 `applyPaArcanaLook` 运行时 `removePaStockWearables()` 删除它们，再用 `spawnPaArcanaWeapon()` 生成 `prop_dynamic` 并 `SetParent(hero, "!bonemerge")` 绑到武器骨骼；`suppressClientsideWearables()` 关闭客户端 loadout 防叠加，并在 0.05/0.3/0.8s 二次清扫晚生成的默认件。`GameMode.Precache` 需注册 `PA_ARCANA_MODEL` 与 `PA_ARCANA_WEAPON_MODEL`；切换英雄/重生时 `clearPaArcanaLook()` 清理粒子与该 prop。常驻特效走**官方至宝原版粒子**：把官方 `phantom_assassin_arcana_elder_smith` 里的 `pa_arcana_blade.vpcf`、`pa_arcana_blade_a..g/_null`、`pa_arcana_blade_ambient_a/b.vpcf` 共 12 个文件复制到 `game/particles/pa_arcana_official/`，把内部 `m_ChildRef` 路径改到本地目录，**保留** `pa_arcana_blade.vpcf` 里官方的 CP4 pre-emission 操作（`m_bDisableOperator` 不要加：它们负责把快照贴到武器上，禁用后刀焰会飘在空气里）；用 `resourcecompiler.exe` 编译成 `.vpcf_c` 随仓库发布。`GameMode.Precache` 必须 `PrecacheResource("particle", ..., context)` 注册两条 ambient（官方粒子**不 precache 完全不渲染**）；`spawnOfficialArcanaParticles()` 以 `WORLDORIGIN` 创建左右两把刀的 ambient，`SetParticleControl(id, 26, Vector(100, 0, 0))` 选 Style 2 火焰模式；再由独立 0.03s 快速定时器 `ensurePaArcanaFlameLoop()` 高频调用 `updatePaArcanaFlames()`（主循环 onTick 只有 0.25s，挥刀时会明显拖尾脱节），每帧把 `attach_attack1/2` 的 `GetAttachmentOrigin/Angles` 写入 CP0（位置+旋转）和 CP4（位置保持 `(0,0,0)`、只写旋转），快照即随双刃正确旋转并贴住刀身拖出官方级火焰尾迹。另把官方 `pa_arcana_elder_ambient.vpcf` 及其手/腿/飘带子粒子共 13 个文件（`pa_arcana_elder_*`）一起复制、改路径并编译，`spawnOfficialArcanaAmbient()` 以 `ABSORIGIN_FOLLOW` 挂在英雄身上，用 `SetParticleControlEnt(..., POINT_FOLLOW, ...)` 把 CP0..3 绑到 `attach_leg_r/leg_l/hand_r/hand_l`，补上官方全身金色余烬与火焰飘带。切换英雄/重生时 `clearPaArcanaLook()` 销毁所有粒子并重建。
 - ⚠️ **已知问题（外观混穿）**：Dota 会把**玩家账号自己装备的狙击手饰品**（比如基恩巨枪 Muh Keen Gun）也套到英雄身上，和 KV 的亚达兰混穿。试过 `"DisableWearables" "1"`：玩家饰品没了，但 `AttachWearables` 也不显示（变成裸默认模型）→ 未采用；`dota_clientside_wearables 0` 与老的 CosmeticLib（靠 `dota_item_wearable` 子实体）在当前版本也无效（现在 hero 没有 wearable 子实体）。临时办法：在 Dota 的 装备/兵器库 里把狙击手的自有饰品卸下；根治方案待查。
@@ -125,7 +127,9 @@ npm run build        # 编译 TypeScript → Lua / Panorama JS
 │       ├── roguelike/                # upgrades.ts 文案/标签 + upgrade_values.ts 数值唯一来源
 │       │                             # + draft.ts 权重抽取 + rng.ts + run_events.ts 纯增益词条 + attack_context.ts
 │       │                             # + shop_catalog.ts（347 件统一目录）+ shop_meta.ts（过滤/标签/分档）
-│       │                             # + shop_roll.ts（随机货架）+ styles.ts（三流派）+ basic/extra_shop_data.ts
+│       │                             # + shop_roll.ts（随机货架）+ styles.ts（10 流派：狙击手 3 / 剑圣 3 / 幻影刺客 4）
+│       │                             # + heroes.ts（三英雄数据与技能顺序）+ contracts.ts（三契约）+ difficulty.ts
+│       │                             # + wave_table.ts（20 波 + 无尽）+ basic/extra_shop_data.ts
 │       ├── items/rogue_custom_items.ts  # 5 个自创装备的 item_lua 实现
 │       ├── modifiers/rogue_modifiers.ts  # 全部 modifier 实现
 │       ├── lib/                      # tstl-utils、dota_ts_adapter、timers
@@ -144,7 +148,7 @@ npm run build        # 编译 TypeScript → Lua / Panorama JS
 │       ├── npc_abilities_custom.txt
 │       ├── npc_items_custom.txt      # #base 引入 items/rogue_shop_overrides.txt + items/rogue_custom_items.txt
 │       ├── items/                    # rogue_shop_overrides.txt（152 件定价/可购）+ rogue_custom_items.txt（5 个自创装备）
-│       └── npc_heroes_custom.txt     # 狙击手饰品覆盖（AttachWearables，纯 ASCII 注释！）
+│       └── npc_heroes_custom.txt     # 狙击手饰品覆盖（AttachWearables，纯 ASCII 注释！）；PA 至宝走运行时装配
 ├── scripts/                          # install / launch / copy-debug 脚本
 ├── tests/                            # 纯逻辑测试（npm test；编译到 tests/.build，不入库）
 ├── docs/rules.md                     # 关键词/规则/数值表（游戏内「规则」同款）

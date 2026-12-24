@@ -1,15 +1,16 @@
 # STATUS — 开发状态记录
 
-> 最后更新：2026-12-24（最新进展直接看文末「Session 58」；上文 Session 1–57 为历史口径）
+> 最后更新：2026-12-24（当前版本 1.0.6；最新记录见文末「Session 61」「Session 62」，上文 Session 1–57 为历史口径）
 > 接手请看 [AGENTS.md](AGENTS.md)（AI 工作区指令，含环境/流程/踩坑）；用户向说明看 [README.md](README.md)。
 
-## 当前状态
+## 当前状态（2026-12-24，Session 62 收口）
 
-- **MVP 完成，MCP 自动化验证通过**（刷怪 → 自动攻击 → 升级三选一 → 选卡 → Boss → 死亡结算 → 重开）。
-- **已追加并验证**：原生人物面板/小地图/6 格物品栏；**Dota 原生装备商店**（F4 打开、**右键**购买、原生金币与原生价格）；狙击手 **亚达兰封锁舰传说**（Tales of the Ardalan Interdictor）饰品套装。
-- 仓库在 `D:\Github\Dota2_Roguelike`，已推送到 GitHub：<https://github.com/ylzf0000/Dota2_Roguelike>（`main` 分支）。
-- Dota 2 Workshop MCP 的 `DOTA2_ADDON_DIR` 指向 `D:\Github\Dota2_Roguelike`；`dota_doctor` 正常。
-- 游戏当前版本可在 `dota_launch_custom_game` / `addon_launch_custom_game {map:"rogue_arena"}` 下运行（启动参数带 `-disable_stall_monitor`）。
+- **Steam 创意工坊已公开：ID `3858675797`，当前版本 `1.0.6`**（链接与发布记录见 `docs/workshop/README.md`）；2026-12-24 22:43 已更新三英雄主视觉封面（2730x1536，`docs/workshop/preview.png`，源文件备份 `cover_three_heroes.png`）。**未经用户许可不得再上传工坊**。
+- **可玩内容**：三名英雄——狙击手（远程，3 流派）、剑圣（近战，3 流派）、幻影刺客（近战，4 流派：撒币飞刀 / 暗影突袭 / 魅影硬刚 / 玻璃大炮）；开局顺序 难度（普通/困难/噩梦）→ 英雄 → 流派 → 本局契约（3 选 1）。共 27 个强化（含 9 个独特强化，5 级满级进化）；10 条每局环境词条全部纯正面；所有装备/词条/契约均无任何负面效果。
+- **战斗与规则**：20 波数据化波次表（21 波起无尽）、每 5 波 Boss（W10 小 Boss / W20 总 Boss）、18 个放原版 Dota 技能的英雄精英、13 种中立怪、自爆/冲刺/飞行/炮台原型；清完一波三选一强化并软暂停；通用闪避（6s CD）；三条命保护且复活后完整恢复构筑（`reapplyPermanentModifiers`）；自动加点兜底。
+- **经济与装备**：唯一入口为黑金风「装备库」面板（原生 F4 商店已移除）；每波刷新 6 件纯正面货架（120 件精选池），120 金手动刷新每波 1 次，6 格可用物品栏（槽 0..5），已装备原价回收；只读全量图鉴 347 件。
+- **地图/画面**：半径 2000 的圆形竞技场（岩环、边缘装饰、不再用色块拼贴地面，小地图坐标已修正）；黑金风 HUD 与卡片 UI；狙击手穿亚达兰封锁舰传说饰品；幻影刺客完整装配官方至宝（`pa_arcana.vmdl` 身体 + `pa_arcana_weapons.vmdl` 专属双弧刃 + 官方刃焰/全身余烬粒子，默认蓝刃橙火）。
+- **工程状态**：`npm run build` 与 `npm test`（30/30）在 Session 60/61 已通过；Session 62 仅更换封面与文档，无代码改动、未重新打开游戏。仓库在 `D:\Github\Dota2_Roguelike`，已推送 GitHub `main`：<https://github.com/ylzf0000/Dota2_Roguelike>。当前用户要自己玩游戏：**不要启动/attach 游戏、不要 build 或编译地图，除非用户明确要求**。
 
 ## 已完成功能
 
@@ -637,3 +638,11 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **实现（`gamemode.ts`）**：`suppressClientsideWearables()` 关闭 `dota_wearables_clientside`/`dota_clientside_wearables` 防玩家 loadout 叠加（try/catch 兼容无此 convar 的客户端）；`removePaStockWearables()` 按 5 个模型路径删除默认 wearable；`spawnPaArcanaWeapon()` 用 `SpawnEntityFromTableSynchronous("prop_dynamic") + SetParent(hero, "!bonemerge")` 把官方双刃合并到英雄武器骨骼，动画/挥砍/闪避全程跟手；`applyPaArcanaLook` 负责 清粒子→清默认 wearable→挂双刃→重开官方刃焰/全身 ambient，并在 0.05/0.3/0.8s 二次清扫晚生成的默认件；`clearPaArcanaLook()` 一并销毁该 prop。`SpawnEntityFromTableSynchronous` 必须用 `this: void` 声明，否则 TSTL 会多传 nil self（called with 3 arguments - expected 2）。
 - **实机验证**：全新重启后 bot 自动走完 难度→英雄(PA)→流派(撒币飞刀)→契约(黄金) 全流程，wave 2 / 35 杀 / 4 级正常战斗；eval 确认 `stock=0`、`paWeaponProp` 有效、`model=pa_arcana.vmdl`；战斗截图（`full_pa_fight.png`）可见 PA 至宝身体 + 官方双弧刃（青蓝/银刃）+ 橙色官方刃焰贴刃燃烧 + 地面金色余烬，默认镰刀完全消失。`npm run build` / `npm test` 通过。
 - **注意**：默认 skin0（青蓝刃 + style2 橙火）视觉最好；`SetSkin(2)` 会变灰不要用。英雄精英列表不含 PA，因此 `removePaStockWearables` 不会误删敌人武器。- **22:25 获用户授权更新创意工坊（3858675797）**：addonversion 1.0.6，标题不变，Workshop 描述更新为三英雄 / 27 强化 / 统一装备库 2.0 / 契约与难度版；changelog 四行（剑圣+幻影刺客与官方至宝、新地形与敌人、玩法/商店 2.0、UI 翻新）；重新选择 `docs/workshop/preview.png`。成功窗「物品已成功更新至 Steam 创意工坊！」，publish_data 2026-12-24 22:25:58，Steam API file_size 7,694,186 bytes、description 已更新。
+
+## Session 62 — 三英雄封面主视觉 + 工坊封面更新（2026-12-24）
+
+- **新封面**：用三张 Dota 官方英雄参考图（幻影刺客 Manifold Paradox 至宝橙火版、剑圣、狙击手）生成 2730x1536（16:9）无文字史诗主视觉——幻影刺客至宝居中挥双弧刃、橙金火弧与余烬；左侧剑圣持刀突进；右侧狙击手开火带蓝白闪电；背景为熔岩角魔首领与怪潮、古代竞技场石柱/青蓝水池。无文字版，避免遮挡人物。
+- **仓库文件**：`docs/workshop/cover_three_heroes.png` 为新封面源文件；`docs/workshop/preview.png` 已替换为同一张图（2730x1536，690,234 bytes）。旧 1598x900 封面仍可从 git 历史（`ac1dcb5`）找回。
+- **工坊上传（获用户明确授权）**：通过 Workshop Manager → 选中已有条目 → Re-Upload；标题、描述不变，changelog 填写「更新工坊封面主视觉：三英雄集结——幻影刺客（官方至宝·橙金双刃）、剑圣、狙击手，迎战熔岩角魔与无尽怪潮。」，重新选择 `docs/workshop/preview.png` 后提交。成功窗「物品已成功更新至 Steam 创意工坊！」；`publish_data.txt` 更新时间 2026-12-24 22:43:16；Steam API `time_updated=1798123415`（22:43:35）、`file_size=7,694,186`、新 `preview_url`（`.../3122F7FABD4C7B148F85B16E8EE084E063091468/`）下载后目视确认是新封面（Steam 缩略图 1024x768，上下黑边）。
+- **UI 操作踩坑**：文件对话框的「文件名」如果用正斜杠或双反斜杠会被报「文件名无效。」；应使用单个 Windows 反斜杠（JS 里用 `split('/').join(String.fromCharCode(92))` 最稳）。文件对话框可能同时出现两个同名窗口（一个被 warning 对话框禁用），必须先关 warning 再在 enabled 的对话框里确认。
+- **仓库提交**：`7cd43aa chore(workshop): replace cover with three-hero key art`（已推送到 `origin/main`）。本次收口提交只更新文档与已上传封面的记录，不改游戏代码、不启动游戏。
