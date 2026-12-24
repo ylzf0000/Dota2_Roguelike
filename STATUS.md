@@ -630,3 +630,10 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **UI 全面翻新**：`#OfferOverlay` 改为全屏暗幕 + 居中大卡面板；难度/英雄/流派/契约/强化共用一套卡片（图标框、分隔线、稀有度/类型色条、胶囊标签、悬停缩放，3/4 卡自适应宽度）；顶栏、左侧构筑、闪避按钮、装备库货架/已装备条/按钮、弹条提示全部统一为黑金风格。`hud.ts` 元素 id 未变。
 - **实机验证**：PA UI 流程（难度→3 英雄卡→4 流派卡→契约）正常，英雄/流派图标正确；bot 分别跑 4 个流派 75 秒：撒币飞刀 W4（7 级 Q1 W1 E4 R1）、暗影突袭 W3、魅影硬刚 W4（7 级 1600 血 3 命）、玻璃大炮 W4（`unique_pa_glass` 升到 2 级）；modifier 挂载正确。`npm run build` 通过；`npm test` **30/30**。
 - **待办/注意**：未 push、未上传工坊；法系英雄按用户要求以后再加。
+
+## Session 61 — PA 官方至宝完整装配（身体 + 专属双弧刃武器 + 官方火焰，2026-12-24）
+
+- **根因纠正**：此前认为 `pa_arcana.vmdl` 身体自带双弧刃是错的——它只有身体；官方至宝完整外观是 `pa_arcana.vmdl`（高冠/尖刺肩甲/羽披/胸核蓝光）+ `pa_arcana_weapons.vmdl`（两把细长弧刃）。`ReplaceHeroWith` 流程不应用 `npc_heroes_custom.txt` 的 PA override，并会生成 5 个服务器端 `dota_item_wearable` 默认件（weapon/daggers/helmet/shoulders/cape.vmdl），这就是之前一直看到默认蓝镰刀/叠壳的来源。
+- **实现（`gamemode.ts`）**：`suppressClientsideWearables()` 关闭 `dota_wearables_clientside`/`dota_clientside_wearables` 防玩家 loadout 叠加（try/catch 兼容无此 convar 的客户端）；`removePaStockWearables()` 按 5 个模型路径删除默认 wearable；`spawnPaArcanaWeapon()` 用 `SpawnEntityFromTableSynchronous("prop_dynamic") + SetParent(hero, "!bonemerge")` 把官方双刃合并到英雄武器骨骼，动画/挥砍/闪避全程跟手；`applyPaArcanaLook` 负责 清粒子→清默认 wearable→挂双刃→重开官方刃焰/全身 ambient，并在 0.05/0.3/0.8s 二次清扫晚生成的默认件；`clearPaArcanaLook()` 一并销毁该 prop。`SpawnEntityFromTableSynchronous` 必须用 `this: void` 声明，否则 TSTL 会多传 nil self（called with 3 arguments - expected 2）。
+- **实机验证**：全新重启后 bot 自动走完 难度→英雄(PA)→流派(撒币飞刀)→契约(黄金) 全流程，wave 2 / 35 杀 / 4 级正常战斗；eval 确认 `stock=0`、`paWeaponProp` 有效、`model=pa_arcana.vmdl`；战斗截图（`full_pa_fight.png`）可见 PA 至宝身体 + 官方双弧刃（青蓝/银刃）+ 橙色官方刃焰贴刃燃烧 + 地面金色余烬，默认镰刀完全消失。`npm run build` / `npm test` 通过。
+- **注意**：默认 skin0（青蓝刃 + style2 橙火）视觉最好；`SetSkin(2)` 会变灰不要用。英雄精英列表不含 PA，因此 `removePaStockWearables` 不会误删敌人武器。

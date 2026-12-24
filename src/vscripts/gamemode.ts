@@ -26,6 +26,11 @@ import {
 
 declare function type(this: void, value: unknown): string;
 declare function GetSystemTimeMS(this: void): number;
+declare function SpawnEntityFromTableSynchronous(
+    this: void,
+    tableName: string,
+    table: Record<string, unknown>
+): CBaseEntity | undefined;
 
 declare global {
     interface CDOTAGameRules {
@@ -38,17 +43,53 @@ declare global {
 const HERO_NAME = "npc_dota_hero_sniper";
 // ---------------------------------------------------------------------------
 // Phantom Assassin "Manifold Paradox" (Arcana) custom look.
-// Draft-created PA ignores npc_heroes_custom.txt overrides, so the Arcana
-// body is applied at runtime. The official body model pa_arcana.vmdl already
-// ships the complete Arcana outfit — crown/headdress, spiked pauldrons,
-// ghost cloak and the animated twin crescent blades on weapon0_0 / weapon_L.
-// Do NOT spawn any extra costume or weapon prop_dynamic pieces on top
-// (stock phantom_assassin_{helmet,shoulders,cape}.vmdl / pa_arcana_weapons.vmdl
-// duplicated the outfit with giant misaligned shells; the clean body alone
-// matches the official Arcana silhouette).
+// The official Arcana is TWO separate models:
+//   1. body   models/heroes/phantom_assassin/pa_arcana.vmdl
+//   2. weapon models/heroes/phantom_assassin/pa_arcana_weapons.vmdl
+//      (ItemDef 7247's model_player: a pair of crescent blades bone-merged
+//       onto weapon0_0 / weapon_L).
+// Draft-created heroes come from ReplaceHeroWith, which bypasses
+// npc_heroes_custom.txt and spawns the base hero's default "dota_item_wearable"
+// pieces (stock PA scythe, helmet, shoulders, cape). Those stock wearables
+// used to overlap the Arcana model and were what the player saw as "still the
+// normal scythe". We therefore:
+//   - remove PA's stock wearable entities at runtime,
+//   - spawn pa_arcana_weapons.vmdl as a prop_dynamic parented with
+//     SetParent(hero, "!bonemerge") so it follows the hero's weapon bones,
+//   - suppress the client-side loadout wearables layer with the replicated
+//     convar (so no second stock weapon appears from the player's profile).
+// Blade flame particles are attached to attach_attack1 / attach_attack2,
+// which are children of the Arcana weapon bones, so the fire rides the blades.
+// Do NOT spawn the old stock costume props (helmet/shoulders/cape): those
+// duplicated the outfit with giant misaligned shells.
 // ---------------------------------------------------------------------------
 const PA_ARCANA_MODEL = "models/heroes/phantom_assassin/pa_arcana.vmdl";
+const PA_ARCANA_WEAPON_MODEL = "models/heroes/phantom_assassin/pa_arcana_weapons.vmdl";
 const PA_ARCANA_IDLE_SEQ = "arcana_idle";
+/** Base PA wearable entities that must be removed so only the Arcana outfit shows. */
+const PA_STOCK_WEARABLE_MODELS = [
+    "models/heroes/phantom_assassin/phantom_assassin_weapon.vmdl",
+    "models/heroes/phantom_assassin/phantom_assassin_daggers.vmdl",
+    "models/heroes/phantom_assassin/phantom_assassin_helmet.vmdl",
+    "models/heroes/phantom_assassin/phantom_assassin_shoulders.vmdl",
+    "models/heroes/phantom_assassin/phantom_assassin_cape.vmdl",
+];
+
+/** Replicated convars that turn off the client-side player-loadout wearables layer. */
+interface ConVarApi {
+    SetBool(this: ConVarApi, name: string, value: boolean): void;
+    GetBool(this: ConVarApi, name: string): boolean;
+}
+declare const Convars: ConVarApi;
+function suppressClientsideWearables(): void {
+    for (const name of ["dota_wearables_clientside", "dota_clientside_wearables"]) {
+        try {
+            Convars.SetBool(name, false);
+        } catch (_e) {
+            // convar not present on this build; the other name may still work
+        }
+    }
+}
 /** Blue-violet shadow aura around PA (visible at gameplay camera distance). */
 /**
  * Official Manifold Paradox blade flame systems (snapshot-driven, CP26 = Arcana style 2 fire mode).
@@ -380,6 +421,8 @@ export class GameMode {
     private paArcanaFlameLoopRunning = false;
     /** Official PA Arcana whole-body ambient (hand/leg ribbons + body embers), spawned on the hero. */
     private paAmbientParticle?: ParticleID;
+    /** Official Arcana weapon model, bone-merged onto the hero (follows weapon0_0 / weapon_L). */
+    private paWeaponProp?: CBaseEntity;
     private center = Vector(0, 0, 0);
     private enemies: EnemyInfo[] = [];
     private wave = 1;
@@ -469,6 +512,7 @@ export class GameMode {
     private buildSig = "";
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
+        suppressClientsideWearables();
         PrecacheResource("particle", "particles/items_fx/chain_lightning.vpcf", context);
         // unique upgrade VFX
         PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_shrapnel.vpcf", context);
@@ -480,9 +524,10 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_stifling_dagger.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_phantom_strike.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_coup_de_grace.vpcf", context);
-        // PA Arcana custom look (applied at runtime in applyPaArcanaLook):
-// the pa_arcana.vmdl body already carries the complete official outfit.
+        // PA Arcana custom look (body model + official weapon prop + particles).
+        // The weapon model is spawned at runtime as a !bonemerge prop_dynamic.
         PrecacheModel(PA_ARCANA_MODEL, context);
+        PrecacheModel(PA_ARCANA_WEAPON_MODEL, context);
         // Official Manifold Paradox blade flame systems (snapshot-driven).
         PrecacheResource("particle", PA_ARCANA_OFFICIAL_BLADE_L, context);
         PrecacheResource("particle", PA_ARCANA_OFFICIAL_BLADE_R, context);
@@ -790,6 +835,7 @@ export class GameMode {
     private StartGame(): void {
         if (this.started) return;
 
+        suppressClientsideWearables();
         const player = PlayerResource.GetPlayer(PLAYER_ID);
         if (!player) {
             Timers.CreateTimer(0.5, () => this.StartGame());
@@ -2130,6 +2176,38 @@ export class GameMode {
             ParticleManager.ReleaseParticleIndex(this.paAmbientParticle);
         }
         this.paAmbientParticle = undefined;
+        if (this.paWeaponProp && !this.paWeaponProp.IsNull()) {
+            this.paWeaponProp.RemoveSelf();
+        }
+        this.paWeaponProp = undefined;
+    }
+
+    /**
+     * ReplaceHeroWith bypasses npc_heroes_custom.txt, so the engine still
+     * spawns base PA's default dota_item_wearable entities (stock scythe,
+     * daggers, helmet, shoulders, cape). Remove them so only the Arcana body
+     * and the official Arcana blades are rendered.
+     */
+    private removePaStockWearables(): void {
+        for (const model of PA_STOCK_WEARABLE_MODELS) {
+            const list = Entities.FindAllByModel(model);
+            if (!list) continue;
+            for (const ent of list) {
+                if (ent && !ent.IsNull()) ent.RemoveSelf();
+            }
+        }
+    }
+
+    /** Spawns the official Arcana weapon model and bone-merges it onto the hero. */
+    private spawnPaArcanaWeapon(hero: CDOTA_BaseNPC_Hero): void {
+        const ent = SpawnEntityFromTableSynchronous("prop_dynamic", {
+            model: PA_ARCANA_WEAPON_MODEL,
+            origin: hero.GetAbsOrigin(),
+            angles: hero.GetAngles(),
+        });
+        if (!ent || ent.IsNull()) return;
+        (ent as any).SetParent(hero, "!bonemerge");
+        this.paWeaponProp = ent;
     }
 
     /** Keeps both official Arcana blade emitters locked to the moving weapon attachments. */
@@ -2209,23 +2287,38 @@ export class GameMode {
     }
 
     /**
-     * Applies the official PA "Manifold Paradox" Arcana look: the complete
-     * pa_arcana.vmdl body (crown, pauldrons, ghost cloak, animated twin
-     * crescent blades, blue chest glow) + activity modifier for the Arcana
-     * animation set. No extra prop_dynamic pieces are spawned. Native
-     * RespawnHero keeps the original model, so reviveHero calls this again
-     * to reapply the body and reset the idle pose.
+     * Applies the official PA "Manifold Paradox" Arcana look:
+     *  - pa_arcana.vmdl body + "arcana" activity modifier,
+     *  - removes base PA stock wearables (ReplaceHeroWith ignores KV overrides),
+     *  - bone-merges the official pa_arcana_weapons.vmdl twin blades onto the
+     *    hero (weapon0_0 / weapon_L),
+     *  - spawns the official blade flame / ambient particles attached to
+     *    attach_attack1 / attach_attack2 (children of the Arcana weapon bones).
+     * Native RespawnHero keeps the original model, so reviveHero calls this
+     * again to reapply the body, weapon and idle pose.
      */
     private applyPaArcanaLook(hero: CDOTA_BaseNPC_Hero, resetPose: boolean): void {
         if (!hero || hero.IsNull()) return;
         if (hero.GetModelName() !== PA_ARCANA_MODEL) {
             hero.SetOriginalModel(PA_ARCANA_MODEL);
             hero.SetModel(PA_ARCANA_MODEL);
-            hero.AddActivityModifier("arcana");
         }
+        hero.AddActivityModifier("arcana");
         if (resetPose) hero.SetSequence(PA_ARCANA_IDLE_SEQ);
         this.clearPaArcanaLook();
+        this.removePaStockWearables();
+        this.spawnPaArcanaWeapon(hero);
         this.spawnOfficialArcanaParticles(hero);
+        // Wearables can finish spawning a moment after ReplaceHeroWith; sweep again.
+        for (const delay of [0.05, 0.3, 0.8]) {
+            Timers.CreateTimer(delay, () => {
+                if (!this.hero || this.hero.IsNull() || this.hero !== hero) return;
+                this.removePaStockWearables();
+                if (!this.paWeaponProp || this.paWeaponProp.IsNull()) {
+                    this.spawnPaArcanaWeapon(hero);
+                }
+            });
+        }
     }
 
     /** Swap the native hero during the hero draft (keeps position/gold/camera). */
