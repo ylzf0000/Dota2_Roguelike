@@ -447,6 +447,11 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_phantom_strike.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_blur.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_coup_de_grace.vpcf", context);
+        // PA Arcana custom model (Manifold Paradox). Hero KV overrides the
+        // model name, but the client can only render it when registered in
+        // the precache manifest (use PrecacheModel for standalone models).
+        PrecacheModel("models/heroes/phantom_assassin/pa_arcana.vmdl", context);
+        PrecacheModel("models/heroes/phantom_assassin/pa_arcana_weapons.vmdl", context);
         // 被动暗杀只用 CP1 的 impact_sparks / impact_blood；原来的 line/glow/
         // startpoint/rings 需要 CP3/CP9（从没设置过）会塌成亮光点，已删。
         for (const h of HEROES) {
