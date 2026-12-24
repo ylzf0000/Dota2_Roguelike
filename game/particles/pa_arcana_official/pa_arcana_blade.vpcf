@@ -29,13 +29,11 @@
 			m_bUseWorldLocation = true
 			m_vecCP1Pos = [ 0.0, 0.0, 0.0 ]
 			m_bSetOnce = true
-			m_bDisableOperator = true
 		},
 		{
 			_class = "C_OP_SetControlPointOrientation"
 			m_nCP = 4
 			m_bUseWorldLocation = true
-			m_bDisableOperator = true
 		},
 		{
 			_class = "C_OP_SetSingleControlPointPosition"

@@ -41,23 +41,26 @@ const HERO_NAME = "npc_dota_hero_sniper";
 // Draft-created PA ignores npc_heroes_custom.txt overrides, so the Arcana
 // body is applied at runtime. The official look is assembled from the same
 // pieces the engine equips for item 7247: the Arcana body (pa_arcana.vmdl),
-// the helmet/shoulders/cape pieces (crown, spiked pauldrons, split ghost
-// cloak — these files keep the stock "phantom_assassin_*" names) and the
-// twin crescent blades (pa_arcana_weapons.vmdl, once per hand).
-// Helmet/shoulders/cape are authored in hero bind space; rigidly parenting
-// them to the hero root made them float during attack/death animations, so
-// they are glued to skeleton attachments with an inverse rest transform
-// (crown -> head bone, shoulder/cape -> spine1). Blades ride the native
-// attach_attack1/attach_attack2 weapon bones.
+// Arcana body (pa_arcana.vmdl) already ships the animated twin crescent
+// blades on weapon0_0 / weapon_L, so no extra weapon props are spawned
+// (spawning pa_arcana_weapons.vmdl on the attack attachments only produced
+// duplicate blades). The remaining stock costume pieces are the crown, spiked
+// pauldrons and split ghost cloak (phantom_assassin_*.vmdl). They are
+// authored in hero bind space; rigidly parenting them to the hero root made
+// them float during attack/death animations, so they are glued to skeleton
+// attachments with an inverse rest transform (crown -> head bone,
+// shoulder/cape -> spine1).
 // ---------------------------------------------------------------------------
 const PA_ARCANA_MODEL = "models/heroes/phantom_assassin/pa_arcana.vmdl";
 const PA_ARCANA_IDLE_SEQ = "arcana_idle";
 /** Blue-violet shadow aura around PA (visible at gameplay camera distance). */
 /**
  * Official Manifold Paradox blade flame systems (snapshot-driven, CP26 = Arcana style 2 fire mode).
- * The stock files are copied to particles/pa_arcana_official/ with internal child paths rewritten and
- * the parent's CP4 pre-emission override disabled, so Lua can drive the snapshot basis (CP4) and
- * emitter anchor (CP0) from the live weapon attachment transform every tick.
+ * The stock files are copied to particles/pa_arcana_official/ with internal child paths rewritten.
+ * The official CP4 pre-emission operators are kept intact: they are what snap the snapshot basis
+ * onto the weapon, which keeps the fire hugging the crescent blades instead of trailing off them.
+ * Lua still drives CP0 (attachment position + rotation) and CP4 rotation every tick so the flame
+ * follows the animated weapon bones.
  */
 const PA_ARCANA_OFFICIAL_BLADE_L = "particles/pa_arcana_official/pa_arcana_blade_ambient_a.vpcf";
 const PA_ARCANA_OFFICIAL_BLADE_R = "particles/pa_arcana_official/pa_arcana_blade_ambient_b.vpcf";
@@ -74,8 +77,6 @@ const PA_LOOK_PIECES: PaLookPiece[] = [
     { model: PA_BASE_MODEL_DIR + "phantom_assassin_helmet.vmdl", attach: "attach_eye_l", glued: true },
     { model: PA_BASE_MODEL_DIR + "phantom_assassin_shoulders.vmdl", attach: "attach_hitloc", glued: true },
     { model: PA_BASE_MODEL_DIR + "phantom_assassin_cape.vmdl", attach: "attach_hitloc", glued: true },
-    { model: PA_BASE_MODEL_DIR + "pa_arcana_weapons.vmdl", attach: "attach_attack1" },
-    { model: PA_BASE_MODEL_DIR + "pa_arcana_weapons.vmdl", attach: "attach_attack2" },
 ];
 
 // --- tiny rotation helpers for gluing bind-space costume pieces to bones ---
@@ -435,6 +436,8 @@ export class GameMode {
     private paLookParticles: ParticleID[] = [];
     /** Official PA Arcana ambient particles (one per weapon bone). */
     private paOfficialParticles: { id: ParticleID; attach: string }[] = [];
+    /** Dedicated ~30 Hz loop so blade flames stay glued to fast weapon swings (main onTick is only 4 Hz). */
+    private paArcanaFlameLoopRunning = false;
     /** Official PA Arcana whole-body ambient (hand/leg ribbons + body embers), spawned on the hero. */
     private paAmbientParticle?: ParticleID;
     private center = Vector(0, 0, 0);
@@ -538,9 +541,8 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_phantom_strike.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_coup_de_grace.vpcf", context);
         // PA Arcana custom look (applied at runtime in applyPaArcanaLook):
-        // Arcana body + rigid blades/armour props attached to the hero.
+// Arcana body + rigid crown/pauldrons/cape props attached to the hero.
         PrecacheModel(PA_ARCANA_MODEL, context);
-        PrecacheModel("models/heroes/phantom_assassin/pa_arcana_weapons.vmdl", context);
         for (const piece of PA_LOOK_PIECES) {
             PrecacheModel(piece.model, context);
         }
@@ -2204,6 +2206,18 @@ export class GameMode {
         }
     }
 
+    /** Dedicated fast loop: main onTick is 0.25 s (4 Hz), far too slow to track weapon swings without visible lag. */
+    private ensurePaArcanaFlameLoop(): void {
+        if (this.paArcanaFlameLoopRunning) return;
+        this.paArcanaFlameLoopRunning = true;
+        Timers.CreateTimer(0.03, () => {
+            if (!this.paArcanaFlameLoopRunning) return 0.03;
+            const hero = this.hero;
+            if (hero && !hero.IsNull() && hero.IsAlive()) this.updatePaArcanaFlames(hero);
+            return 0.03;
+        });
+    }
+
     /** Locks an official Arcana emitter's CP0/CP4 to a weapon attachment (position + rotation). */
     private setOfficialArcanaTransform(id: ParticleID, hero: CDOTA_BaseNPC_Hero, attach: string): void {
         const aid = hero.ScriptLookupAttachment(attach);
@@ -2212,8 +2226,8 @@ export class GameMode {
         const a = hero.GetAttachmentAngles(aid);
         const q = QAngle(a.x, a.y, a.z);
         ParticleManager.SetParticleControlTransform(id, 0, p, q);
-        // CP4 is the snapshot's local-space basis: keep it at the origin (matching the
-        // official pre-emission op) but rotated to the weapon attachment.
+        // CP4 is the snapshot's local-space basis: keep its position at the system origin
+        // and rotate it with the weapon attachment so the snapshot turns with the blade.
         ParticleManager.SetParticleControlTransform(id, 4, Vector(0, 0, 0), q);
     }
 
@@ -2229,6 +2243,7 @@ export class GameMode {
         add(PA_ARCANA_OFFICIAL_BLADE_L, "attach_attack1");
         add(PA_ARCANA_OFFICIAL_BLADE_R, "attach_attack2");
         this.spawnOfficialArcanaAmbient(hero);
+        this.ensurePaArcanaFlameLoop();
     }
 
     /** Official whole-body ambient: ribbons/embers driven from both legs and hands (CP0..3). */
@@ -2264,8 +2279,8 @@ export class GameMode {
      * Applies the official PA "Manifold Paradox" Arcana look: Arcana body
      * model + activity modifier (Arcana animation set), the crown / spiked
      * pauldrons / split ghost cloak glued to their skeleton bones (so they
-     * stay on the body during attacks and lunges) and the twin crescent
-     * blades on the weapon bones. Native RespawnHero keeps the original model,
+     * stay on the body during attacks and lunges). The body model already
+     * carries its own animated twin crescent blades. Native RespawnHero keeps the original model,
      * so reviveHero calls this again to rebuild props and reset the idle pose.
      */
     private applyPaArcanaLook(hero: CDOTA_BaseNPC_Hero, resetPose: boolean): void {
