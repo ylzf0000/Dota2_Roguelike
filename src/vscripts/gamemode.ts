@@ -53,7 +53,26 @@ const HERO_NAME = "npc_dota_hero_sniper";
 const PA_ARCANA_MODEL = "models/heroes/phantom_assassin/pa_arcana.vmdl";
 const PA_ARCANA_IDLE_SEQ = "arcana_idle";
 /** Blue-violet shadow aura around PA (visible at gameplay camera distance). */
-const PA_ARCANA_AURA_PARTICLE = "particles/units/heroes/hero_phantom_assassin/phantom_assassin_blur.vpcf";
+/**
+ * Blue-violet spectral flame wisp around PA's feet (custom particle). The stock
+ * phantom_assassin_blur particle rendered giant cyan light streaks on the
+ * Arcana body, so the Arcana look uses this clean controlled effect instead.
+ */
+const PA_ARCANA_AURA_PARTICLE = "particles/pa_arcana_flame_spectral.vpcf";
+/** Manifold Paradox flames: torso fire, blade fire (3 emitters per blade) and ground embers. */
+const PA_ARCANA_FLAME_BODY = "particles/pa_arcana_flame_body.vpcf";
+const PA_ARCANA_FLAME_BLADE = "particles/pa_arcana_flame_blade.vpcf";
+const PA_ARCANA_FLAME_EMBERS = "particles/pa_arcana_flame_embers.vpcf";
+// Weapon-model space: both crescent blades run along local -X from the grip
+// (weapon model bounds X -115..+15; verified in-game against both props).
+const PA_FLAME_BLADE_POINTS: { attach: string; dist: number }[] = [
+    { attach: "attach_attack1", dist: -30 },
+    { attach: "attach_attack1", dist: -68 },
+    { attach: "attach_attack1", dist: -102 },
+    { attach: "attach_attack2", dist: -30 },
+    { attach: "attach_attack2", dist: -68 },
+    { attach: "attach_attack2", dist: -102 },
+];
 const PA_BASE_MODEL_DIR = "models/heroes/phantom_assassin/";
 interface PaLookPiece {
     model: string;
@@ -424,6 +443,8 @@ export class GameMode {
     private paLookProps: CBaseEntity[] = [];
     /** Persistent particle index for the PA Arcana shadow aura. */
     private paLookParticles: ParticleID[] = [];
+    /** World-anchored flame emitters that follow PA's torso / blades every tick. */
+    private paFlameSlots: { id: ParticleID; attach: string; dist: number; zOff: number }[] = [];
     private center = Vector(0, 0, 0);
     private enemies: EnemyInfo[] = [];
     private wave = 1;
@@ -532,6 +553,10 @@ export class GameMode {
         for (const piece of PA_LOOK_PIECES) {
             PrecacheModel(piece.model, context);
         }
+        // TEMP particle debug probes
+        PrecacheResource("particle", PA_ARCANA_FLAME_BODY, context);
+        PrecacheResource("particle", PA_ARCANA_FLAME_BLADE, context);
+        PrecacheResource("particle", PA_ARCANA_FLAME_EMBERS, context);
         // 被动暗杀只用 CP1 的 impact_sparks / impact_blood；原来的 line/glow/
         // startpoint/rings 需要 CP3/CP9（从没设置过）会塌成亮光点，已删。
         for (const h of HEROES) {
@@ -926,6 +951,7 @@ export class GameMode {
 
         const hero = this.hero;
         if (!hero || hero.IsNull()) return;
+        if (hero.IsAlive()) this.updatePaArcanaFlames(hero);
         if (!hero.IsAlive()) {
             if (!this.respawnPending) this.onHeroDeath();
             return;
@@ -2168,6 +2194,48 @@ export class GameMode {
             ParticleManager.ReleaseParticleIndex(pfx);
         }
         this.paLookParticles = [];
+        for (const slot of this.paFlameSlots) {
+            ParticleManager.DestroyParticle(slot.id, false);
+            ParticleManager.ReleaseParticleIndex(slot.id);
+        }
+        this.paFlameSlots = [];
+    }
+
+    /** World position for one PA flame emitter: a bone attachment plus an optional blade-axis offset. */
+    private paFlameSlotPoint(hero: CDOTA_BaseNPC_Hero, slot: { attach: string; dist: number; zOff: number }): Vector {
+        const o = hero.GetAbsOrigin();
+        if (!slot.attach) return Vector(o.x, o.y, o.z + slot.zOff);
+        const aid = hero.ScriptLookupAttachment(slot.attach);
+        if (aid <= 0) return Vector(o.x, o.y, o.z + 40 + slot.zOff);
+        const p = hero.GetAttachmentOrigin(aid);
+        if (slot.dist === 0) return Vector(p.x, p.y, p.z + slot.zOff);
+        const b = paLookBasis(hero.GetAttachmentAngles(aid));
+        return Vector(
+            p.x + b.f.x * slot.dist,
+            p.y + b.f.y * slot.dist,
+            p.z + b.f.z * slot.dist + slot.zOff,
+        );
+    }
+
+    /** Keeps the blade flames locked to the moving blades (weapons are rigid attachments). */
+    private updatePaArcanaFlames(hero: CDOTA_BaseNPC_Hero): void {
+        for (const slot of this.paFlameSlots) {
+            ParticleManager.SetParticleControl(slot.id, 0, this.paFlameSlotPoint(hero, slot));
+        }
+    }
+
+    /** Creates the Manifold Paradox fire: torso blaze, flames along both blades, ground embers. */
+    private spawnPaArcanaFlames(hero: CDOTA_BaseNPC_Hero): void {
+        const add = (path: string, attach: string, dist: number, zOff: number): void => {
+            const id = ParticleManager.CreateParticle(path, ParticleAttachment.WORLDORIGIN, undefined);
+            if (id === undefined || id === 0) return;
+            const slot = { id, attach, dist, zOff };
+            this.paFlameSlots.push(slot);
+            ParticleManager.SetParticleControl(id, 0, this.paFlameSlotPoint(hero, slot));
+        };
+        add(PA_ARCANA_FLAME_BODY, "attach_hitloc", 0, -10);
+        for (const pt of PA_FLAME_BLADE_POINTS) add(PA_ARCANA_FLAME_BLADE, pt.attach, pt.dist, 0);
+        add(PA_ARCANA_FLAME_EMBERS, "", 0, 8);
     }
 
     /**
@@ -2223,6 +2291,7 @@ export class GameMode {
         // Persistent blue-violet shadow aura (phantom_assassin_blur particle).
         const aura = ParticleManager.CreateParticle(PA_ARCANA_AURA_PARTICLE, ParticleAttachment.ABSORIGIN_FOLLOW, hero);
         if (aura !== undefined && aura !== 0) this.paLookParticles.push(aura);
+        this.spawnPaArcanaFlames(hero);
     }
 
     /** Swap the native hero during the hero draft (keeps position/gold/camera). */
