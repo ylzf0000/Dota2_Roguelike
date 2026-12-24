@@ -61,6 +61,8 @@ const PA_ARCANA_IDLE_SEQ = "arcana_idle";
  */
 const PA_ARCANA_OFFICIAL_BLADE_L = "particles/pa_arcana_official/pa_arcana_blade_ambient_a.vpcf";
 const PA_ARCANA_OFFICIAL_BLADE_R = "particles/pa_arcana_official/pa_arcana_blade_ambient_b.vpcf";
+/** Official Manifold Paradox whole-body ambient: hand/leg fire ribbons + body embers (CP0..3 follow limbs). */
+const PA_ARCANA_OFFICIAL_AMBIENT = "particles/pa_arcana_official/pa_arcana_elder_ambient.vpcf";
 const PA_BASE_MODEL_DIR = "models/heroes/phantom_assassin/";
 interface PaLookPiece {
     model: string;
@@ -433,6 +435,8 @@ export class GameMode {
     private paLookParticles: ParticleID[] = [];
     /** Official PA Arcana ambient particles (one per weapon bone). */
     private paOfficialParticles: { id: ParticleID; attach: string }[] = [];
+    /** Official PA Arcana whole-body ambient (hand/leg ribbons + body embers), spawned on the hero. */
+    private paAmbientParticle?: ParticleID;
     private center = Vector(0, 0, 0);
     private enemies: EnemyInfo[] = [];
     private wave = 1;
@@ -543,6 +547,7 @@ export class GameMode {
         // Official Manifold Paradox blade flame systems (snapshot-driven).
         PrecacheResource("particle", PA_ARCANA_OFFICIAL_BLADE_L, context);
         PrecacheResource("particle", PA_ARCANA_OFFICIAL_BLADE_R, context);
+        PrecacheResource("particle", PA_ARCANA_OFFICIAL_AMBIENT, context);
         // 被动暗杀只用 CP1 的 impact_sparks / impact_blood；原来的 line/glow/
         // startpoint/rings 需要 CP3/CP9（从没设置过）会塌成亮光点，已删。
         for (const h of HEROES) {
@@ -2185,6 +2190,11 @@ export class GameMode {
             ParticleManager.ReleaseParticleIndex(slot.id);
         }
         this.paOfficialParticles = [];
+        if (this.paAmbientParticle !== undefined && this.paAmbientParticle !== 0) {
+            ParticleManager.DestroyParticle(this.paAmbientParticle, false);
+            ParticleManager.ReleaseParticleIndex(this.paAmbientParticle);
+        }
+        this.paAmbientParticle = undefined;
     }
 
     /** Keeps both official Arcana blade emitters locked to the moving weapon attachments. */
@@ -2218,6 +2228,36 @@ export class GameMode {
         };
         add(PA_ARCANA_OFFICIAL_BLADE_L, "attach_attack1");
         add(PA_ARCANA_OFFICIAL_BLADE_R, "attach_attack2");
+        this.spawnOfficialArcanaAmbient(hero);
+    }
+
+    /** Official whole-body ambient: ribbons/embers driven from both legs and hands (CP0..3). */
+    private spawnOfficialArcanaAmbient(hero: CDOTA_BaseNPC_Hero): void {
+        const id = ParticleManager.CreateParticle(
+            PA_ARCANA_OFFICIAL_AMBIENT,
+            ParticleAttachment.ABSORIGIN_FOLLOW,
+            hero
+        );
+        if (id === undefined || id === 0) return;
+        ParticleManager.SetParticleControl(id, 26, Vector(100, 0, 0));
+        const limbs: [number, string][] = [
+            [0, "attach_leg_r"],
+            [1, "attach_leg_l"],
+            [2, "attach_hand_r"],
+            [3, "attach_hand_l"],
+        ];
+        for (const [cp, att] of limbs) {
+            ParticleManager.SetParticleControlEnt(
+                id,
+                cp,
+                hero,
+                ParticleAttachment.POINT_FOLLOW,
+                att,
+                hero.GetAbsOrigin(),
+                true
+            );
+        }
+        this.paAmbientParticle = id;
     }
 
     /**
