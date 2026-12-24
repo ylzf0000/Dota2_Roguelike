@@ -33,16 +33,30 @@ export function draftablePool(levels: Record<string, number>): UpgradeDef[] {
 }
 
 /** Weighted sampling WITHOUT replacement. */
-export function rollUpgradeOffer(levels: Record<string, number>, count: number, rng: RandomSource): UpgradeDef[] {
+export function rollUpgradeOffer(levels: Record<string, number>, count: number, rng: RandomSource, favoredTags: string[] = []): UpgradeDef[] {
     const pool = draftablePool(levels);
     const picked: UpgradeDef[] = [];
     while (picked.length < count && pool.length > 0) {
+        const weights: number[] = [];
         let total = 0;
-        for (const def of pool) total += upgradeWeight(def);
+        for (const def of pool) {
+            let w = upgradeWeight(def);
+            if (favoredTags.length > 0) {
+                let matches = 0;
+                for (const t of def.tags) {
+                    for (const fav of favoredTags) {
+                        if (fav === t) matches += 1;
+                    }
+                }
+                if (matches > 0) w *= 1 + 0.4 * Math.min(2, matches);
+            }
+            weights.push(w);
+            total += w;
+        }
         let r = rng.next() * total;
         let idx = pool.length - 1;
         for (let i = 0; i < pool.length; i++) {
-            r -= upgradeWeight(pool[i]);
+            r -= weights[i];
             if (r < 0) {
                 idx = i;
                 break;

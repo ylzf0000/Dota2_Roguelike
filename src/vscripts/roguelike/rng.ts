@@ -10,7 +10,11 @@ export class Rng {
     constructor(seed: number) {
         let s = Math.floor(Math.abs(seed)) % 2147483646;
         if (!(s > 0)) s = 1;
-        this.state = s + 1;
+        this.state = s;
+        // Park-Miller with tiny seeds returns tiny first values (e.g. seed=1 ->
+        // 4.5e-5), which makes the first roll of a session nearly always pick
+        // the first candidate. Warm up a few steps so small seeds mix well.
+        for (let i = 0; i < 8; i++) this.next();
     }
 
     /** Uniform [0, 1). */

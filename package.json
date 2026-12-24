@@ -9,7 +9,7 @@
         "build:vscripts": "tstl --project src/vscripts/tsconfig.json",
     "build:debug": "node scripts/copy-debug.js",
     "gen:shop": "node scripts/gen-shop-overrides.mjs",
-    "test": "tsc --project tests/tsconfig.json && node --test tests/upgrades.test.cjs tests/wave_table.test.cjs",
+    "test": "tsc --project tests/tsconfig.json && node --test tests/upgrades.test.cjs tests/wave_table.test.cjs tests/shop.test.cjs tests/difficulty.test.cjs",
     "dev": "run-p dev:*",
         "dev:panorama": "tsc --project src/panorama/tsconfig.json --watch",
         "dev:vscripts": "tstl --project src/vscripts/tsconfig.json --watch"

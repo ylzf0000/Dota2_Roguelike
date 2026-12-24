@@ -530,16 +530,22 @@
 /* Extra shop panel (neutral / event / custom items)                   */
 /* ------------------------------------------------------------------ */
 .ExtraShopButton { margin-left: 288px; }
-.ExtraShopFrame { width: 1140px; height: 950px; }
+.ExtraShopFrame { width: 1140px; height: 1040px; }
+.ExtraShopTopRow {
+    width: 100%;
+    height: 58px;
+    flow-children: right;
+    margin-bottom: 4px;
+}
 .ExtraShopTabs {
     width: 100%;
-    height: 52px;
+    height: 48px;
     flow-children: right;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
 }
 .ExtraShopTab {
-    width: 190px;
-    height: 44px;
+    width: 175px;
+    height: 40px;
     margin-right: 10px;
     background-color: gradient(linear, 0% 0%, 0% 100%, from(#2a3549), to(#171f2e));
     border: 1px solid rgba(110, 130, 160, 0.6);
@@ -553,21 +559,92 @@
 .ExtraShopTab Label {
     horizontal-align: center;
     vertical-align: center;
-    font-size: 19px;
+    font-size: 18px;
     font-weight: bold;
     color: #ffe08a;
 }
+.ExtraShopOwned {
+    width: 100%;
+    height: 92px;
+    flow-children: right;
+    margin-bottom: 6px;
+}
+.ExtraShopOwned.Hidden { visibility: collapse; }
+.OwnedCaption {
+    width: 126px;
+    height: 88px;
+    vertical-align: center;
+    font-size: 15px;
+    color: #a9c4dc;
+    text-align: center;
+    padding-top: 26px;
+}
+.OwnedChip {
+    width: 108px;
+    height: 86px;
+    margin-right: 6px;
+    padding: 4px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#26334a), to(#121a28));
+    border: 1px solid rgba(160, 180, 210, 0.45);
+    border-radius: 6px;
+    flow-children: down;
+}
+.OwnedChip:hover {
+    border-color: #ffe08a;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#3a4c6c), to(#182335));
+}
+.OwnedChipIcon { width: 34px; height: 34px; horizontal-align: center; }
+.OwnedChipName {
+    width: 100%;
+    height: 18px;
+    font-size: 13px;
+    color: #f2e9d8;
+    text-align: center;
+    text-overflow: ellipsis;
+}
+.OwnedChipSell {
+    width: 100%;
+    height: 18px;
+    font-size: 13px;
+    font-weight: bold;
+    color: #9be27c;
+    text-align: center;
+}
 .ExtraShopGold {
-    horizontal-align: right;
     vertical-align: center;
     font-size: 24px;
     font-weight: bold;
     color: #ffd35a;
-    margin-right: 4px;
+    margin-right: 14px;
+    margin-left: 6px;
+}
+.ExtraShopStockInfo {
+    vertical-align: center;
+    font-size: 16px;
+    color: #a9c4dc;
+    width: 470px;
+}
+.ExtraShopTopButton {
+    height: 42px;
+    width: 170px;
+    margin-left: 10px;
+    margin-top: 4px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#3b4b66), to(#1b2536));
+    border: 1px solid rgba(201, 164, 90, 0.65);
+    border-radius: 5px;
+}
+.ExtraShopTopButton:hover { border-color: #ffe08a; }
+.ExtraShopTopButton.Disabled { opacity: 0.4; }
+.ExtraShopTopButton Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 18px;
+    font-weight: bold;
+    color: #ffe08a;
 }
 .ExtraShopGrid {
     width: 1060px;
-    height: 678px;
+    height: 610px;
     flow-children: down;
     overflow: clip scroll;
     margin-top: 4px;
@@ -577,6 +654,67 @@
     flow-children: right;
     width: 1050px;
 }
+/* --- shelf cards (6 large cards) --- */
+.ExtraShopShelfRow {
+    flow-children: right;
+    width: 1050px;
+    horizontal-align: center;
+    margin-top: 16px;
+}
+.ExtraShopShelfCard {
+    width: 158px;
+    height: 300px;
+    flow-children: down;
+    margin: 6px;
+    padding: 6px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(rgba(32, 44, 66, 0.96)), to(rgba(15, 21, 33, 0.96)));
+    border: 1px solid rgba(201, 164, 90, 0.7);
+    border-radius: 7px;
+}
+.ExtraShopShelfCard:hover {
+    border: 2px solid #ffe08a;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(rgba(52, 70, 102, 0.98)), to(rgba(24, 34, 52, 0.98)));
+}
+.ExtraShopShelfCard.CantAfford { opacity: 0.48; }
+.ExtraShopShelfCard.SoldOut { opacity: 0.32; }
+.ExtraShopShelfIcon {
+    width: 108px;
+    height: 108px;
+    horizontal-align: center;
+    margin-top: 4px;
+}
+.ExtraShopShelfName {
+    width: 100%;
+    text-align: center;
+    font-size: 16px;
+    font-weight: bold;
+    color: #f4e6bf;
+    margin-top: 4px;
+    height: 22px;
+}
+.ExtraShopShelfTags {
+    width: 100%;
+    text-align: center;
+    font-size: 13px;
+    color: #8fc3e8;
+    height: 20px;
+}
+.ExtraShopShelfPrice {
+    width: 100%;
+    text-align: center;
+    font-size: 23px;
+    font-weight: bold;
+    color: #ffd35a;
+    margin-top: 2px;
+}
+.ExtraShopShelfState {
+    width: 100%;
+    text-align: center;
+    font-size: 14px;
+    color: #ff9b8a;
+    height: 18px;
+}
+/* --- catalog cards (small, read-only) --- */
 .ExtraShopCard {
     width: 76px;
     height: 92px;

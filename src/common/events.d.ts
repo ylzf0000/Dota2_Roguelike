@@ -22,11 +22,15 @@ interface CustomGameEventDeclarations {
     rogue_popup: RoguePopupEvent;
     /** server -> HUD：全部强化图鉴 */
     rogue_codex: RogueCodexEvent;
-    /** HUD 扩展装备面板 -> server：购买一件扩展装备（中立 / 活动 / 自创） */
+    /** HUD 装备库面板 -> server：购买当前货架的一件装备 */
     rogue_extra_buy: RogueExtraBuyEvent;
-    /** server -> HUD 扩展装备面板：购买结果提示 */
+    /** HUD 已装备栏 -> server：回收一件装备（全额返还金币） */
+    rogue_extra_sell: RogueExtraSellEvent;
+    /** HUD 装备库面板 -> server：花金币刷新本波货架 */
+    rogue_shop_refresh: RogueShopRefreshEvent;
+    /** server -> HUD 装备库面板：购买 / 刷新结果提示 */
     rogue_extra_result: RogueExtraResultEvent;
-    /** HUD 扩展装备面板打开/关闭 -> server：打开时软暂停游戏 */
+    /** HUD 装备库面板打开/关闭 -> server：打开时软暂停游戏 */
     rogue_shop_ui: RogueShopUiEvent;
 }
 
@@ -37,6 +41,12 @@ interface RogueShopUiEvent {
 interface RogueExtraBuyEvent {
     id: string;
 }
+
+interface RogueExtraSellEvent {
+    slot: number;
+}
+
+interface RogueShopRefreshEvent {}
 
 interface RogueExtraResultEvent {
     ok: number;
@@ -53,22 +63,47 @@ interface RogueHudTables {
     state: RogueHudState;
     /** Big payload, only re-published when the build actually changes. */
     build: RogueHudBuild;
-    /** 扩展装备目录（静态，客户端 ready 时发送一次）。 */
+    /** 统一装备库目录（静态，客户端 ready 时发送一次）。 */
     extrashop: RogueExtraShopTable;
 }
 
 interface RogueExtraShopItem {
     id: string;
     cost: number;
-    /** "neutral" | "event" | "custom" */
+    /** "basic" | "neutral" | "event" | "custom" */
     cat: string;
     /** panorama/images/items/<icon>_png.vtex */
     icon: string;
 }
 
+/** One card on the current wave's randomized shelf. */
+interface RogueShopStockItem extends RogueExtraShopItem {
+    tier: number;
+    tags: string[];
+    /** 1 = already bought this wave. */
+    sold: number;
+}
+
+/** An item currently in slots 0..8, shown in the shelf panel with a sell button. */
+interface RogueShopOwnedItem {
+    slot: number;
+    id: string;
+    cost: number;
+}
+
 interface RogueExtraShopTable {
+    /** Current shelf size (always 6 in normal play). */
     count: number;
+    /** Full catalog, shown only in the read-only 图鉴 tabs. */
     items: RogueExtraShopItem[];
+    /** Current wave's randomized 6-slot shelf. */
+    stock: RogueShopStockItem[];
+    /** Items the hero owns right now (click to sell at full price). */
+    owned: RogueShopOwnedItem[];
+    /** Manual refresh price (50 gold). */
+    refreshCost: number;
+    /** Manual refreshes left this wave (max 2). */
+    refreshesLeft: number;
 }
 
 interface RogueHudState {
@@ -89,6 +124,8 @@ interface RogueHudState {
     /** 本局环境词条 (one rolled at run start). */
     omenName: string;
     omenDesc: string;
+    /** 本局难度名称（普通/困难/噩梦）。 */
+    difficultyName: string;
 }
 
 interface RogueHudBuild {

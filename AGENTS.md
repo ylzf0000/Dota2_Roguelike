@@ -6,6 +6,8 @@
 > **Session 50 口径**：规则/关键词见 [docs/rules.md](docs/rules.md)，数值唯一来源 `src/vscripts/roguelike/upgrade_values.ts`；强化共 21 个（17 常规 + 3 开局独特 + 范围处决），**每清完一波给三选一（不按等级给）**；稀有度真权重 5/3/2；每局 1 次免费重抽（之后 100 金）；每局随机 1 条环境词条（10 条）；`rogue_hud.build` 单独 net table + `rogue_client_ready` 握手（无 2s 重发）；新增 5 个机制型强化（focus/last_stand/hunter_quest/proc_mastery/crit_convert）、规则/图鉴按钮、伤害飘字。`npm test` 为纯逻辑测试。下文 §3/§5 中「升级给卡 / 每 15 秒一波 / 旧 Boss 轮换 / 选卡暂停」等旧描述已过时。
 >
 > **Session 53 增量（优先）**：18 个放大版 Dota 英雄精英 + 13 种中立怪 + 6 英雄 Boss（见文末「Session 53 增量」）；地图换了两阶悬崖/水池/铺石广场新地形（`SPAWN_RADIUS_MAX=4500`）；**扩展装备 157 件不在 F4 原生商店里**，而在 HUD 左上「装备库」面板（`extra_shop_data.ts` + `rogue_extra_buy` + `rogue_hud.extrashop`，原生金币）；`shops.txt` 保持原版 + 3 个药水。
+>
+> **Session 58 口径（最新，覆盖前文旧描述）**：商店 2.0（每波 6 件随机纯正面货架、每波 2 次 50 金刷新、全量只读图鉴 347 件、流派/已选强化标签加权、已装备原价回收）；开局先选**难度**（普通/困难/噩梦，`difficulty.ts`）再选**三大流派**（处决狙击/弹幕风暴/烈焰炮台）；10 条环境词条**全部纯正面**（用户硬偏好：装备/词条不得有任何负面效果）；规则见 [docs/rules.md](docs/rules.md)，详见文末「Session 58」。
 
 ## 0. 一句话
 
@@ -314,3 +316,23 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - **软暂停**：`onTick` 中 `this.offering || this.openingPending || this.extraShopOpen` → `freezeGameplayForOffer()`（freeze timer/spawn/hazard/skill，并 STOP 敌人 + 清 ForceAttackTarget）；StartGame 立刻 `openingPending=true`；装备库开关由 HUD 发 `rogue_shop_ui {open:0|1}` 同步；开局选牌标题「选择一个强化（已暂停）」。
 - **节奏/容错**：清波回 20% max HP；落雷英雄伤害 12%→8%；英雄精英数量 2–6 波 1 个 / 7–11 波 2 个 / 12+ 波 3 个（Boss 波 10 起 +1，W5 无）；技能点 6s 未用自动学习（散弹×4→瞄准→暗杀…）；首波清完金币≥700 且无装备时 toast 提示点左上角「装备库」。
 - **实测**：服务器侧 bot（`scratch/bot.lua` + `bot_runner.mjs`，vconsole `mcp_eval` 驱动）修复前 90s 死光 3 命在 W4；修复后连续清完 W1–W20（含 W20 总 Boss）进 W23 才掉第 1 条命，4 命存活到 384s。`npm run build` / `npm test` 14/14 通过。
+
+## Session 58（2026-12-24）—— 商店 2.0 / 开局流派 / 纯正面词条 / 难度档位 / 装备回收
+- **设计硬偏好**：装备、强化、环境词条都只给正面效果，不出现任何负面词条/附带惩罚（用户记忆偏好 mem://preference/p1_AQAaGECwmEc）。
+- **商店 2.0**（`shop_roll.ts` / `shop_meta.ts` / `shop_catalog.ts` / `basic_shop_data.ts`）：每波开始生成 6 件随机货架（`SHOP_STOCK_SIZE=6`）；品阶 T1–T4 按波次开放；开局流派标签 + 已选强化映射标签给货架加权（每命中 +25%，单件上限 +75%）；金币不足时至少保证 2 件可买。每波最多刷新 2 次、每次 50 金；图鉴只读全量 347 件（基础 190 / 中立 120 / 活动 32 / 自创 5）。不再使用 F4 原生商店/旧分类购买页。
+- **装备回收**（`onExtraSell` + HUD `#ExtraShopOwned`）：装备库顶部列出 0..8 槽已装备（目录价），点击回收 → `RemoveItem` + 全额返还金币 + 刷新 net table；消耗品/属性药水不可回收。解决“买满 9 件便宜装后金币花不出去”的死局。弹窗 `ExtraShopFrame` 高 1040px、`ExtraShopGrid` 高 610px，底部提示和关闭按钮不再溢出。
+- **开局三大流派**（`styles.ts` / `gamemode.ts` `offerOpeningDraft`）：处决狙击（`unique_assassinate` + 铁阔剑）、弹幕风暴（`unique_split` + 欢欣之刃）、烈焰炮台（`unique_shrapnel` + 食人魔之斧）；分别在强化草稿与商店货架中偏向对应标签。开局草稿 id 仍是独特强化 id（`unique_*`），`draftKind='opening'`。
+- **纯正面环境词条**（`run_events.ts`，10 条）：泰坦之握/狂攻/风行/血之渴望/不屈/拾金者/盛宴/命运宠儿/丰收/鹰眼；旧负面词条（玻璃大炮、兽潮、攻速惩罚等）全部移除。`tests` 断言不含减益描述。
+- **难度档位**（`difficulty.ts`）：每局开始先三选一（`draftKind='difficulty'`，不可重抽）：
+  - 普通：hp 2.6 / dmg 1.35 / 精英HP 2.2 / Boss 4.5 / 小Boss 7.8 / 精英上限 4
+  - 困难：3.6 / 1.6 / 2.5 / 4.95 / 8.4 / 4
+  - 噩梦：4.8 / 1.9 / 2.85 / 5.4 / 9.0 / 4
+  - `difficultyRamp(wave)`：普通怪倍率 W1 25% → W12 100% 线性渐进（避免高倍率前期砸死单体流派）；英雄精英/Boss 的生命保底不吃 ramp。`scaleCreep` 用 ramp 后的 hpMult/dmgMult。顶部 `OmenLabel` 前缀【难度名】，结算面板显示本局难度；难度卡文案用精确倍率（不再 `toFixed(1)` 四舍五入）。
+- **HUD/状态**：`rogue_hud.state` 增加 `difficultyName`；`RogueExtraShopTable` 增加 `owned`（`{slot,id,cost}`）与 `rogue_extra_sell` 事件；`OnExtraShopTab` 只剩 `neutral/event/custom` 展示页签（仅图鉴）；货架卡片显示流派标签与“已售出/金币不足/点击购买”。
+- **验证**：`npm run build` OK、`npm test` 26/26；实机确认难度三卡、货架 6 卡/刷新 50 金/图鉴、装备回收点击后金币 49431→51431、装备条重排、弹窗完整显示；bot 试玩镜头锁英雄居中（`PlayerResource:SetCameraTarget(0, hero)`）。
+- **平衡实测（服务器 bot，`bot.lua` 自动选流派/买最贵可买/自动回收最便宜、`bot_runner.mjs`，kite=0）**：
+  - 2.3/1.3 平铺（无 ramp）+ 弹幕风暴：打到 W21 仍满 3 命、连续买换 75 次、4 万金 → 偏易；
+  - 2.3/1.3 平铺 + 处决狙击：W3 被怪群围死、W5 结束 → 说明平铺倍率前期对单体流派过狠 → 引入 `difficultyRamp`；
+  - 2.6/1.35 平铺（无 ramp）+ 弹幕风暴：W19 开始掉命、W20 最终 Boss 阵亡 → 作为「普通」基准；加 25%→100%@W12 ramp 后前期更平滑、W12+ 压力不变。
+  - 3.4/1.55 + 25%→100%@W12 ramp 试做「普通」：bot（命运宠儿+差装备）在 W4–5 连掉两命（前期过严）→ 回退普通为 2.6/1.35，3.6/1.6 改作「困难」；最终构建 2.6/1.35 + 25%→100%@W12 弹幕 bot 清完 W1–20 进 W21（3 命全在、66 次买换、狂攻词条）——普通档对熟练玩家可通关，困难/噩梦提供更高压力。实测日志：scratch `bot_normal_final26.log`。
+- **注意**：前文 AGENTS 中「F4 原生商店 / 开局三选一独特强化 / 每波 15 秒 / 旧环境词条」等描述已过时，以本节与 `docs/rules.md` 为准。**未经用户许可不得上传工坊**；用户说在玩游戏时不要 build/attach。

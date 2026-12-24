@@ -5,7 +5,11 @@ import { fxAssassinateBeam, fireAssassinateBolt, consumeCritHit, scaleProcDamage
 import { Rng } from "./roguelike/rng";
 import { rollUpgradeOffer } from "./roguelike/draft";
 import { RunOmenDef, rollOmen } from "./roguelike/run_events";
-import { EXTRA_SHOP_ITEMS } from "./roguelike/extra_shop_data";
+import { SHOP_ITEMS } from "./roguelike/shop_catalog";
+import { ShopRollItem } from "./roguelike/shop_meta";
+import { buildShopPool, favoredShopTags, rollShopStock } from "./roguelike/shop_roll";
+import { RUN_STYLES, RunStyleDef, findRunStyleByUnique } from "./roguelike/styles";
+import { DIFFICULTIES, DifficultyDef, defaultDifficulty, difficultyRamp, findDifficulty } from "./roguelike/difficulty";
 import {
     EnemyArchetype,
     BossTier,
@@ -183,6 +187,8 @@ const BOSS_EXTRA_STACKS_FINAL = 18;
 const HERO_ELITE_TARGET_HP_MULT = 1.8;
 const HERO_BOSS_TARGET_HP_MULT = 4.0;
 const HERO_MINI_BOSS_TARGET_HP_MULT = 7.0;
+// NOTE: the active values come from DifficultyDef (difficulty.ts); these
+// constants remain the S57e sanity defaults used only if difficulty is unset.
 function heroHpBonusPct(stack: number, targetMult: number): number {
     if (targetMult <= 0) return 0;
     const cur = 0.10 * Math.pow(1.18, stack - 1);
@@ -285,6 +291,16 @@ interface PendingPopup {
     crit: boolean;
 }
 
+interface ShopStockEntry {
+    item: ShopRollItem;
+    sold: boolean;
+}
+
+/** 每波货架件数 / 手动刷新价格 / 每波手动刷新上限。 */
+const SHOP_STOCK_SIZE = 6;
+const SHOP_REFRESH_COST = 50;
+const SHOP_MAX_REFRESHES_PER_WAVE = 2;
+
 /** Boss-kill loot: one of three (draft). */
 const BOSS_REWARDS: BossRewardDef[] = [
     { id: "reward_relic_atk", name: "狂战之刃", desc: "永久：攻击力 +40。", icon: "s2r://panorama/images/items/broadsword_png.vtex" },
@@ -372,14 +388,24 @@ export class GameMode {
     private shopHintShown = false;
     /** HUD 装备库面板打开时也软暂停（客户端 rogue_shop_ui 通知）。 */
     private extraShopOpen = false;
+    /** 本波随机货架（6 件） + 已售标记。 */
+    private shopStock: ShopStockEntry[] = [];
+    /** 本波已经手动刷新过几次。 */
+    private shopRefreshesThisWave = 0;
+    /** 静态可出货池（过滤掉非正面 / 无战斗价值物品）。 */
+    private shopPool?: ShopRollItem[];
+    /** 本局开局选择的流派（纯增益身份，影响强化/货架倾向）。 */
+    private runStyle?: RunStyleDef;
+    /** 本局难度档位（普通/困难/噩梦），只缩放敌人，不给玩家负面效果。 */
+    private difficulty: DifficultyDef = defaultDifficulty();
     /** "三条命": lives left before the run really ends. */
     private lives = START_LIVES;
     /** Waiting for the 2s revive timer after a death. */
     private respawnPending = false;
     /** Boss reward drafts queued while another offer was still open. */
     private pendingBossRewards = 0;
-    /** What the currently shown offer is: opening draft / upgrade / boss reward. */
-    private draftKind: "none" | "opening" | "upgrade" | "boss" = "none";
+    /** What the currently shown offer is: difficulty / opening draft / upgrade / boss reward. */
+    private draftKind: "none" | "difficulty" | "opening" | "upgrade" | "boss" = "none";
     /** Seedable RNG for drafts & omens; its seed is logged at run start. */
     private rng: Rng = new Rng(1);
     private runSeed = 0;
@@ -448,30 +474,159 @@ export class GameMode {
         CustomGameEventManager.RegisterListener("rogue_extra_buy", (_playerId, data) => {
             this.onExtraBuy(data.id);
         });
+        CustomGameEventManager.RegisterListener("rogue_extra_sell", (_playerId, data) => {
+            this.onExtraSell(data.slot);
+        });
+        CustomGameEventManager.RegisterListener("rogue_shop_refresh", () => {
+            this.onShopRefresh();
+        });
         CustomGameEventManager.RegisterListener("rogue_shop_ui", (_playerId, data) => {
             this.extraShopOpen = !!(data && (data.open as unknown as number) > 0);
         });
     }
 
-    /** 扩展装备目录（中立 / 活动 / 自创）：HUD 面板用，静态数据只发一次。 */
+    /** 统一装备库目录 + 本波随机货架：HUD 面板用。 */
     private publishExtraShop(): void {
+        const stock: RogueShopStockItem[] = [];
+        for (const e of this.shopStock) {
+            stock.push({
+                id: e.item.id,
+                cost: e.item.cost,
+                cat: e.item.cat,
+                icon: e.item.icon,
+                tier: e.item.tier,
+                tags: e.item.tags,
+                sold: e.sold ? 1 : 0,
+            });
+        }
+        const owned = this.ownedShopItems();
         const table: RogueExtraShopTable = {
-            count: EXTRA_SHOP_ITEMS.length,
-            items: EXTRA_SHOP_ITEMS,
+            count: stock.length,
+            items: SHOP_ITEMS,
+            stock,
+            owned,
+            refreshCost: SHOP_REFRESH_COST,
+            refreshesLeft: Math.max(0, SHOP_MAX_REFRESHES_PER_WAVE - this.shopRefreshesThisWave),
         };
         CustomNetTables.SetTableValue("rogue_hud", "extrashop", table);
     }
 
-    /** HUD 扩展装备面板点击购买：校验金币 / 背包，扣原生金币并发放物品。 */
+    /** Items in slots 0..8 (with full catalog price) for the sell strip. */
+    private ownedShopItems(): RogueShopOwnedItem[] {
+        const hero = this.hero;
+        const out: RogueShopOwnedItem[] = [];
+        if (!hero || hero.IsNull()) return out;
+        const costs: Record<string, number> = {};
+        for (const it of SHOP_ITEMS) costs[it.id] = it.cost;
+        for (let slot = 0; slot < 9; slot++) {
+            const item = hero.GetItemInSlot(slot);
+            if (!item || item.IsNull()) continue;
+            const id = item.GetName();
+            out.push({ slot, id, cost: costs[id] ?? 0 });
+        }
+        return out;
+    }
+
+    /** Sell an owned item back at full price (no trap: cheap early buys can be swapped freely). */
+    private onExtraSell(rawSlot: number): void {
+        if (!this.started || this.gameOver) return;
+        const hero = this.hero;
+        if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+        const slot = Math.floor(Number(rawSlot));
+        if (!(slot >= 0 && slot <= 8)) return;
+        const item = hero.GetItemInSlot(slot);
+        if (!item || item.IsNull()) {
+            this.extraShopResult(0, "该栏位没有可回收的装备");
+            return;
+        }
+        const id = item.GetName();
+        if (id.indexOf("item_rogue_potion_") === 0) {
+            this.extraShopResult(0, "属性药水喝掉即生效，不能回收");
+            return;
+        }
+        let cost = 0;
+        let found = false;
+        for (const it of SHOP_ITEMS) {
+            if (it.id === id) { cost = it.cost; found = true; break; }
+        }
+        if (!found) {
+            this.extraShopResult(0, "这件装备不在图鉴中，无法回收");
+            return;
+        }
+        hero.RemoveItem(item);
+        hero.SetGold(hero.GetGold() + cost, false);
+        const raw = id.indexOf("item_") === 0 ? id.substring(5) : id;
+        this.publishExtraShop();
+        this.publishState();
+        this.extraShopResult(1, `已回收【${raw}】，全额返还 ${cost} 金币`);
+        print(`[roguelike] sold slot=${slot} ${id} +${cost}g`);
+    }
+
+    private getShopPool(): ShopRollItem[] {
+        if (!this.shopPool) this.shopPool = buildShopPool();
+        return this.shopPool;
+    }
+
+    /** 为 `forWave` 重roll一整排随机货架（纯正面池 + 流派/强化标签轻加权）。 */
+    private rollShopStockNow(forWave: number): void {
+        const hero = this.hero;
+        const gold = hero && !hero.IsNull() ? hero.GetGold() : 0;
+        // Wave 1 starts at 0 gold: roll the shelf against a small assumed budget
+        // so the opening shelf is never six unaffordable 700g cards.
+        const budgetGold = forWave === 1 && gold < 150 ? 150 : gold;
+        const styleTags = this.runStyle ? this.runStyle.shopTags : [];
+        const favored = favoredShopTags(styleTags, this.upgradeLevels ?? {});
+        const picked = rollShopStock(this.getShopPool(), forWave, SHOP_STOCK_SIZE, budgetGold, this.rng, favored);
+        this.shopStock = [];
+        const names: string[] = [];
+        for (const it of picked) {
+            this.shopStock.push({ item: it, sold: false });
+            const raw = it.id.indexOf("item_") === 0 ? it.id.substring(5) : it.id;
+            names.push(raw);
+        }
+        print(`[roguelike] shop stock wave=${forWave} gold=${gold} items=${names.join(",")}`);
+        this.publishExtraShop();
+    }
+
+    /** 手动刷新货架：50 金 / 次，每波最多 2 次。 */
+    private onShopRefresh(): void {
+        if (!this.started || this.gameOver) return;
+        const hero = this.hero;
+        if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+        if (this.shopRefreshesThisWave >= SHOP_MAX_REFRESHES_PER_WAVE) {
+            this.extraShopResult(0, "本波刷新次数已用完（清完下一波会免费刷新）");
+            return;
+        }
+        const gold = hero.GetGold();
+        if (gold < SHOP_REFRESH_COST) {
+            this.extraShopResult(0, `金币不足：刷新需要 ${SHOP_REFRESH_COST} 金币（当前 ${gold}）`);
+            return;
+        }
+        hero.SetGold(gold - SHOP_REFRESH_COST, false);
+        this.shopRefreshesThisWave += 1;
+        this.rollShopStockNow(this.wave);
+        this.extraShopResult(1, `货架已刷新（-${SHOP_REFRESH_COST} 金币）`);
+        this.publishState();
+    }
+
+    /** HUD 装备库货架点击购买：必须在本波未售出的 6 件里，校验金币 / 背包。 */
     private onExtraBuy(id: string): void {
         if (!this.started || this.gameOver) return;
         const hero = this.hero;
         if (!hero || hero.IsNull() || !hero.IsAlive()) return;
-        let def = undefined as (typeof EXTRA_SHOP_ITEMS)[number] | undefined;
-        for (const it of EXTRA_SHOP_ITEMS) {
-            if (it.id === id) { def = it; break; }
+        let entry: ShopStockEntry | undefined = undefined;
+        for (const e of this.shopStock) {
+            if (e.item.id === id) { entry = e; break; }
         }
-        if (!def) return;
+        if (!entry) {
+            this.extraShopResult(0, "该装备不在本波货架中");
+            return;
+        }
+        if (entry.sold) {
+            this.extraShopResult(0, "这件装备本波已售出");
+            return;
+        }
+        const def = entry.item;
 
         const gold = hero.GetGold();
         if (gold < def.cost) {
@@ -507,8 +662,10 @@ export class GameMode {
             }
         }
         hero.SetGold(gold - def.cost, false);
-        print(`[roguelike] extra shop buy ${def.id} cost=${def.cost} gold ${gold}->${hero.GetGold()}`);
+        entry.sold = true;
+        print(`[roguelike] shop buy ${def.id} cost=${def.cost} gold ${gold}->${hero.GetGold()}`);
         this.extraShopResult(1, `购买成功 · 花费 ${def.cost} 金币，剩余 ${hero.GetGold()}`);
+        this.publishExtraShop();
         this.publishState();
     }
 
@@ -531,9 +688,7 @@ export class GameMode {
 
         // Native hero XP/levels are used (kills grant Dota XP, the hero levels up
         // and every level-up gives a roguelike upgrade pick).
-        // Universal shop mode: every Dota item (incl. side shop / secret shop
-        // items) can be bought from any shop once the hero is in shop range.
-        GameRules.SetUseUniversalShopMode(true);
+        // The native Dota shop is removed: all purchases go through the HUD 装备库.
 
         GameRules.SetCustomGameTeamMaxPlayers(DotaTeam.GOODGUYS, 1);
         GameRules.SetCustomGameTeamMaxPlayers(DotaTeam.BADGUYS, 1);
@@ -589,22 +744,27 @@ export class GameMode {
             hero.AddNewModifier(hero, undefined, "modifier_rogue_base", {});
         }
 
-        this.setupNativeShop();
+        this.removeNativeShop();
         this.runSeed = Math.floor((GetSystemTimeMS() + Math.random() * 1000000) % 2000000000) + 1;
         this.rng = new Rng(this.runSeed);
         this.rerollsUsed = 0;
         this.rollRunOmen();
         this.prepareWavePlan();
         this.heroElitesPending = 0;
+        this.runStyle = undefined;
+        this.difficulty = defaultDifficulty();
+        this.shopRefreshesThisWave = 0;
+        this.shopStock = [];
+        this.rollShopStockNow(1);
 
         print(`[roguelike] run started seed=${this.runSeed}`);
         this.publishState();
         this.publishExtraShop();
-        // Freeze the first wave until the opening draft is picked (the offer
-        // itself is sent 0.5s later so the HUD has time to subscribe).
+        // Freeze the first wave until difficulty + opening style are picked
+        // (the offer itself is sent 0.5s later so the HUD has time to subscribe).
         this.openingPending = true;
         Timers.CreateTimer(0.5, () => {
-            this.offerOpeningDraft();
+            this.offerDifficultyDraft();
         });
 
         // Main loop (the callback returning TICK reschedules the timer).
@@ -808,15 +968,13 @@ export class GameMode {
     // ------------------------------------------------------------------
 
     /**
-     * Build this wave's batch plan from wave_table.ts (omen horde scaling applied)
-     * and reset the spawn cursor. Called at run start and on every wave start.
+     * Build this wave's batch plan from wave_table.ts and reset the spawn cursor.
+     * Called at run start and on every wave start.
      */
     private prepareWavePlan(): void {
         const base = waveDefFor(this.wave);
-        const horde = this.runOmen && this.runOmen.hordePct ? this.runOmen.hordePct : 0;
-        const plan = scaleWaveForOmen(base, horde);
-        this.wavePlan = plan;
-        this.waveQuota = totalCount(plan);
+        this.wavePlan = base;
+        this.waveQuota = totalCount(base);
         this.waveSpawned = 0;
         this.waveClock = 0;
         this.nextBatch = 0;
@@ -1118,7 +1276,7 @@ export class GameMode {
         // Hero elites: from wave 2 on, every wave brings oversized Dota heroes.
         // Boss waves only add one elite from wave 10 on (the boss already is a hero).
         this.heroElitesPending = this.wave >= 2
-            ? Math.min(3, isBossWave ? (this.wave >= 10 ? 1 : 0) : 1 + Math.floor((this.wave - 2) / 5))
+            ? Math.min(this.difficulty.eliteCap, isBossWave ? (this.wave >= 10 ? 1 : 0) : 1 + Math.floor((this.wave - 2) / 5))
             : 0;
         if (isBossWave) {
             this.spawnBoss(tier);
@@ -1147,7 +1305,7 @@ export class GameMode {
         unit.SetTeam(DotaTeam.BADGUYS);
         unit.SetModelScale(scale);
         const bossStack = this.wave + extraStacks;
-        const bossTargetHp = tier === "final" ? 0 : tier === "mini" ? HERO_MINI_BOSS_TARGET_HP_MULT : HERO_BOSS_TARGET_HP_MULT;
+        const bossTargetHp = tier === "final" ? 0 : tier === "mini" ? this.difficulty.miniBossHpMult : this.difficulty.bossHpMult;
         this.scaleCreep(unit, bossStack, heroHpBonusPct(bossStack, bossTargetHp));
         ExecuteOrderFromTable({
             UnitIndex: unit.entindex(),
@@ -1315,7 +1473,7 @@ export class GameMode {
         unit.SetTeam(DotaTeam.BADGUYS);
         unit.SetModelScale(def.scale);
         const eliteStack = this.wave + def.power;
-        this.scaleCreep(unit, eliteStack, heroHpBonusPct(eliteStack, HERO_ELITE_TARGET_HP_MULT));
+        this.scaleCreep(unit, eliteStack, heroHpBonusPct(eliteStack, this.difficulty.eliteHpMult));
         ExecuteOrderFromTable({
             UnitIndex: unit.entindex(),
             OrderType: UnitOrder.MOVE_TO_POSITION,
@@ -1335,9 +1493,20 @@ export class GameMode {
      *  - hpPct / dmgPct come from the wave-table batch and stack on top of the wave scaling.
      */
     private scaleCreep(unit: CDOTA_BaseNPC, stack: number, hpPct = 0, dmgPct = 0): void {
+        // Difficulty scales every enemy: regular creeps get HP + damage multipliers,
+        // heroes (elites / bosses) already got an absolute HP target from the caller
+        // and receive the damage multiplier here.
+        const diff = this.difficulty;
+        // Ramp the regular-creep multipliers in over waves 1..12 so early waves
+        // stay fair for single-target builds; wave 12+ applies the full tier.
+        const ramp = difficultyRamp(this.wave);
+        const hpMult = 1 + (diff.hpMult - 1) * ramp;
+        const dmgMult = 1 + (diff.dmgMult - 1) * ramp;
+        const finalHpPct = unit.IsHero() ? hpPct : hpPct + (hpMult - 1) * 100;
+        const finalDmgPct = dmgPct + (dmgMult - 1) * 100;
         const kv: { hpPct?: number; dmgPct?: number } = {};
-        if (hpPct !== 0) kv.hpPct = hpPct;
-        if (dmgPct !== 0) kv.dmgPct = dmgPct;
+        if (finalHpPct !== 0) kv.hpPct = finalHpPct;
+        if (finalDmgPct !== 0) kv.dmgPct = finalDmgPct;
         const mod = unit.AddNewModifier(undefined, undefined, "modifier_rogue_creep", kv);
         if (mod !== undefined) mod.SetStackCount(stack);
         if (unit.IsHero()) unit.CalculateStatBonus(true);
@@ -1448,7 +1617,9 @@ export class GameMode {
         const hero = this.hero;
         if (!hero) return;
 
-        const killed = EntIndexToHScript(event.entindex_killed) as CDOTA_BaseNPC | undefined;
+        const killed = type(event.entindex_killed) === "number"
+            ? EntIndexToHScript(event.entindex_killed) as CDOTA_BaseNPC | undefined
+            : undefined;
         if (!killed) return;
 
         let idx = -1;
@@ -1518,12 +1689,15 @@ export class GameMode {
         const hero = this.hero;
         if (!hero || hero.IsNull() || !hero.IsAlive()) return;
         if (event.entindex_attacker !== hero.entindex()) return;
-        const victim = EntIndexToHScript(event.entindex_killed) as CDOTA_BaseNPC | undefined;
+        const victim = type(event.entindex_killed) === "number"
+            ? EntIndexToHScript(event.entindex_killed) as CDOTA_BaseNPC | undefined
+            : undefined;
         if (!victim || victim.IsNull()) return;
         if (event.damage > 0 && victim.GetTeamNumber() !== hero.GetTeamNumber()) {
             this.queuePopup(victim, event.damage, consumeCritHit(victim));
         }
         if ((this.upgradeLevels["assassinate_aoe"] ?? 0) <= 0) return;
+        if (type(event.entindex_inflictor) !== "number") return;
         const inflictor = EntIndexToHScript(event.entindex_inflictor);
         if (!inflictor) return;
         const abil = inflictor as unknown as { GetAbilityName?: () => string };
@@ -1622,13 +1796,17 @@ export class GameMode {
      */
     private onWaveCleared(): void {
         const hero = this.hero;
+        // Every cleared wave refreshes the 6-slot shop shelf for free.
+        this.shopRefreshesThisWave = 0;
+        this.rollShopStockNow(this.wave + 1);
+
         if (hero && hero.IsAlive()) {
             // Baseline sustain: recover 20% max HP after clearing a wave, so
             // chip damage from hazard / one bad fight does not snowball a run
             // into a death-spiral before the next wave even starts.
             hero.Heal(hero.GetMaxHealth() * 0.20, undefined);
             // First time the player can afford a 700g item and still owns
-            // nothing, point them at the extra shop (which now pauses the game).
+            // nothing, point them at the 装备库 shelf (which pauses the game).
             if (!this.shopHintShown && hero.GetGold() >= 700) {
                 let hasItem = false;
                 for (let slot = 0; slot < 9; slot++) {
@@ -1637,7 +1815,7 @@ export class GameMode {
                 }
                 if (!hasItem) {
                     this.shopHintShown = true;
-                    this.toast("金币够了：点击左上角「装备库」可暂停挑装备");
+                    this.toast("金币够了：点击左上角「装备库」可暂停挑装备（每波免费刷新 6 件）");
                 }
             }
         }
@@ -1665,23 +1843,53 @@ export class GameMode {
         }
     }
 
-    /** Opening draft: the three unique upgrades (one pick). */
-    private offerOpeningDraft(): void {
-        const ids = ["unique_shrapnel", "unique_assassinate", "unique_split"];
+    /** First draft of every run: pick a difficulty tier (freeze wave until picked). */
+    private offerDifficultyDraft(): void {
+        const ids: string[] = [];
         const options: RogueOfferOption[] = [];
-        for (const id of ids) {
-            const def = findUpgrade(id);
+        for (const d of DIFFICULTIES) {
+            ids.push("difficulty_" + d.id);
+            const hpDisp = Math.round(d.hpMult * 100) / 100;
+            const dmgDisp = Math.round(d.dmgMult * 100) / 100;
+            options.push({
+                id: "difficulty_" + d.id,
+                name: d.name,
+                desc: d.desc + " 敌人生命 ×" + hpDisp + " · 伤害 ×" + dmgDisp + " · 英雄精英上限 " + d.eliteCap,
+                level: 0,
+                maxLevel: 1,
+                rarity: d.id === "nightmare" ? 2 : d.id === "hard" ? 1 : 0,
+                evolves: false,
+                icon: d.icon,
+                tags: ["难度", d.tagline],
+            });
+        }
+        this.openingPending = true;
+        this.draftKind = "difficulty";
+        this.offeredIds = ids;
+        this.offering = true;
+        this.offerOptions = options;
+        this.sendOffer();
+        this.publishState();
+    }
+
+    /** Opening draft: pick a 流派 (combat style) + its unique upgrade + starter item. */
+    private offerOpeningDraft(): void {
+        const ids: string[] = [];
+        const options: RogueOfferOption[] = [];
+        for (const style of RUN_STYLES) {
+            const def = findUpgrade(style.uniqueUpgrade);
             if (!def) continue;
+            ids.push(def.id);
             options.push({
                 id: def.id,
-                name: def.name,
-                desc: upgradeDesc(def.id, 1),
+                name: style.name + " · " + def.name,
+                desc: style.tagline + " 开局赠送【" + style.startingItemName + "】。独特强化：" + upgradeDesc(def.id, 1),
                 level: 0,
                 maxLevel: def.maxLevel,
                 rarity: def.rarity,
                 evolves: false,
                 icon: def.icon,
-                tags: def.tags,
+                tags: ["流派", ...style.shopTags, ...def.tags],
             });
         }
         if (options.length === 0) return;
@@ -1728,7 +1936,7 @@ export class GameMode {
         if (!hero || !hero.IsAlive()) return;
 
         // Pure weighted draft (rarity is a real weight: 5 / 3 / 2).
-        const picked = rollUpgradeOffer(this.upgradeLevels, 3, this.rng);
+        const picked = rollUpgradeOffer(this.upgradeLevels, 3, this.rng, this.runStyle ? this.runStyle.upgradeTags : []);
         if (picked.length === 0) {
             this.offering = false;
             this.offeredIds = [];
@@ -1774,6 +1982,22 @@ export class GameMode {
         }
         if (!offered) return;
 
+        if (this.draftKind === "difficulty") {
+            const diff = findDifficulty(id.substring("difficulty_".length));
+            if (!diff) return;
+            this.difficulty = diff;
+            this.offering = false;
+            this.offeredIds = [];
+            this.offerOptions = [];
+            this.draftKind = "none";
+            print(`[roguelike] difficulty=${diff.id}`);
+            this.toast(`本局难度：${diff.name}`);
+            this.publishState();
+            // Next step: pick one of the three opening styles.
+            this.offerOpeningDraft();
+            return;
+        }
+
         if (this.draftKind === "boss") {
             this.applyBossReward(id);
             this.finishOffer();
@@ -1790,11 +2014,45 @@ export class GameMode {
         this.upgradeLevels[id] = next;
         this.applyUpgrade(def, next);
         if (this.hero) EmitSoundOn("Hero_Sniper.TakeAim.Cast", this.hero);
-        if (this.draftKind === "opening") this.openingPending = false;
+        if (this.draftKind === "opening") {
+            this.openingPending = false;
+            const style = findRunStyleByUnique(id);
+            if (style) {
+                this.runStyle = style;
+                const given = this.grantStartingItem(style.startingItem);
+                // Initial shelf reflects the chosen style (free, no refresh used).
+                this.shopRefreshesThisWave = 0;
+                this.rollShopStockNow(this.wave);
+                this.toast(`流派【${style.name}】：赠送【${style.startingItemName}】${given ? "" : "（背包已满）"} · 货架偏向${style.shopTags.join("/")}`);
+                print(`[roguelike] style=${style.id} item=${style.startingItem} given=${given}`);
+            }
+        }
 
         print(`[roguelike] picked ${id} -> Lv${next}`);
         if (next >= def.maxLevel) this.toast(`进化：${def.name} 已达 Lv${def.maxLevel}！`);
         this.finishOffer();
+    }
+
+    /** 开局流派赠送一件纯正面初始装备（直接进 0..8 物品栏，不进隐藏槽）。 */
+    private grantStartingItem(itemId: string): boolean {
+        const hero = this.hero;
+        if (!hero || hero.IsNull()) return false;
+        let freeSlot = -1;
+        for (let i = 0; i < 9; i++) {
+            if (!hero.GetItemInSlot(i)) { freeSlot = i; break; }
+        }
+        if (freeSlot < 0) return false;
+        const item = CreateItem(itemId, undefined, hero);
+        if (!item || item.IsNull()) return false;
+        hero.AddItem(item);
+        if (!item.IsNull()) {
+            const landed = item.GetItemSlot() as unknown as number;
+            if (landed > 8) {
+                hero.RemoveItem(item);
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Close the current draft, tell the HUD, then show the next queued one. */
@@ -2070,6 +2328,10 @@ export class GameMode {
         this.autoLearnToast = false;
         this.shopHintShown = false;
         this.extraShopOpen = false;
+        this.runStyle = undefined;
+        this.difficulty = defaultDifficulty();
+        this.shopStock = [];
+        this.shopRefreshesThisWave = 0;
 
         const oldHero = this.hero;
         if (oldHero && !oldHero.IsNull()) {
@@ -2092,29 +2354,28 @@ export class GameMode {
             this.resetHeroAbilities(hero);
         }
 
-        this.setupNativeShop();
+        this.removeNativeShop();
         this.rollRunOmen();
         this.prepareWavePlan();
-        this.offerOpeningDraft();
+        this.rollShopStockNow(1);
+        this.openingPending = true;
+        this.offerDifficultyDraft();
         print(`[roguelike] run restarted seed=${this.runSeed}`);
         this.publishState();
     }
 
     /**
-     * Native Dota shop support. The ent_dota_shop itself lives in the map
-     * (rogue_arena.vmap: home shop, team 2, shopkeeper model). The flat template
-     * map has no shop trigger, so spawn one huge home-shop trigger around the
-     * arena: it makes hero "in range of shop", so native purchases (F4 opens the
-     * shop, right-click an item buys it with native gold) go straight to the
-     * inventory. Re-spawn on every run start so triggers don't pile up.
+     * The native Dota shop is gone: every purchase is handled by the HUD 装备库
+     * (which now also sells the full basic item catalog). Remove the map shopkeeper
+     * and any shop trigger so F4 cannot open/use a second, conflicting shop.
      */
-    private setupNativeShop(): void {
+    private removeNativeShop(): void {
         for (const trigger of Entities.FindAllByClassname("trigger_shop")) {
             trigger.RemoveSelf();
         }
-        SpawnDOTAShopTriggerRadiusApproximate(Vector(0, 0, 0), 12000);
-        const shops = Entities.FindAllByClassname("ent_dota_shop");
-        print(`[roguelike] native shop setup: shops=${shops.length}`);
+        for (const shop of Entities.FindAllByClassname("ent_dota_shop")) {
+            shop.RemoveSelf();
+        }
     }
 
     /**
@@ -2266,6 +2527,7 @@ export class GameMode {
             gold: heroRef ? heroRef.GetGold() : 0,
             omenName: this.runOmen ? this.runOmen.name : "",
             omenDesc: this.runOmen ? this.runOmen.desc : "",
+            difficultyName: this.difficulty.name,
         };
         CustomNetTables.SetTableValue("rogue_hud", "state", state);
     }

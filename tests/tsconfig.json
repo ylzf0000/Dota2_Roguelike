@@ -16,6 +16,13 @@
     "../src/vscripts/roguelike/rng.ts",
     "../src/vscripts/roguelike/run_events.ts",
     "../src/vscripts/roguelike/attack_context.ts",
-    "../src/vscripts/roguelike/wave_table.ts"
+    "../src/vscripts/roguelike/wave_table.ts",
+    "../src/vscripts/roguelike/basic_shop_data.ts",
+    "../src/vscripts/roguelike/extra_shop_data.ts",
+    "../src/vscripts/roguelike/shop_catalog.ts",
+    "../src/vscripts/roguelike/shop_meta.ts",
+    "../src/vscripts/roguelike/shop_roll.ts",
+    "../src/vscripts/roguelike/styles.ts",
+    "../src/vscripts/roguelike/difficulty.ts"
   ]
 }

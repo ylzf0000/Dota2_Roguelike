@@ -26,11 +26,12 @@
 - 每清完一波给 1 次三选一；同时只显示一张草稿，其余按 `pendingOffers` / `pendingBossRewards` 排队。**选卡期间软暂停**：onTick 冻结计时/刷怪/落雷/Boss 技能，并每 0.2s 对存活的敌人 `SetForceAttackTarget(undefined)` + STOP；选完自动恢复。开局草稿同样暂停（选完第 1 波才开始）。打开左上角「装备库」面板也会同样软暂停。
 - 清完一波恢复 **20% 最大生命**（基础续航；`omen_feast` 的每波回血额外叠加）。
 - 若还有未花掉的技能点，经过 6 秒宽限后**自动学技能**：按 散弹×4 → 瞄准 → 暗杀 → 瞄准 → 爆头 … 的顺序（玩家可自己先点；首次自动学习会弹横幅提示）。
-- 开局：固定从 3 个「独特」强化（散弹 / 暗杀 / 分裂箭）里选 1。（不能重抽。）
+- 开局：先选**本局难度**（普通 / 困难 / 噩梦），再选**开局流派**（处决狙击 / 弹幕风暴 / 烈焰炮台）。流派自带对应独特强化（暗杀 / 分裂箭 / 榴霰弹）与一件纯正面初始装备，并让后续强化草稿与随机货架略微偏向该流派标签。难度与流派草稿都不能重抽。
+- 难度与流派选完才开始第 1 波（选卡/浏览装备库期间软暂停）。
 - 普通池：所有未满级的强化（21 个 = 17 普通 + 3 独特 + 范围处决）。**品质现在真的参与权重**：
   - 普通 = 5，稀有 = 3，史诗 = 2（`RARITY_WEIGHTS`）；`unique` 标记的强化进普通池后权重 ×0.6。
   - `rarity` 同时决定卡框颜色（0 普通银、1 稀有蓝、2 史诗紫）。
-- 重抽：每局默认 1 次免费，**命运宠儿** 词条再 +1；之后每次 100 金。只能重抽 `upgrade` 或 `boss` 草稿；开局限定不能重抽。重抽不换 `draftKind`，也不会动 `upgradeLevels`。
+- 重抽：每局默认 1 次免费，**命运宠儿** 词条再 +1；之后每次 100 金。只能重抽 `upgrade` 或 `boss` 草稿；难度/流派草稿不能重抽。重抽不换 `draftKind`，也不会动 `upgradeLevels`。
 - 高稀有度不一定更好；只是更稀有。
 
 ## 新强化（Session 50）
@@ -43,23 +44,45 @@
 | `proc_mastery` | 触发专精 | 触发类 | 触发类伤害 +20%/级（最高 +100%）。 |
 | `crit_convert` | 暴击转化 | 转化 | 每 1% 暴击率，额外 +1% 暴击伤害/级（Lv5 → 每 1% 暴击率 +2%）；由「致命」提供暴击率。 |
 
-## 每局环境词条（`run_events.ts`，10 条，等权 + 权重）
+## 每局环境词条（`run_events.ts`，10 条，全部纯正面）
+
+> 设计规则：所有词条只给增益，不附带任何负面效果/额外惩罚（用户明确要求）。
 
 | id | 名称 | 效果 |
 |---|---|---|
-| omen_titan | 泰坦之握 | 攻击力 +25，攻击速度 -15 |
-| omen_glass | 玻璃大炮 | 造成伤害 +30%，承受伤害 +20% |
+| omen_titan | 泰坦之握 | 攻击力 +25，护甲 +4 |
+| omen_frenzy | 狂攻 | 造成伤害 +30%，攻击距离 +80 |
 | omen_wind | 风行 | 攻击速度 +20，移动速度 +40 |
-| omen_vampire | 血之渴望 | 攻击吸血 +8%，护甲 -4 |
+| omen_vampire | 血之渴望 | 攻击吸血 +8%，生命回复 +4/秒 |
 | omen_unyielding | 不屈 | 生命回复 +8/秒，护甲 +5 |
 | omen_greed | 拾金者 | 每次击杀 +3 金币，击杀 Boss 额外 +50 金币 |
 | omen_feast | 盛宴 | 每清完一波回复 12% 最大生命 |
 | omen_destiny | 命运宠儿 | 本局额外 +1 次免费重抽 |
-| omen_horde | 兽潮 | 每波敌人数量 +20% |
-| omen_eagle | 鹰眼 | 攻击距离 +120，攻击速度 -10 |
+| omen_harvest | 丰收 | 每次击杀额外 +2 金币，每清完一波回复 5% 最大生命 |
+| omen_eagle | 鹰眼 | 攻击距离 +120，攻击速度 +10 |
 
-- 每局开局（StartGame / OnRestart）用同一 `Rng` 权重随机抽 1 条，写进顶部 OmenLabel 和结算面板。
-- 属性类由 `modifier_rogue_omen`（params）提供；规则类由 GameMode 读 `runOmen`（killGold/bossKillGold/waveHealPct/extraReroll/hordePct）。
+- 每局开局（StartGame / OnRestart）用同一 `Rng` 权重随机抽 1 条，写进顶部 OmenLabel（前缀【难度名】）和结算面板。
+- 属性类由 `modifier_rogue_omen`（params）提供；规则类由 GameMode 读 `runOmen`（killGold/bossKillGold/waveHealPct/extraReroll）。
+
+## 商店 2.0：随机货架 + 全量图鉴（Session 58）
+
+- **每波 6 件随机货架**（`SHOP_STOCK_SIZE=6`，`shop_roll.ts`）：只从「纯正面」池抽；品阶 T1–T4 按波次开放（W1–2 仅 T1；W3–5 T1/T2；W6–9 引入 T3；W10–13 引入 T4；W14+ 以 T2–T4 为主）。开局流派与已选强化会给对应标签加权（每命中 +25%，单件最多 +75%）；金币不足时至少保证 2 件买得起。
+- **刷新**：每波最多 2 次，每次 50 金（花原生金币）；新一波自动换新货架。
+- **只读全量图鉴**：图鉴页签列出全部 347 件（基础/中立/活动/自创），不售卖、不随波次变化；装备差异只靠机制/触发条件/槽位/金币/货架机会成本，**没有任何负面词条**。
+- **购买**：HUD 卡片左键购买，价格从原生金币扣，进 0..8 物品槽；金币不足/背包已满会拒绝并在面板内提示。
+- **回收**：装备库顶部「已装备」条可点击回收，按目录价**全额返还**金币并移除该装备（消耗品/属性药水不可回收）。
+
+## 难度档位（Session 58，`difficulty.ts`）
+
+| id | 名称 | 敌人生命 × | 敌人伤害 × | 英雄精英生命 × | 普通 Boss × | 小 Boss × | 英雄精英上限 |
+|---|---|---|---|---|---|---|---|
+| normal | 普通 | 2.6 | 1.35 | 2.2 | 4.5 | 7.8 | 4 |
+| hard | 困难 | 3.6 | 1.6 | 2.5 | 4.95 | 8.4 | 4 |
+| nightmare | 噩梦 | 4.8 | 1.9 | 2.85 | 5.4 | 9.0 | 4 |
+
+- 每局开始时先三选一（不能重抽，不消耗金币）；`scaleCreep` 对普通怪把生命/伤害乘数作为额外百分比叠加；英雄精英/Boss 使用档位中的绝对生命保底倍数（见波次一节）。
+- **难度渐进（`difficultyRamp`）**：普通怪的生命/伤害乘数按波次线性生效——第 1 波 25%、第 12 波起 100%（避免高倍率前期砸死单体流派）。卡面上的倍率是第 12 波后的满额倍率；英雄精英/Boss 的生命保底不受 ramp 影响。
+- 顶部词条栏带【普通/困难/噩梦】前缀；结算面板显示本局难度。
 
 ## 波次、Boss 与敌人原型（Session 57，`wave_table.ts`）
 
@@ -96,11 +119,11 @@
 - 伤害飘字：`entity_hurt` 里 attacker=hero 的伤害按 tick 合并（同目标加和），发 `rogue_popup`（世界坐标/数值/是否暴击），HUD 用 `Game.WorldToScreenX/Y` 定位，0.55s 后删除。暴击来自 `modifier_rogue_crit` 记录的 `lastCritTarget`。最多 48 条/tick。
 - 暴击：`Hero_Sniper.HeadShot` 音效（split 上下文不重新掷骰/不播放）。选卡：`Hero_Sniper.TakeAim.Cast`。Boss 死亡：ScreenShake。
 - 规则按钮 = 本文件的精简版；图鉴按钮 = server 的 `buildCodex()` 全量 21 条。
-- 结算面板：除存活/波次/击杀/等级外，显示本局构筑每一行（含任务进度）与本局词条。
+- 结算面板：除存活/波次/击杀/等级外，显示本局难度、本局构筑每一行（含任务进度）与本局词条。
 
 ## 工程约定
 
 - 数值只写在 `upgrade_values.ts` 的 `upgradeNumbers(id,lvl)`，文案模板里只允许 `{placeholder}`。`tests/upgrades.test.cjs` 会断言「模板内没有硬编码数字 / 没有没被替换的 {占位} / 效果字符串非空」。
-- 纯逻辑（draft / rng / run_events / attack_context / upgrade_values / wave_table）不引用 Dota 全局；`npm test` 用 tsc 编到 `tests/.build` 后 Node 跑。
+- 纯逻辑（draft / rng / run_events / attack_context / upgrade_values / wave_table / difficulty / shop_roll / shop_meta）不引用 Dota 全局；`npm test` 用 tsc 编到 `tests/.build` 后 Node 跑。
 - 选择/抽取的随机数走 `GameMode.rng`（Lehmer），seed 在 `[roguelike] run started seed=...` / `run restarted seed=...` 打印，方便复现。
 - 新文件：`roguelike/{upgrade_values,draft,rng,run_events,attack_context}.ts`；`tests/*`；`docs/rules.md`。

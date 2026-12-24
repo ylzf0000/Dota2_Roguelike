@@ -2,6 +2,9 @@
  * Per-run environment omens ("本局词条"): one rolled at the start of every run.
  * Pure data + helpers (unit-tested).  Numeric fields are read both by
  * modifier_rogue_omen and by GameMode's wave/kill rules.
+ *
+ * DESIGN RULE: every omen is a PURE BOON. No negative stat lines, no
+ * "gain X but take more damage / lose Y", and no extra-enemy penalty.
  */
 import { RandomSource } from "./draft";
 
@@ -10,7 +13,7 @@ export interface RunOmenDef {
     name: string;
     desc: string;
     weight: number;
-    // --- modifier_rogue_omen params ---
+    // --- modifier_rogue_omen params (all additive bonuses) ---
     attackSpeed?: number;
     moveSpeed?: number;
     attackRange?: number;
@@ -18,32 +21,30 @@ export interface RunOmenDef {
     regen?: number;
     attackDamage?: number;
     damageOutPct?: number;
-    incomingPct?: number;
     lifestealPct?: number;
     // --- GameMode rules ---
     killGold?: number;
     bossKillGold?: number;
     waveHealPct?: number;
     extraReroll?: number;
-    hordePct?: number;
 }
 
 export const RUN_OMENS: RunOmenDef[] = [
     {
         id: "omen_titan",
         name: "泰坦之握",
-        desc: "攻击力 +25，攻击速度 -15。",
+        desc: "攻击力 +25，护甲 +4。",
         weight: 10,
         attackDamage: 25,
-        attackSpeed: -15,
+        armor: 4,
     },
     {
-        id: "omen_glass",
-        name: "玻璃大炮",
-        desc: "造成伤害 +30%，承受伤害 +20%。",
+        id: "omen_frenzy",
+        name: "狂攻",
+        desc: "造成伤害 +30%，攻击距离 +80。",
         weight: 8,
         damageOutPct: 30,
-        incomingPct: 20,
+        attackRange: 80,
     },
     {
         id: "omen_wind",
@@ -56,10 +57,10 @@ export const RUN_OMENS: RunOmenDef[] = [
     {
         id: "omen_vampire",
         name: "血之渴望",
-        desc: "攻击吸血 +8%，护甲 -4。",
+        desc: "攻击吸血 +8%，生命回复 +4/秒。",
         weight: 8,
         lifestealPct: 8,
-        armor: -4,
+        regen: 4,
     },
     {
         id: "omen_unyielding",
@@ -92,19 +93,20 @@ export const RUN_OMENS: RunOmenDef[] = [
         extraReroll: 1,
     },
     {
-        id: "omen_horde",
-        name: "兽潮",
-        desc: "每波敌人数量 +20%。",
+        id: "omen_harvest",
+        name: "丰收",
+        desc: "每次击杀额外 +2 金币，每清完一波回复 5% 最大生命。",
         weight: 8,
-        hordePct: 20,
+        killGold: 2,
+        waveHealPct: 5,
     },
     {
         id: "omen_eagle",
         name: "鹰眼",
-        desc: "攻击距离 +120，攻击速度 -10。",
+        desc: "攻击距离 +120，攻击速度 +10。",
         weight: 10,
         attackRange: 120,
-        attackSpeed: -10,
+        attackSpeed: 10,
     },
 ];
 
