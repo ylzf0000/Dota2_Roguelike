@@ -54,24 +54,4 @@
 			}
 		}
 	}
-
-	// Phantom Assassin override: Manifold Paradox (Arcana).
-	// Arcana uses a separate body model (pa_arcana.vmdl) plus the paired
-	// weapons model attached by ItemDef 7247. Overriding "Model" swaps the
-	// body directly; ItemDef 7247 adds the dual blades on the weapon bone.
-	"npc_dota_hero_phantom_assassin"
-	{
-		"override_hero"		"npc_dota_hero_phantom_assassin"
-		"Model"		"models/heroes/phantom_assassin/pa_arcana.vmdl"
-		"Creature"
-		{
-			"AttachWearables"
-			{
-				"0"
-				{
-					"ItemDef"		"7247"
-				}
-			}
-		}
-	}
 }

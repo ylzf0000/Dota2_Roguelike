@@ -36,6 +36,30 @@ declare global {
 // Sniper key; its cosmetics are attached in game/scripts/npc/npc_heroes_custom.txt
 // (custom games can only override existing heroes, not add new hero keys).
 const HERO_NAME = "npc_dota_hero_sniper";
+// ---------------------------------------------------------------------------
+// Phantom Assassin "Manifold Paradox" (Arcana) custom look.
+// Draft-created PA ignores npc_heroes_custom.txt overrides, so the Arcana
+// body is applied at runtime. The Arcana body model has no blades, crown or
+// cape, so rigid prop_dynamic pieces (Kez daggers on the hands, Gothic
+// Whisper helm/shoulder/cape authored in hero bind space on the root) are
+// attached on top. All pieces follow the hero entity through movement,
+// attacks and native RespawnHero.
+// ---------------------------------------------------------------------------
+const PA_ARCANA_MODEL = "models/heroes/phantom_assassin/pa_arcana.vmdl";
+const PA_ARCANA_IDLE_SEQ = "arcana_idle";
+interface PaLookPiece {
+    model: string;
+    attach: string;
+    yaw: number;
+    scale: number;
+}
+const PA_LOOK_PIECES: PaLookPiece[] = [
+    { model: "models/heroes/kez/kez_dagger.vmdl", attach: "attach_attack1", yaw: 65, scale: 1.6 },
+    { model: "models/heroes/kez/kez_dagger.vmdl", attach: "attach_attack2", yaw: -65, scale: 1.6 },
+    { model: "models/items/phantom_assassin/ti9_cache_pa_gothic_hunter_head/ti9_cache_pa_gothic_hunter_head.vmdl", attach: "", yaw: 0, scale: 1 },
+    { model: "models/items/phantom_assassin/ti9_cache_pa_gothic_hunter_shoulder/ti9_cache_pa_gothic_hunter_shoulder.vmdl", attach: "", yaw: 0, scale: 1 },
+    { model: "models/items/phantom_assassin/ti9_cache_pa_gothic_hunter_back/ti9_cache_pa_gothic_hunter_back.vmdl", attach: "", yaw: 0, scale: 1 },
+];
 const PLAYER_ID: PlayerID = 0;
 const TICK = 0.25;
 /** Every 5th wave is a hero boss wave (the wave table decides the boss tier). */
@@ -346,6 +370,8 @@ const RELIC_EFFECTS: Record<string, string> = {
 @reloadable
 export class GameMode {
     private hero?: CDOTA_BaseNPC_Hero;
+    /** Rigid visual pieces attached for the PA Arcana look (daggers, helm, shoulder, cape). */
+    private paLookProps: CBaseEntity[] = [];
     private center = Vector(0, 0, 0);
     private enemies: EnemyInfo[] = [];
     private wave = 1;
@@ -447,11 +473,13 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_phantom_strike.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_blur.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_coup_de_grace.vpcf", context);
-        // PA Arcana custom model (Manifold Paradox). Hero KV overrides the
-        // model name, but the client can only render it when registered in
-        // the precache manifest (use PrecacheModel for standalone models).
-        PrecacheModel("models/heroes/phantom_assassin/pa_arcana.vmdl", context);
+        // PA Arcana custom look (applied at runtime in applyPaArcanaLook):
+        // Arcana body + rigid blades/armour props attached to the hero.
+        PrecacheModel(PA_ARCANA_MODEL, context);
         PrecacheModel("models/heroes/phantom_assassin/pa_arcana_weapons.vmdl", context);
+        for (const piece of PA_LOOK_PIECES) {
+            PrecacheModel(piece.model, context);
+        }
         // 被动暗杀只用 CP1 的 impact_sparks / impact_blood；原来的 line/glow/
         // startpoint/rings 需要 CP3/CP9（从没设置过）会塌成亮光点，已删。
         for (const h of HEROES) {
@@ -2078,6 +2106,47 @@ export class GameMode {
         this.publishState();
     }
 
+    private clearPaLookProps(): void {
+        for (const p of this.paLookProps) {
+            if (p && !p.IsNull()) p.RemoveSelf();
+        }
+        this.paLookProps = [];
+    }
+
+    /**
+     * Applies the PA Arcana look: Arcana body model + activity modifier (so
+     * the engine picks Arcana animation sets) and rigid prop attachments for
+     * the twin blades, Gothic Whisper helm/shoulder/cape. Native
+     * RespawnHero keeps the original model and props, so reviveHero only
+     * calls this again to rebuild props and reset the idle pose.
+     */
+    private applyPaArcanaLook(hero: CDOTA_BaseNPC_Hero, resetPose: boolean): void {
+        if (!hero || hero.IsNull()) return;
+        if (hero.GetModelName() !== PA_ARCANA_MODEL) {
+            hero.SetOriginalModel(PA_ARCANA_MODEL);
+            hero.SetModel(PA_ARCANA_MODEL);
+            hero.AddActivityModifier("arcana");
+        }
+        if (resetPose) hero.SetSequence(PA_ARCANA_IDLE_SEQ);
+        this.clearPaLookProps();
+        for (const piece of PA_LOOK_PIECES) {
+            const p = SpawnEntityFromTableSynchronous("prop_dynamic", {
+                model: piece.model,
+                origin: hero.GetAbsOrigin(),
+            });
+            if (!p) continue;
+            p.SetParent(hero, piece.attach);
+            p.SetLocalOrigin(Vector(0, 0, 0));
+            p.SetLocalAngles(0, piece.yaw, 0);
+            if (piece.scale !== 1) {
+                // Runtime prop_dynamic entities expose SetModelScale in Lua even
+                // though CBaseEntity's generated typings do not list it.
+                (p as unknown as { SetModelScale(s: number): void }).SetModelScale(piece.scale);
+            }
+            this.paLookProps.push(p);
+        }
+    }
+
     /** Swap the native hero during the hero draft (keeps position/gold/camera). */
     private switchHeroForDraft(def: HeroDef): void {
         const oldHero = this.hero;
@@ -2096,6 +2165,11 @@ export class GameMode {
         hero.SetHealth(hero.GetMaxHealth());
         hero.SetGold(0, false);
         this.resetHeroAbilities(hero);
+        if (def.heroName === "npc_dota_hero_phantom_assassin") {
+            this.applyPaArcanaLook(hero, true);
+        } else {
+            this.clearPaLookProps();
+        }
         this.publishState();
         print(`[roguelike] hero switched to ${def.id} (${def.heroName})`);
     }
@@ -2529,6 +2603,7 @@ export class GameMode {
         hero.RespawnHero(false, false);
         FindClearSpaceForUnit(hero, this.center, true);
         this.reapplyPermanentModifiers(hero);
+        if (this.heroId === "phantom_assassin") this.applyPaArcanaLook(hero, true);
         hero.SetHealth(hero.GetMaxHealth());
         hero.SetMana(hero.GetMaxMana());
 
@@ -2608,6 +2683,7 @@ export class GameMode {
         this.relicStacks = {};
         this.dashReadyAt = 0;
 
+        this.clearPaLookProps();
         const oldHero = this.hero;
         if (oldHero && !oldHero.IsNull()) {
             this.removeAllItems(oldHero);
