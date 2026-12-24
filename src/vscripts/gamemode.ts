@@ -39,17 +39,13 @@ const HERO_NAME = "npc_dota_hero_sniper";
 // ---------------------------------------------------------------------------
 // Phantom Assassin "Manifold Paradox" (Arcana) custom look.
 // Draft-created PA ignores npc_heroes_custom.txt overrides, so the Arcana
-// body is applied at runtime. The official look is assembled from the same
-// pieces the engine equips for item 7247: the Arcana body (pa_arcana.vmdl),
-// Arcana body (pa_arcana.vmdl) already ships the animated twin crescent
-// blades on weapon0_0 / weapon_L, so no extra weapon props are spawned
-// (spawning pa_arcana_weapons.vmdl on the attack attachments only produced
-// duplicate blades). The remaining stock costume pieces are the crown, spiked
-// pauldrons and split ghost cloak (phantom_assassin_*.vmdl). They are
-// authored in hero bind space; rigidly parenting them to the hero root made
-// them float during attack/death animations, so they are glued to skeleton
-// attachments with an inverse rest transform (crown -> head bone,
-// shoulder/cape -> spine1).
+// body is applied at runtime. The official body model pa_arcana.vmdl already
+// ships the complete Arcana outfit — crown/headdress, spiked pauldrons,
+// ghost cloak and the animated twin crescent blades on weapon0_0 / weapon_L.
+// Do NOT spawn any extra costume or weapon prop_dynamic pieces on top
+// (stock phantom_assassin_{helmet,shoulders,cape}.vmdl / pa_arcana_weapons.vmdl
+// duplicated the outfit with giant misaligned shells; the clean body alone
+// matches the official Arcana silhouette).
 // ---------------------------------------------------------------------------
 const PA_ARCANA_MODEL = "models/heroes/phantom_assassin/pa_arcana.vmdl";
 const PA_ARCANA_IDLE_SEQ = "arcana_idle";
@@ -66,60 +62,6 @@ const PA_ARCANA_OFFICIAL_BLADE_L = "particles/pa_arcana_official/pa_arcana_blade
 const PA_ARCANA_OFFICIAL_BLADE_R = "particles/pa_arcana_official/pa_arcana_blade_ambient_b.vpcf";
 /** Official Manifold Paradox whole-body ambient: hand/leg fire ribbons + body embers (CP0..3 follow limbs). */
 const PA_ARCANA_OFFICIAL_AMBIENT = "particles/pa_arcana_official/pa_arcana_elder_ambient.vpcf";
-const PA_BASE_MODEL_DIR = "models/heroes/phantom_assassin/";
-interface PaLookPiece {
-    model: string;
-    attach: string;
-    /** True = bind-space piece glued to a skeleton attachment with an inverse rest transform. */
-    glued?: boolean;
-}
-const PA_LOOK_PIECES: PaLookPiece[] = [
-    { model: PA_BASE_MODEL_DIR + "phantom_assassin_helmet.vmdl", attach: "attach_eye_l", glued: true },
-    { model: PA_BASE_MODEL_DIR + "phantom_assassin_shoulders.vmdl", attach: "attach_hitloc", glued: true },
-    { model: PA_BASE_MODEL_DIR + "phantom_assassin_cape.vmdl", attach: "attach_hitloc", glued: true },
-];
-
-// --- tiny rotation helpers for gluing bind-space costume pieces to bones ---
-// Source QAngle (pitch, yaw, roll) -> forward/right/up basis, matching the
-// engine's AngleMatrix convention (verified in-game against GetAngles /
-// GetAttachmentAngles).
-interface PaLookAngles {
-    x: number;
-    y: number;
-    z: number;
-}
-function paLookBasis(a: PaLookAngles): { f: Vector; r: Vector; u: Vector } {
-    const p = (a.x * Math.PI) / 180;
-    const y = (a.y * Math.PI) / 180;
-    const r = (a.z * Math.PI) / 180;
-    const sp = Math.sin(p);
-    const cp = Math.cos(p);
-    const sy = Math.sin(y);
-    const cy = Math.cos(y);
-    const sr = Math.sin(r);
-    const cr = Math.cos(r);
-    return {
-        f: Vector(cp * cy, cp * sy, -sp),
-        r: Vector(sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, sr * cp),
-        u: Vector(cr * sp * cy + sr * sy, cr * sp * sy - sr * cy, cr * cp),
-    };
-}
-function paLookDot(a: Vector, b: Vector): number {
-    return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-/** Rotate v by the inverse of the given angle (i.e. from world into that frame). */
-function paLookInvRotate(a: PaLookAngles, v: Vector): Vector {
-    const b = paLookBasis(a);
-    return Vector(paLookDot(v, b.f), paLookDot(v, b.r), paLookDot(v, b.u));
-}
-/** Recover pitch/yaw/roll from a rotated forward/right/up basis. */
-function paLookAnglesFromBasis(f: Vector, r: Vector, u: Vector): PaLookAngles {
-    const deg = 180 / Math.PI;
-    const pitch = Math.asin(Math.max(-1, Math.min(1, -f.z))) * deg;
-    const yaw = Math.atan2(f.y, f.x) * deg;
-    const roll = Math.atan2(r.z, u.z) * deg;
-    return { x: pitch, y: yaw, z: roll };
-}
 const PLAYER_ID: PlayerID = 0;
 const TICK = 0.25;
 /** Every 5th wave is a hero boss wave (the wave table decides the boss tier). */
@@ -430,8 +372,6 @@ const RELIC_EFFECTS: Record<string, string> = {
 @reloadable
 export class GameMode {
     private hero?: CDOTA_BaseNPC_Hero;
-    /** Rigid visual pieces attached for the PA Arcana look (daggers, helm, shoulder, cape). */
-    private paLookProps: CBaseEntity[] = [];
     /** Persistent particle index for the PA Arcana shadow aura. */
     private paLookParticles: ParticleID[] = [];
     /** Official PA Arcana ambient particles (one per weapon bone). */
@@ -541,11 +481,8 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_phantom_strike.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_coup_de_grace.vpcf", context);
         // PA Arcana custom look (applied at runtime in applyPaArcanaLook):
-// Arcana body + rigid crown/pauldrons/cape props attached to the hero.
+// the pa_arcana.vmdl body already carries the complete official outfit.
         PrecacheModel(PA_ARCANA_MODEL, context);
-        for (const piece of PA_LOOK_PIECES) {
-            PrecacheModel(piece.model, context);
-        }
         // Official Manifold Paradox blade flame systems (snapshot-driven).
         PrecacheResource("particle", PA_ARCANA_OFFICIAL_BLADE_L, context);
         PrecacheResource("particle", PA_ARCANA_OFFICIAL_BLADE_R, context);
@@ -2178,10 +2115,6 @@ export class GameMode {
     }
 
     private clearPaArcanaLook(): void {
-        for (const p of this.paLookProps) {
-            if (p && !p.IsNull()) p.RemoveSelf();
-        }
-        this.paLookProps = [];
         for (const pfx of this.paLookParticles) {
             ParticleManager.DestroyParticle(pfx, false);
             ParticleManager.ReleaseParticleIndex(pfx);
@@ -2276,12 +2209,12 @@ export class GameMode {
     }
 
     /**
-     * Applies the official PA "Manifold Paradox" Arcana look: Arcana body
-     * model + activity modifier (Arcana animation set), the crown / spiked
-     * pauldrons / split ghost cloak glued to their skeleton bones (so they
-     * stay on the body during attacks and lunges). The body model already
-     * carries its own animated twin crescent blades. Native RespawnHero keeps the original model,
-     * so reviveHero calls this again to rebuild props and reset the idle pose.
+     * Applies the official PA "Manifold Paradox" Arcana look: the complete
+     * pa_arcana.vmdl body (crown, pauldrons, ghost cloak, animated twin
+     * crescent blades, blue chest glow) + activity modifier for the Arcana
+     * animation set. No extra prop_dynamic pieces are spawned. Native
+     * RespawnHero keeps the original model, so reviveHero calls this again
+     * to reapply the body and reset the idle pose.
      */
     private applyPaArcanaLook(hero: CDOTA_BaseNPC_Hero, resetPose: boolean): void {
         if (!hero || hero.IsNull()) return;
@@ -2292,39 +2225,6 @@ export class GameMode {
         }
         if (resetPose) hero.SetSequence(PA_ARCANA_IDLE_SEQ);
         this.clearPaArcanaLook();
-        for (const piece of PA_LOOK_PIECES) {
-            const p = SpawnEntityFromTableSynchronous("prop_dynamic", {
-                model: piece.model,
-                origin: hero.GetAbsOrigin(),
-            });
-            if (!p) continue;
-            if (piece.glued) {
-                // Rest-space bind geometry: compute the inverse of the bone's
-                // current world transform so the piece lands exactly on its
-                // rest-spot, then rides the bone from there.
-                const aid = hero.ScriptLookupAttachment(piece.attach);
-                const bAng = hero.GetAttachmentAngles(aid);
-                const bPos = hero.GetAttachmentOrigin(aid);
-                const o = hero.GetAbsOrigin();
-                const delta = Vector(o.x - bPos.x, o.y - bPos.y, o.z - bPos.z);
-                const localOrigin = paLookInvRotate(bAng, delta);
-                const hb = paLookBasis(hero.GetAngles());
-                const la = paLookAnglesFromBasis(
-                    paLookInvRotate(bAng, hb.f),
-                    paLookInvRotate(bAng, hb.r),
-                    paLookInvRotate(bAng, hb.u)
-                );
-                p.SetParent(hero, piece.attach);
-                p.SetLocalOrigin(localOrigin);
-                p.SetLocalAngles(la.x, la.y, la.z);
-            } else {
-                // Weapon-space model: rides weapon0_0 / weapon_L directly.
-                p.SetParent(hero, piece.attach);
-                p.SetLocalOrigin(Vector(0, 0, 0));
-                p.SetLocalAngles(0, 0, 0);
-            }
-            this.paLookProps.push(p);
-        }
         this.spawnOfficialArcanaParticles(hero);
     }
 
