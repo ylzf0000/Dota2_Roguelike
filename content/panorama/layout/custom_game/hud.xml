@@ -54,13 +54,21 @@
 
         <Label id="BannerLabel" class="BannerLabel" text="" />
 
-        <!-- Upgrade offer: right-side dock, NOT a full-screen modal, game does not pause -->
-        <Panel id="OfferOverlay" class="OfferDock Hidden" hittest="true">
-            <Label id="OfferTitle" class="OfferTitle" text="选择一个强化（已暂停）" />
-            <Panel id="OfferCards" class="OfferCards" />
-            <Button id="RerollButton" class="RerollButton" onactivate="OnRerollClicked()">
-                <Label id="RerollLabel" text="重抽" />
-            </Button>
+        <!-- Upgrade offer: centered card draft over a dimmed backdrop -->
+        <Panel id="OfferOverlay" class="OfferOverlay Hidden" hittest="true">
+            <Panel class="OfferBackdrop" hittest="false" />
+            <Panel id="OfferDock" class="OfferDock" hittest="true">
+                <Panel class="OfferHeader">
+                    <Panel class="OfferOrnament" />
+                    <Label id="OfferTitle" class="OfferTitle" text="选择一个强化" />
+                    <Label id="OfferSub" class="OfferSub" text="已暂停 · 点击卡片选择" />
+                    <Panel class="OfferOrnament" />
+                </Panel>
+                <Panel id="OfferCards" class="OfferCards" />
+                <Button id="RerollButton" class="RerollButton" onactivate="OnRerollClicked()">
+                    <Label id="RerollLabel" text="重抽" />
+                </Button>
+            </Panel>
         </Panel>
 
         <!-- Game over overlay -->

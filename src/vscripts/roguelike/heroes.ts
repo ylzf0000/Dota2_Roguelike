@@ -2,8 +2,8 @@
  * Playable hero roster (pure data, unit-tested).
  *
  * Sniper keeps the original ranged/auto-shot identity; Juggernaut is the
- * melee option: tankier base buff, sustain from attacks, and a melee upgrade
- * pool (whirlwind / blood slash + the shared split strike).
+ * melee bruiser; Phantom Assassin is the agile melee assassin with evasion and
+ * crit. Each hero has its own base modifier, skill plan and exclusive styles.
  */
 export interface HeroDef {
     id: string;
@@ -69,6 +69,40 @@ export const HEROES: HeroDef[] = [
             "",                           // 17 talent
             "juggernaut_omni_slash",      // 18 (ult 3)
             "",                           // 19+
+        ],
+    },
+    {
+        id: "phantom_assassin",
+        heroName: "npc_dota_hero_phantom_assassin",
+        name: "幻影刺客",
+        role: "近战",
+        desc: "近战刺杀。自带窒息匕首、幻影突袭、魅影闪避、恩赐解脱；基础强化：+180 生命、+16 攻击、+3 护甲、+4 回血/秒，自带 8% 闪避。流派：撒币飞刀 / 暗影突袭 / 魅影硬刚 / 玻璃大炮。",
+        melee: true,
+        icon: "s2r://panorama/images/spellicons/phantom_assassin_coup_de_grace_png.vtex",
+        baseModifier: "modifier_rogue_base_assassin",
+        // Current Dota 2 PA: `phantom_assassin_immaterial` is the 4-level evasion
+        // passive (30/40/50/50%), while `phantom_assassin_blur` is a 1-level
+        // active fade/invisibility. Level the evasion passive first.
+        skillOrder: [
+            "phantom_assassin_immaterial",     // 1 (evasion 30%)
+            "phantom_assassin_stifling_dagger",// 2
+            "phantom_assassin_immaterial",     // 3 (40%)
+            "phantom_assassin_phantom_strike", // 4
+            "phantom_assassin_immaterial",     // 5 (50%)
+            "phantom_assassin_coup_de_grace",  // 6 (ult 1)
+            "phantom_assassin_immaterial",     // 7 (50%, max)
+            "phantom_assassin_stifling_dagger",// 8
+            "phantom_assassin_stifling_dagger",// 9
+            "phantom_assassin_stifling_dagger",// 10 (max)
+            "phantom_assassin_phantom_strike", // 11
+            "phantom_assassin_coup_de_grace",  // 12 (ult 2)
+            "phantom_assassin_phantom_strike", // 13
+            "phantom_assassin_phantom_strike", // 14 (max)
+            "",                                // 15 talent
+            "",                                // 16 talent
+            "",                                // 17 talent
+            "phantom_assassin_coup_de_grace",  // 18 (ult 3)
+            "",                                // 19+
         ],
     },
 ];

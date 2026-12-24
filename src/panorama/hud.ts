@@ -284,15 +284,30 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
     const offerTitle = $("#OfferTitle") as LabelPanel;
     if (offerTitle) {
         offerTitle.text = isDifficulty
-            ? "选择本局难度（已暂停）"
+            ? "选择本局难度"
             : isHero
-                ? "选择本局英雄（已暂停）"
+                ? "选择本局英雄"
                 : isStyle
-                    ? "选择开局流派（已暂停）"
+                    ? "选择开局流派"
                     : isContract
-                        ? "选择本局契约（已暂停）"
-                        : "选择一个强化（已暂停）";
+                        ? "选择本局契约"
+                        : "选择一个强化";
     }
+    const offerSub = $("#OfferSub") as LabelPanel;
+    if (offerSub) {
+        offerSub.text = isDifficulty
+            ? "已暂停 · 决定本局的敌人强度与风险"
+            : isHero
+                ? "已暂停 · 每位英雄拥有专属流派与强化"
+                : isStyle
+                    ? "已暂停 · 选择流派并免费获得初始装备"
+                    : isContract
+                        ? "已暂停 · 纯正面规则改变，三选一"
+                        : "已暂停 · 点击卡片选择";
+    }
+    overlay.SetHasClass("Count3", n <= 3);
+    overlay.SetHasClass("Count4", n >= 4);
+    overlay.SetHasClass("OpeningDraft", isDifficulty || isHero || isStyle || isContract);
 
     // Do not rebuild identical cards (hover flicker); reroll cost/canReroll is
     // part of the signature so the button label still updates.
@@ -317,11 +332,23 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
         card.AddClass("Rarity" + opt.rarity);
         card.SetHasClass("Evolved", !!opt.evolves);
 
+        const optId = opt.id || "";
+        const optTags = toList<string>(opt.tags as unknown);
+        const isDiffCard = optId.indexOf("difficulty_") === 0;
+        const isHeroCard = optTags.indexOf("英雄") >= 0;
+        const isContractCard = optTags.indexOf("契约") >= 0;
+        const isStyleCard = optTags.indexOf("流派") >= 0;
+        card.AddClass(isDiffCard ? "CardTypeDifficulty" : isHeroCard ? "CardTypeHero" : isStyleCard ? "CardTypeStyle" : isContractCard ? "CardTypeContract" : "CardTypeUpgrade");
+
         if (opt.icon) {
-            const icon = $.CreatePanel("Image", card, "") as ImagePanel;
+            const frame = $.CreatePanel("Panel", card, "") as Panel;
+            frame.AddClass("CardIconFrame");
+            const icon = $.CreatePanel("Image", frame, "") as ImagePanel;
             icon.AddClass("CardIcon");
             icon.SetImage(opt.icon);
         }
+        const divider = $.CreatePanel("Panel", card, "") as Panel;
+        divider.AddClass("CardDivider");
 
         const body = $.CreatePanel("Panel", card, "") as Panel;
         body.AddClass("CardBody");
@@ -330,12 +357,6 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
         titleRow.AddClass("CardTitleRow");
         const rarity = $.CreatePanel("Label", titleRow, "") as LabelPanel;
         rarity.AddClass("CardRarity");
-        const optId = opt.id || "";
-        const optTags = toList<string>(opt.tags as unknown);
-        const isDiffCard = optId.indexOf("difficulty_") === 0;
-        const isHeroCard = optTags.indexOf("英雄") >= 0;
-        const isContractCard = optTags.indexOf("契约") >= 0;
-        const isStyleCard = optTags.indexOf("流派") >= 0;
         rarity.text = isDiffCard ? "难度" : isHeroCard ? "英雄" : isStyleCard ? "流派" : isContractCard ? "契约" : (RARITY_NAMES[opt.rarity] || "普通");
         const name = $.CreatePanel("Label", titleRow, "") as LabelPanel;
         name.AddClass("CardName");
@@ -357,10 +378,13 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
         if (tags.length > 0) {
             const tagRow = $.CreatePanel("Panel", body, "") as Panel;
             tagRow.AddClass("CardTags");
+            let shown = 0;
             for (const t of tags) {
+                if (shown >= 4) break;
                 const tag = $.CreatePanel("Label", tagRow, "") as LabelPanel;
                 tag.AddClass("CardTag");
                 tag.text = t;
+                shown += 1;
             }
         }
 
@@ -428,7 +452,7 @@ const RULES_TEXT = [
     "",
     "【本局词条】每局开始随机 1 条（显示在顶部）。词条会改变属性、刷怪、金币或重抽次数。",
     "",
-    "【英雄与契约】开局依次选择：难度 → 英雄（狙击手远程 / 剑圣近战）→ 流派 → 本局契约。契约是纯正面的规则改变（续航 / 生存 / 经济），不附带任何负面效果。",
+    "【英雄与契约】开局依次选择：难度 → 英雄（狙击手远程 / 剑圣近战 / 幻影刺客近战）→ 流派 → 本局契约。契约是纯正面的规则改变（续航 / 生存 / 经济），不附带任何负面效果。",
     "",
     "【闪避】屏幕下方「闪避」按钮：瞬间远离最近敌人 380 码并获得 0.5 秒 60% 减伤，冷却 6 秒。",
     "",

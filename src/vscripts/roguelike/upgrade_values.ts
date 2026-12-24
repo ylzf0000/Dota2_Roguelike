@@ -148,6 +148,43 @@ export function upgradeNumbers(id: string, lvl: number): UpgradeNumbers {
                 bonusPct: 120 + 25 * (L - 1),
                 healPct: 35 + 5 * (L - 1),
             };
+        // --- 幻影刺客（Phantom Assassin）四个流派：全部纯正面 ---
+        case "unique_pa_dagger": {
+            const intervals = [1.2, 1.05, 0.95, 0.85, 0.7];
+            return {
+                interval: intervals[Math.min(intervals.length - 1, L - 1)],
+                daggers: L <= 2 ? 1 : L <= 4 ? 2 : 3,
+                range: 900,
+                atkPct: 75 + 12 * (L - 1) + (evolved ? 15 : 0),
+                goldPerHit: evolved ? 2 : 1,
+            };
+        }
+        case "unique_pa_ambush":
+            return {
+                interval: 4,
+                range: 900,
+                atkPct: 110 + 25 * (L - 1),
+                asBonus: 40 + 10 * (L - 1),
+                asDuration: 3,
+            };
+        case "unique_pa_brawl":
+            return {
+                evasionPct: 10 + 4 * (L - 1) + (evolved ? 2 : 0),
+                hpBonus: 90 * L,
+                interval: 1.2,
+                radius: 350,
+                atkPct: 40 + 10 * (L - 1),
+                healPct: 25 + 5 * (L - 1),
+            };
+        case "unique_pa_glass":
+            return {
+                dmgPct: 12 * L * (evolved ? 1.25 : 1),
+                asBonus: 12 * L + (evolved ? 15 : 0),
+                interval: 3,
+                procPct: 30 + 15 * (L - 1),
+                radius: 300,
+                splashPct: 50,
+            };
         case "assassinate_aoe":
             return { radius: 550 };
         case "focus":

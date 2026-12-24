@@ -618,3 +618,15 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **经济/货架收紧**：可用物品栏 6 格（0..5）；货架池从 318 精简为 **120 件精选**（`CURATED_POOL_SHORTS`，全量 347 仍可查图鉴）；手动刷新 120 金 / 每波最多 1 次（黄金契约 60 金）。
 - **修复掉命清空构筑的底层 bug**：`RespawnHero` 会清除所有 Lua 修饰器。现记录 `relicStacks`，复活后用 `reapplyPermanentModifiers()` 重挂英雄基础强化、契约、全部已选强化（含破上限）与 Boss 遗物。实机用致命伤害验证：lives 3→2，满血 1612/1612，`base_melee / contract_bulwark / u_whirlwind / damage` 全部恢复。
 - **实机验证**：UI 点击难度→英雄切换为 `npc_dota_hero_juggernaut`（850 血）→选择「旋风战体」获食人魔之斧→契约「铁壁契约」后最大生命 1208；闪避点击位置 (-298,-263)→(-528,39)，`dashReadyAt` 写入；装备库 6 卡 / 刷新 120 金 / 6 格上限第 7 件拒绝 / 回收正常。Juggernaut bot 实机 120 秒：W1–W4 清完、3 命全在、117 秒进入 W5 Boss、等级 9、8 次购买、金币 1643（当时 ult 在技能序列最后，已调整到 6 级可学）。`npm run build` 通过；`npm test` **29/29**。
+
+## Session 60 — 幻影刺客 + 四流派 + UI 重做（2026-12-24）
+
+- **新增近战英雄「幻影刺客」**：`heroes.ts` 增加 `phantom_assassin`（`npc_dota_hero_phantom_assassin`），基础强化 `modifier_rogue_base_assassin`（+180 生命 / +16 攻 / +3 甲 / +4 回血/秒 / 8% 闪避）。Dota 当前版本 PA 的闪避被动是 `phantom_assassin_immaterial`（4 级，30/40/50/50%），`phantom_assassin_blur` 是 1 级主动隐身；`skillOrder` 已按 `immaterial → dagger → …` 排（6 级大招、7 级满闪避、10 级满匕首）。
+- **四个幻影刺客流派 / 独特强化（全纯正面，无任何负面词条）**：
+  - 撒币飞刀 → `unique_pa_dagger` 撒币匕首（每 1.2→0.7s 自动掷 1→3 把匕首，伤害 75→138% 攻击力，命中掉 1→2 金）；
+  - 暗影突袭 → `unique_pa_ambush` 瞬影突袭（每 4 击瞬移最远敌人，110→210% 伤害，+40→80 攻速 3s，击杀刷新）；
+  - 魅影硬刚 → `unique_pa_brawl` 魅影横扫（闪避 +10→30%、生命 +90×L，每 1.2s 350 范围 40→80% 攻击力横扫并回复 25→45% 伤害）；
+  - 玻璃大炮 → `unique_pa_glass` 毁灭炮击（所有伤害 +12→75%、攻速 +12→75，每 3 击额外 30→90% 溅射炮击；**无任何负面代价**）。
+- **UI 全面翻新**：`#OfferOverlay` 改为全屏暗幕 + 居中大卡面板；难度/英雄/流派/契约/强化共用一套卡片（图标框、分隔线、稀有度/类型色条、胶囊标签、悬停缩放，3/4 卡自适应宽度）；顶栏、左侧构筑、闪避按钮、装备库货架/已装备条/按钮、弹条提示全部统一为黑金风格。`hud.ts` 元素 id 未变。
+- **实机验证**：PA UI 流程（难度→3 英雄卡→4 流派卡→契约）正常，英雄/流派图标正确；bot 分别跑 4 个流派 75 秒：撒币飞刀 W4（7 级 Q1 W1 E4 R1）、暗影突袭 W3、魅影硬刚 W4（7 级 1600 血 3 命）、玻璃大炮 W4（`unique_pa_glass` 升到 2 级）；modifier 挂载正确。`npm run build` 通过；`npm test` **30/30**。
+- **待办/注意**：未 push、未上传工坊；法系英雄按用户要求以后再加。

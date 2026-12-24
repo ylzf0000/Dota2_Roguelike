@@ -4,7 +4,7 @@
  * starter item, and gently biases upgrade offers and shop shelf rolls towards
  * its tags.
  */
-import { SHOP_TAG_BARRAGE, SHOP_TAG_BURN, SHOP_TAG_CRIT, SHOP_TAG_MOBILITY, SHOP_TAG_SKILL, SHOP_TAG_TANK } from "./shop_meta";
+import { SHOP_TAG_BARRAGE, SHOP_TAG_BURN, SHOP_TAG_CRIT, SHOP_TAG_ECON, SHOP_TAG_MOBILITY, SHOP_TAG_SKILL, SHOP_TAG_TANK } from "./shop_meta";
 
 export interface RunStyleDef {
     id: string;
@@ -92,6 +92,51 @@ export const RUN_STYLES: RunStyleDef[] = [
         tagline: "分裂剑刃、攻速与连锁，近战也能横扫成群敌人。",
         shopTags: [SHOP_TAG_BARRAGE],
         upgradeTags: ["攻速", "分裂", "闪电", "溅射", "触发", "叠层"],
+    },
+    // --- 幻影刺客（近战刺客） ---
+    {
+        id: "style_pa_dagger",
+        heroId: "phantom_assassin",
+        name: "撒币飞刀",
+        uniqueUpgrade: "unique_pa_dagger",
+        startingItem: "item_blitz_knuckles",
+        startingItemName: "欢欣之刃",
+        tagline: "自动连发窒息匕首、命中掉金币，货架和强化更偏向经济与触发。",
+        shopTags: [SHOP_TAG_ECON, SHOP_TAG_CRIT],
+        upgradeTags: ["匕首", "经济", "触发", "攻击", "攻速"],
+    },
+    {
+        id: "style_pa_ambush",
+        heroId: "phantom_assassin",
+        name: "暗影突袭",
+        uniqueUpgrade: "unique_pa_ambush",
+        startingItem: "item_phase_boots",
+        startingItemName: "相位鞋",
+        tagline: "每 4 次普攻瞬移突袭并爆发攻速，货架和强化更偏向机动与攻速。",
+        shopTags: [SHOP_TAG_MOBILITY, SHOP_TAG_BARRAGE],
+        upgradeTags: ["突袭", "机动", "攻速", "触发", "攻击"],
+    },
+    {
+        id: "style_pa_brawl",
+        heroId: "phantom_assassin",
+        name: "魅影硬刚",
+        uniqueUpgrade: "unique_pa_brawl",
+        startingItem: "item_vanguard",
+        startingItemName: "先锋盾",
+        tagline: "高闪避、高生命，贴身横扫敌人并回血硬刚到底，货架和强化更偏向生存。",
+        shopTags: [SHOP_TAG_TANK],
+        upgradeTags: ["闪避", "生存", "范围", "吸血", "续航"],
+    },
+    {
+        id: "style_pa_glass",
+        heroId: "phantom_assassin",
+        name: "玻璃大炮",
+        uniqueUpgrade: "unique_pa_glass",
+        startingItem: "item_claymore",
+        startingItemName: "铁阔剑",
+        tagline: "所有伤害与攻速全面暴涨、普攻溅射，极致输出且没有任何负面代价。",
+        shopTags: [SHOP_TAG_CRIT],
+        upgradeTags: ["暴击", "爆发", "攻速", "攻击", "范围"],
     },
 ];
 

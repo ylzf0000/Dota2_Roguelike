@@ -215,6 +215,54 @@ export const UPGRADES: UpgradeDef[] = [
         tags: ["独特", "爆发", "续航", "触发"],
     },
     {
+        id: "unique_pa_dagger",
+        icon: "s2r://panorama/images/spellicons/phantom_assassin_stifling_dagger_png.vtex",
+        name: "撒币匕首",
+        descTemplate: "独特强化：每 {interval} 秒自动向 {range} 码内最近的至多 {daggers} 个敌人投掷窒息匕首，每把造成攻击力 {atkPct}% 的物理伤害，每次命中掉落 {goldPerHit} 金币。满级投掷数提升、掉金翻倍。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 2,
+        modifier: "modifier_rogue_u_pa_dagger",
+        unique: true,
+        hero: "phantom_assassin",
+        tags: ["独特", "触发", "匕首", "经济"],
+    },
+    {
+        id: "unique_pa_ambush",
+        icon: "s2r://panorama/images/spellicons/phantom_assassin_phantom_strike_png.vtex",
+        name: "瞬影突袭",
+        descTemplate: "独特强化：每 {interval} 次普攻瞬移到 {range} 码内最远的敌人身边发动突袭，造成攻击力 {atkPct}% 的物理伤害，并在 {asDuration} 秒内获得 +{asBonus} 攻击速度；突袭击杀会立刻刷新。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 2,
+        modifier: "modifier_rogue_u_pa_ambush",
+        unique: true,
+        hero: "phantom_assassin",
+        tags: ["独特", "触发", "突袭", "机动"],
+    },
+    {
+        id: "unique_pa_brawl",
+        icon: "s2r://panorama/images/spellicons/phantom_assassin_blur_png.vtex",
+        name: "魅影横扫",
+        descTemplate: "独特强化：闪避 +{evasionPct}%，最大生命 +{hpBonus}；每 {interval} 秒横扫周围 {radius} 范围敌人，造成攻击力 {atkPct}% 的物理伤害并回复所造成伤害的 {healPct}%。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 2,
+        modifier: "modifier_rogue_u_pa_brawl",
+        unique: true,
+        hero: "phantom_assassin",
+        tags: ["独特", "闪避", "生存", "范围"],
+    },
+    {
+        id: "unique_pa_glass",
+        icon: "s2r://panorama/images/spellicons/phantom_assassin_coup_de_grace_png.vtex",
+        name: "毁灭炮击",
+        descTemplate: "独特强化：所有伤害 +{dmgPct}%，攻击速度 +{asBonus}；每 {interval} 次普攻额外造成攻击力 {procPct}% 的物理伤害，并对周围 {radius} 范围敌人造成 {splashPct}% 溅射。纯正面增益，没有任何负面代价。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 2,
+        modifier: "modifier_rogue_u_pa_glass",
+        unique: true,
+        hero: "phantom_assassin",
+        tags: ["独特", "暴击", "爆发", "范围"],
+    },
+    {
         id: "assassinate_aoe",
         icon: "s2r://panorama/images/spellicons/sniper_assassinate_png.vtex",
         name: "范围处决",
@@ -357,6 +405,14 @@ export function upgradeEffectText(id: string, lvl: number): string {
             return "每" + fmt(v.interval) + "击 旋风 " + fmt(v.duration) + "s · " + fmt(v.dps) + "/s";
         case "unique_blood_slash":
             return "每" + fmt(v.interval) + "击 饮血斩 " + fmt(v.bonusPct) + "% · 回复" + fmt(v.healPct) + "%";
+        case "unique_pa_dagger":
+            return "每" + fmt(v.interval) + "s " + fmt(v.daggers) + "把匕首 · " + fmt(v.atkPct) + "%伤 · 掉" + fmt(v.goldPerHit) + "金";
+        case "unique_pa_ambush":
+            return "每" + fmt(v.interval) + "击 突袭 " + fmt(v.atkPct) + "% · 攻速+" + fmt(v.asBonus);
+        case "unique_pa_brawl":
+            return "闪避+" + fmt(v.evasionPct) + "% · 生命+" + fmt(v.hpBonus) + " · 横扫" + fmt(v.atkPct) + "%";
+        case "unique_pa_glass":
+            return "伤害+" + fmt(v.dmgPct) + "% · 攻速+" + fmt(v.asBonus) + " · 每" + fmt(v.interval) + "击炮击";
         case "assassinate_aoe":
             return "暗杀范围化 · " + fmt(v.radius) + " 半径 · 同等伤害";
         case "focus":

@@ -149,6 +149,40 @@ export class modifier_rogue_base_melee extends BaseModifier {
     }
 }
 
+/**
+ * Phantom Assassin base buff: agile melee assassin — HP, damage, armor, regen
+ * and a small innate evasion. Pure positive.
+ */
+@registerModifier()
+export class modifier_rogue_base_assassin extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [
+            ModifierFunction.PREATTACK_BONUS_DAMAGE,
+            ModifierFunction.PHYSICAL_ARMOR_BONUS,
+            ModifierFunction.HEALTH_REGEN_CONSTANT,
+            ModifierFunction.HEALTH_BONUS,
+            ModifierFunction.EVASION_CONSTANT,
+        ];
+    }
+    GetModifierPreAttack_BonusDamage(): number { return 16; }
+    GetModifierPhysicalArmorBonus(): number { return 3; }
+    GetModifierHealthRegenConstant(): number { return 4; }
+    GetModifierHealthBonus(): number { return 180; }
+    GetModifierEvasion_Constant(_event: ModifierAttackEvent): number { return 8; }
+}
+
+/** True while a draft / shop panel is open (gameplay is frozen, so procs must not tick). */
+function isDraftPaused(): boolean {
+    const addon = GameRules.Addon as unknown as {
+        offering?: boolean;
+        openingPending?: boolean;
+        extraShopOpen?: boolean;
+    };
+    if (!addon) return false;
+    return addon.offering === true || addon.openingPending === true || addon.extraShopOpen === true;
+}
+
 /** 铁壁契约：最大生命 +15%（由升级数值固化，不可移除的纯增益）。 */
 @registerModifier()
 export class modifier_rogue_contract_bulwark extends BaseModifier {
@@ -848,6 +882,288 @@ export class modifier_rogue_dash_guard extends BaseModifier {
     IsPurgable(): boolean { return false; }
     DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.INCOMING_DAMAGE_PERCENTAGE]; }
     GetModifierIncomingDamage_Percentage(_event: ModifierAttackEvent): number { return -60; }
+}
+
+// ---------------------------------------------------------------------------
+// Session 60: Phantom Assassin (幻影刺客) — four pure-positive style uniques
+// ---------------------------------------------------------------------------
+
+/**
+ * 撒币飞刀：每 N 秒自动朝最近的至多 K 个敌人投掷窒息匕首，
+ * 每把造成攻击力%物理伤害，命中掉金币。纯正面。
+ */
+@registerModifier()
+export class modifier_rogue_u_pa_dagger extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    IsPurgable(): boolean { return false; }
+    OnCreated(): void {
+        if (!IsServer()) return;
+        const lvl = Math.max(1, this.GetStackCount());
+        const v = upgradeNumbers("unique_pa_dagger", lvl);
+        this.StartIntervalThink(v.interval);
+    }
+    OnIntervalThink(): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (!parent || parent.IsNull() || !parent.IsAlive()) return;
+        if (isDraftPaused()) return;
+        const lvl = Math.max(1, this.GetStackCount());
+        const v = upgradeNumbers("unique_pa_dagger", lvl);
+        const enemies = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            parent.GetAbsOrigin(),
+            undefined,
+            v.range,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.CLOSEST,
+            false,
+        );
+        if (enemies.length === 0) return;
+        const avg = parent.GetAverageTrueAttackDamage(undefined);
+        const dmg = scaleProcDamage(parent, avg * (v.atkPct / 100));
+        if (dmg <= 0) return;
+        const maxHits = Math.min(Math.floor(v.daggers), enemies.length);
+        let hits = 0;
+        for (let i = 0; i < maxHits; i++) {
+            const enemy = enemies[i];
+            if (!enemy || enemy.IsNull() || !enemy.IsAlive()) continue;
+            ApplyDamage({
+                victim: enemy,
+                attacker: parent,
+                damage: dmg,
+                damage_type: DamageTypes.PHYSICAL,
+            });
+            hits += 1;
+            const fx = ParticleManager.CreateParticle(
+                "particles/units/heroes/hero_phantom_assassin/phantom_assassin_stifling_dagger.vpcf",
+                ParticleAttachment.ABSORIGIN_FOLLOW,
+                enemy,
+            );
+            Timers.CreateTimer(0.6, () => {
+                ParticleManager.DestroyParticle(fx, false);
+                ParticleManager.ReleaseParticleIndex(fx);
+            });
+        }
+        if (hits > 0) {
+            const goldGain = hits * Math.floor(v.goldPerHit);
+            if (goldGain > 0) (parent as CDOTA_BaseNPC_Hero).ModifyGold(goldGain, false, ModifyGoldReason.UNSPECIFIED);
+            EmitSoundOn("Hero_PhantomAssassin.StiflingDagger", parent);
+        }
+    }
+}
+
+/** 暗影突袭的攻速增益（纯正面）。 */
+@registerModifier()
+export class modifier_rogue_pa_ambush_buff extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    IsPurgable(): boolean { return false; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ATTACKSPEED_BONUS_CONSTANT]; }
+    GetModifierAttackSpeedBonus_Constant(): number {
+        const lvl = Math.max(1, this.GetStackCount());
+        return upgradeNumbers("unique_pa_ambush", lvl).asBonus;
+    }
+}
+
+/**
+ * 暗影突袭：每 N 次普攻瞬移到范围内最远的敌人身边并造成一次强化突袭，
+ * 随后获得攻击速度；突袭击杀目标会立刻刷新计数。纯正面。
+ */
+@registerModifier()
+export class modifier_rogue_u_pa_ambush extends BaseModifier {
+    private attacks = 0;
+    IsHidden(): boolean { return true; }
+    IsPurgable(): boolean { return false; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ON_ATTACK_LANDED]; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return;
+        if (isSplitArrow()) return;
+        this.attacks += 1;
+        const lvl = Math.max(1, this.GetStackCount());
+        const v = upgradeNumbers("unique_pa_ambush", lvl);
+        if (this.attacks % Math.max(1, Math.floor(v.interval)) !== 0) return;
+
+        const enemies = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            parent.GetAbsOrigin(),
+            undefined,
+            v.range,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.FARTHEST,
+            false,
+        );
+        let target: CDOTA_BaseNPC | undefined = undefined;
+        for (const enemy of enemies) {
+            if (enemy && !enemy.IsNull() && enemy.IsAlive()) { target = enemy; break; }
+        }
+        if (target === undefined) return;
+
+        FindClearSpaceForUnit(parent, target.GetAbsOrigin(), true);
+        const strike = scaleProcDamage(parent, attackDamageFor(event.damage) * (v.atkPct / 100));
+        if (strike > 0 && target.IsAlive()) {
+            ApplyDamage({ victim: target, attacker: parent, damage: strike, damage_type: DamageTypes.PHYSICAL });
+        }
+        EmitSoundOn("Hero_PhantomAssassin.PhantomStrike", parent);
+        const fx = ParticleManager.CreateParticle(
+            "particles/units/heroes/hero_phantom_assassin/phantom_assassin_phantom_strike.vpcf",
+            ParticleAttachment.ABSORIGIN_FOLLOW,
+            target,
+        );
+        Timers.CreateTimer(0.7, () => {
+            ParticleManager.DestroyParticle(fx, false);
+            ParticleManager.ReleaseParticleIndex(fx);
+        });
+
+        parent.RemoveModifierByName("modifier_rogue_pa_ambush_buff");
+        const buff = parent.AddNewModifier(parent, undefined, "modifier_rogue_pa_ambush_buff", { duration: v.asDuration });
+        if (buff !== undefined) buff.SetStackCount(lvl);
+        if (!target.IsAlive()) this.attacks = 0;
+    }
+}
+
+/**
+ * 魅影硬刚：闪避 + 最大生命，并周期性横扫周围敌人、按造成伤害回血。
+ * 纯正面，不降低任何属性。
+ */
+@registerModifier()
+export class modifier_rogue_u_pa_brawl extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    IsPurgable(): boolean { return false; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [
+            ModifierFunction.EVASION_CONSTANT,
+            ModifierFunction.HEALTH_BONUS,
+        ];
+    }
+    GetModifierEvasion_Constant(_event: ModifierAttackEvent): number {
+        const lvl = Math.max(1, this.GetStackCount());
+        return upgradeNumbers("unique_pa_brawl", lvl).evasionPct;
+    }
+    GetModifierHealthBonus(): number {
+        const lvl = Math.max(1, this.GetStackCount());
+        return upgradeNumbers("unique_pa_brawl", lvl).hpBonus;
+    }
+    OnCreated(): void {
+        if (!IsServer()) return;
+        const lvl = Math.max(1, this.GetStackCount());
+        this.StartIntervalThink(upgradeNumbers("unique_pa_brawl", lvl).interval);
+    }
+    OnIntervalThink(): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (!parent || parent.IsNull() || !parent.IsAlive()) return;
+        if (isDraftPaused()) return;
+        const lvl = Math.max(1, this.GetStackCount());
+        const v = upgradeNumbers("unique_pa_brawl", lvl);
+        const avg = parent.GetAverageTrueAttackDamage(undefined);
+        const dmg = scaleProcDamage(parent, avg * (v.atkPct / 100));
+        if (dmg <= 0) return;
+        const enemies = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            parent.GetAbsOrigin(),
+            undefined,
+            v.radius,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.ANY,
+            false,
+        );
+        let total = 0;
+        for (const enemy of enemies) {
+            if (!enemy || enemy.IsNull() || !enemy.IsAlive()) continue;
+            ApplyDamage({ victim: enemy, attacker: parent, damage: dmg, damage_type: DamageTypes.PHYSICAL });
+            total += dmg;
+        }
+        if (total > 0) {
+            const heal = total * (v.healPct / 100);
+            if (heal > 0 && parent.IsAlive()) parent.Heal(heal, undefined);
+            const fx = ParticleManager.CreateParticle(
+                "particles/units/heroes/hero_phantom_assassin/phantom_assassin_blur.vpcf",
+                ParticleAttachment.ABSORIGIN_FOLLOW,
+                parent,
+            );
+            Timers.CreateTimer(0.4, () => {
+                ParticleManager.DestroyParticle(fx, false);
+                ParticleManager.ReleaseParticleIndex(fx);
+            });
+        }
+    }
+}
+
+/**
+ * 玻璃大炮：所有伤害 +%，攻击速度 +，每 N 次普攻额外造成一次带溅射的炮击。
+ * 刻意做成 100% 纯增益：脆弱感只来自“没有投入任何生存资源”的机会成本，
+ * 绝不给玩家挂受伤加深 / 减血 / 减防之类的负面词条。
+ */
+@registerModifier()
+export class modifier_rogue_u_pa_glass extends BaseModifier {
+    private attacks = 0;
+    IsHidden(): boolean { return true; }
+    IsPurgable(): boolean { return false; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [
+            ModifierFunction.DAMAGEOUTGOING_PERCENTAGE,
+            ModifierFunction.ATTACKSPEED_BONUS_CONSTANT,
+            ModifierFunction.ON_ATTACK_LANDED,
+        ];
+    }
+    GetModifierDamageOutgoing_Percentage(_event: ModifierAttackEvent): number {
+        const lvl = Math.max(1, this.GetStackCount());
+        return upgradeNumbers("unique_pa_glass", lvl).dmgPct;
+    }
+    GetModifierAttackSpeedBonus_Constant(): number {
+        const lvl = Math.max(1, this.GetStackCount());
+        return upgradeNumbers("unique_pa_glass", lvl).asBonus;
+    }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return;
+        if (isSplitArrow()) return;
+        const target = event.target;
+        if (!target || target.IsNull()) return;
+        this.attacks += 1;
+        const lvl = Math.max(1, this.GetStackCount());
+        const v = upgradeNumbers("unique_pa_glass", lvl);
+        if (this.attacks % Math.max(1, Math.floor(v.interval)) !== 0) return;
+        const cannonDmg = scaleProcDamage(parent, attackDamageFor(event.damage) * (v.procPct / 100));
+        if (cannonDmg <= 0) return;
+        if (target.IsAlive()) {
+            ApplyDamage({ victim: target, attacker: parent, damage: cannonDmg, damage_type: DamageTypes.PHYSICAL });
+        }
+        const nearby = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            target.GetAbsOrigin(),
+            undefined,
+            v.radius,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.ANY,
+            false,
+        );
+        const splash = cannonDmg * (v.splashPct / 100);
+        for (const enemy of nearby) {
+            if (!enemy || enemy.IsNull() || enemy === target || !enemy.IsAlive()) continue;
+            ApplyDamage({ victim: enemy, attacker: parent, damage: splash, damage_type: DamageTypes.PHYSICAL });
+        }
+        EmitSoundOn("Hero_PhantomAssassin.CoupDeGrace", parent);
+        const fx = ParticleManager.CreateParticle(
+            "particles/units/heroes/hero_phantom_assassin/phantom_assassin_coup_de_grace.vpcf",
+            ParticleAttachment.ABSORIGIN_FOLLOW,
+            target,
+        );
+        Timers.CreateTimer(0.6, () => {
+            ParticleManager.DestroyParticle(fx, false);
+            ParticleManager.ReleaseParticleIndex(fx);
+        });
+    }
 }
 
 // ---------------------------------------------------------------------------

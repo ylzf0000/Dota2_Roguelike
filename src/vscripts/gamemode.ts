@@ -406,7 +406,7 @@ export class GameMode {
     private runStyle?: RunStyleDef;
     /** 本局难度档位（普通/困难/噩梦），只缩放敌人，不给玩家负面效果。 */
     private difficulty: DifficultyDef = defaultDifficulty();
-    /** 本局选择的英雄（sniper / juggernaut）与本局契约。 */
+    /** 本局选择的英雄（sniper / juggernaut / phantom_assassin）与本局契约。 */
     private heroId = "sniper";
     private runContract?: RunContractDef;
     /** runTime 到点后可再次闪避。 */
@@ -443,6 +443,10 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_medusa/medusa_bow_split_shot.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_base_attack.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_stifling_dagger.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_phantom_strike.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_blur.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_coup_de_grace.vpcf", context);
         // 被动暗杀只用 CP1 的 impact_sparks / impact_blood；原来的 line/glow/
         // startpoint/rings 需要 CP3/CP9（从没设置过）会塌成亮光点，已删。
         for (const h of HEROES) {
@@ -1980,7 +1984,7 @@ export class GameMode {
         this.publishState();
     }
 
-    /** Second draft of every run: pick a hero (狙击手 / 剑圣). */
+    /** Second draft of every run: pick a hero (狙击手 / 剑圣 / 幻影刺客). */
     private offerHeroDraft(): void {
         const ids: string[] = [];
         const options: RogueOfferOption[] = [];

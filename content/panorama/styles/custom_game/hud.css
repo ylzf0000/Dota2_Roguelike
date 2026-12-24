@@ -13,40 +13,43 @@
 
 .TopInfo {
     horizontal-align: center;
-    margin-top: 12px;
+    margin-top: 14px;
     flow-children: right;
-    background-color: rgba(8, 11, 18, 0.84);
-    border: 1px solid rgba(220, 180, 90, 0.55);
-    border-radius: 6px;
-    padding: 8px 18px 8px 18px;
-    box-shadow: 0px 2px 10px 3px rgba(0, 0, 0, 0.55);
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(rgba(22, 31, 46, 0.94)), to(rgba(8, 12, 19, 0.94)));
+    border: 1px solid rgba(224, 190, 120, 0.5);
+    border-top: 2px solid rgba(255, 227, 160, 0.7);
+    border-radius: 10px;
+    padding: 7px 26px 8px 26px;
+    box-shadow: 0px 6px 20px 4px rgba(0, 0, 0, 0.6);
 }
 
 .StatBox {
     flow-children: down;
-    margin-right: 20px;
+    margin-right: 24px;
     width: 64px;
 }
 
 .StatCaption {
-    font-size: 11px;
-    letter-spacing: 1px;
-    color: #b9a26a;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: #bfa978;
     horizontal-align: center;
 }
 
 .StatValue {
-    font-size: 24px;
+    font-size: 26px;
     font-weight: bold;
-    color: #ffffff;
+    color: #faf3e3;
     horizontal-align: center;
+    text-shadow: 0px 1px 4px #000000;
 }
 
 .TimeLabel {
     font-size: 22px;
-    color: #d8d8d8;
-    margin-top: 12px;
-    margin-left: 4px;
+    letter-spacing: 1px;
+    color: #ddc998;
+    margin-top: 14px;
+    margin-left: 2px;
 }
 
 /* ------------------------------------------------------------------ */
@@ -55,11 +58,16 @@
 
 .BannerLabel {
     horizontal-align: center;
-    margin-top: 110px;
-    font-size: 44px;
+    margin-top: 118px;
+    padding: 6px 22px 6px 22px;
+    font-size: 28px;
     font-weight: bold;
-    color: #ffd76a;
-    text-shadow: 0px 2px 10px #000000, 0px 0px 22px #000000;
+    letter-spacing: 1px;
+    color: #ffe2a2;
+    background-color: rgba(8, 12, 20, 0.72);
+    border: 1px solid rgba(224, 190, 120, 0.32);
+    border-radius: 16px;
+    text-shadow: 0px 2px 8px #000000;
     opacity: 0;
     transition-property: opacity;
     transition-duration: 0.35s;
@@ -73,7 +81,8 @@
 }
 
 .BannerLabel.Red {
-    color: #ff6b5e;
+    color: #ff9b8a;
+    border-color: rgba(255, 130, 110, 0.45);
 }
 
 /* ------------------------------------------------------------------ */
@@ -86,98 +95,197 @@
     background-color: rgba(0, 0, 0, 0.55);
 }
 
-.OfferDock {
-    horizontal-align: right;
-    vertical-align: center;
-    margin-right: 10px;
-    width: 360px;
-    flow-children: down;
-    background-color: rgba(8, 12, 18, 0.78);
-    border: 1px solid #48587a;
-    border-radius: 6px;
-    padding: 8px 8px 8px 8px;
-}
+/* ------------------------------------------------------------------ */
+/* Card draft (centered, over dimmed backdrop)                         */
+/* ------------------------------------------------------------------ */
 
+.OfferOverlay {
+    width: 100%;
+    height: 100%;
+}
+.OfferOverlay.Hidden {
+    visibility: collapse;
+}
+.OfferBackdrop {
+    width: 100%;
+    height: 100%;
+    background-color: rgba(4, 7, 12, 0.62);
+}
+.OfferDock {
+    horizontal-align: center;
+    vertical-align: center;
+    margin-bottom: 74px;
+    width: 1140px;
+    flow-children: down;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(rgba(24, 34, 51, 0.98)), to(rgba(8, 12, 19, 0.99)));
+    border: 1px solid rgba(224, 190, 120, 0.5);
+    border-top: 2px solid rgba(255, 227, 160, 0.72);
+    border-radius: 16px;
+    padding: 22px 30px 20px 30px;
+    box-shadow: 0px 16px 48px 12px rgba(0, 0, 0, 0.78);
+}
+.OfferHeader {
+    horizontal-align: center;
+    flow-children: down;
+    width: 100%;
+}
+.OfferOrnament {
+    horizontal-align: center;
+    width: 480px;
+    height: 1px;
+    background-color: rgba(224, 190, 120, 0.38);
+    margin: 4px 0px 4px 0px;
+}
 .OfferTitle {
     horizontal-align: center;
-    font-size: 19px;
+    font-size: 32px;
     font-weight: bold;
-    color: #ffe08a;
-    text-shadow: 0px 1px 4px #000000;
-    margin-bottom: 4px;
-}
-
-.OfferCards {
-    flow-children: down;
-    horizontal-align: left;
-}
-
-.OfferCard {
-    width: 344px;
-    margin: 4px 0px 4px 0px;
-    padding: 7px 10px 7px 10px;
-    flow-children: right;
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(#1c2433), to(#0d1118));
-    border: 2px solid #5a6a85;
-    border-radius: 6px;
-    transition-property: border-color, background-color;
-    transition-duration: 0.1s;
-}
-
-.OfferCard:hover {
-    border-color: #ffd76a;
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(#2a3750), to(#141b26));
-}
-
-.OfferCard.Rarity0 { border-color: #8a9bb5; }
-.OfferCard.Rarity1 { border-color: #4fa3ff; }
-.OfferCard.Rarity2 { border-color: #c66bff; }
-.OfferCard.Rarity0:hover { border-color: #cfdcef; }
-.OfferCard.Rarity1:hover { border-color: #8fc9ff; }
-.OfferCard.Rarity2:hover { border-color: #e2b0ff; }
-
-.OfferCard.Evolved {
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(#2a2412), to(#141008));
-    border-color: #ffd76a;
-}
-
-.CardRarity {
-    font-size: 11px;
     letter-spacing: 2px;
-    color: #9fb4cf;
+    color: #f7dfa4;
+    text-shadow: 0px 2px 8px #000000;
+    margin-top: 6px;
 }
-
-.OfferCard.Rarity1 .CardRarity { color: #7fc0ff; }
-.OfferCard.Rarity2 .CardRarity { color: #dca2ff; }
-
-.CardName {
-    font-size: 22px;
-    font-weight: bold;
-    color: #ffffff;
-    horizontal-align: left;
-    margin-top: 2px;
+.OfferSub {
+    horizontal-align: center;
+    font-size: 14px;
+    letter-spacing: 1px;
+    color: #93a8c4;
+    margin-top: 4px;
+    margin-bottom: 2px;
 }
-
-.CardLevel {
-    font-size: 12px;
-    color: #ffd76a;
-    horizontal-align: left;
+.OfferCards {
+    flow-children: right;
+    horizontal-align: center;
+    width: 100%;
+    margin-top: 14px;
+}
+.OfferCard {
+    flow-children: down;
+    margin: 0px 7px 0px 7px;
+    padding: 16px 14px 14px 14px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#1d2a3f), to(#0d131e));
+    border: 1px solid rgba(150, 170, 200, 0.3);
+    border-top: 3px solid #8fa6c6;
+    border-radius: 10px;
+    box-shadow: 0px 8px 22px 4px rgba(0, 0, 0, 0.6);
+    transition-property: transform, border-color, background-color;
+    transition-duration: 0.12s;
+}
+.OfferOverlay.Count3 .OfferCard {
+    width: 322px;
+    min-height: 334px;
+}
+.OfferOverlay.Count4 .OfferCard {
+    width: 254px;
+    min-height: 392px;
+}
+.OfferOverlay.Count4 .OfferCard .CardIconFrame {
+    width: 76px;
+    height: 76px;
+}
+.OfferOverlay.Count4 .OfferCard .CardIcon {
+    width: 62px;
+    height: 62px;
+}
+.OfferOverlay.Count4 .OfferCard .CardName {
+    font-size: 21px;
+}
+.OfferOverlay.Count4 .OfferCard .CardDesc {
+    font-size: 13px;
+}
+.OfferCard:hover {
+    transform: scale3d(1.035, 1.035, 1);
+    border-color: #ffdf9a;
+    border-top-color: #ffe9b8;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#2c3f5c), to(#131c2a));
+}
+.OfferCard.Rarity0 { border-top-color: #9cb3d2; }
+.OfferCard.Rarity1 { border-top-color: #58a6ff; }
+.OfferCard.Rarity2 { border-top-color: #b277ff; }
+.OfferCard.Rarity0:hover { border-top-color: #d8e7fa; }
+.OfferCard.Rarity1:hover { border-top-color: #9ad0ff; }
+.OfferCard.Rarity2:hover { border-top-color: #ddb5ff; }
+.OfferCard.CardTypeDifficulty { border-top-color: #9cb3d2; }
+.OfferCard.CardTypeHero { border-top-color: #f0c36a; background-color: gradient(linear, 0% 0%, 0% 100%, from(#2b2b36), to(#11141c)); }
+.OfferCard.CardTypeContract { border-top-color: #e59a54; }
+.OfferCard.CardTypeStyle { border-top-color: #5ad6c0; }
+.OfferCard.CardTypeUpgrade { border-top-color: #8fa6c6; }
+.OfferCard.Evolved {
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#332a18), to(#161108));
+    border-top-color: #ffd76a;
+}
+.CardIconFrame {
+    horizontal-align: center;
+    width: 86px;
+    height: 86px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(rgba(255, 255, 255, 0.1)), to(rgba(0, 0, 0, 0.3)));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+}
+.CardIcon {
+    width: 70px;
+    height: 70px;
+    horizontal-align: center;
+    vertical-align: center;
+    border-radius: 8px;
+}
+.CardDivider {
+    width: 100%;
+    height: 1px;
+    margin: 11px 0px 9px 0px;
+    background-color: rgba(224, 190, 120, 0.24);
+}
+.CardBody {
+    flow-children: down;
+    width: 100%;
+}
+.CardTitleRow {
+    flow-children: down;
+    horizontal-align: center;
+    width: 100%;
+}
+.CardTitleRow .CardName {
+    margin-left: 0px;
     margin-top: 1px;
 }
-
-.CardDesc {
-    font-size: 13px;
-    color: #c9d3e0;
-    margin-top: 4px;
-    line-height: 130%;
+.CardRarity {
+    horizontal-align: center;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: #a9bcd4;
 }
-
-.CardEvolve {
-    font-size: 12px;
+.OfferCard.Rarity1 .CardRarity { color: #7fc0ff; }
+.OfferCard.Rarity2 .CardRarity { color: #d6a6ff; }
+.OfferCard.CardTypeHero .CardRarity { color: #f0c36a; }
+.OfferCard.CardTypeStyle .CardRarity { color: #6fe0cc; }
+.OfferCard.CardTypeContract .CardRarity { color: #f0ad72; }
+.CardName {
+    font-size: 24px;
     font-weight: bold;
-    color: #7dffa8;
-    margin-top: 4px;
-    horizontal-align: left;
+    color: #fdf7ea;
+    horizontal-align: center;
+    margin-top: 2px;
+    text-shadow: 0px 1px 4px #000000;
+}
+.CardLevel {
+    font-size: 13px;
+    color: #e8c77b;
+    horizontal-align: center;
+    margin-top: 1px;
+}
+.CardDesc {
+    font-size: 14px;
+    color: #c7d3e3;
+    margin-top: 8px;
+    line-height: 140%;
+    text-align: left;
+}
+.CardEvolve {
+    font-size: 13px;
+    font-weight: bold;
+    color: #8ff0b0;
+    margin-top: 8px;
+    horizontal-align: center;
 }
 /* ------------------------------------------------------------------ */
 /* Game over                                                           */
@@ -239,20 +347,23 @@
     horizontal-align: left;
     vertical-align: top;
     margin-left: 12px;
-    margin-top: 120px;
-    width: 300px;
+    margin-top: 122px;
+    width: 282px;
     flow-children: down;
-    background-color: rgba(8, 12, 18, 0.55);
-    border: 1px solid rgba(90, 110, 140, 0.6);
-    border-radius: 5px;
-    padding: 6px 8px 6px 8px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(rgba(22, 31, 46, 0.86)), to(rgba(8, 12, 19, 0.86)));
+    border: 1px solid rgba(224, 190, 120, 0.28);
+    border-top: 2px solid rgba(232, 203, 144, 0.5);
+    border-radius: 9px;
+    padding: 8px 10px 8px 10px;
+    box-shadow: 0px 4px 16px 4px rgba(0, 0, 0, 0.45);
 }
 
 .BuildTitle {
-    font-size: 15px;
+    font-size: 14px;
     font-weight: bold;
-    color: #ffe08a;
-    margin-bottom: 2px;
+    letter-spacing: 1px;
+    color: #ead19a;
+    margin-bottom: 4px;
 }
 
 .BuildList {
@@ -270,31 +381,17 @@
 /* Icons + pretty rows + quick restart (Session 15)                    */
 /* ------------------------------------------------------------------ */
 
-.CardIcon {
-    width: 58px;
-    height: 58px;
-    margin-right: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 4px;
-    background-color: rgba(0, 0, 0, 0.3);
-}
-
-.CardBody {
-    flow-children: down;
-    width: fill-parent-flow(1);
-}
-
 .BuildRow {
     flow-children: right;
-    width: 290px;
+    width: 260px;
     height: 34px;
     margin-top: 2px;
-    padding: 0px 2px 0px 2px;
-    border-radius: 3px;
+    padding: 0px 3px 0px 3px;
+    border-radius: 4px;
 }
 
 .BuildRow:hover {
-    background-color: rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.07);
 }
 
 .BuildIcon {
@@ -326,26 +423,29 @@
 .QuickRestartButton {
     horizontal-align: left;
     vertical-align: top;
-    margin-top: 60px;
+    margin-top: 58px;
     margin-left: 12px;
     padding: 6px 14px 6px 14px;
     min-width: 84px;
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(#33405a), to(#1a2333));
-    border: 1px solid #c9a45a;
-    border-radius: 5px;
+    height: 36px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(rgba(31, 43, 63, 0.95)), to(rgba(14, 20, 31, 0.95)));
+    border: 1px solid rgba(224, 190, 120, 0.45);
+    border-radius: 18px;
+    box-shadow: 0px 3px 10px 2px rgba(0, 0, 0, 0.45);
 }
 
 .QuickRestartButton:hover {
-    border-color: #ffe08a;
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(#4a5e86), to(#26324a));
+    border-color: #ffe4a8;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#354a6a), to(#1c283b));
 }
 
 .QuickRestartButton Label {
     horizontal-align: center;
     vertical-align: center;
-    font-size: 17px;
+    font-size: 15px;
     font-weight: bold;
-    color: #ffe08a;
+    letter-spacing: 1px;
+    color: #ecd39a;
 }
 
 
@@ -364,11 +464,15 @@
 .OmenLabel {
     horizontal-align: center;
     vertical-align: top;
-    margin-top: 90px;
-    font-size: 16px;
+    margin-top: 88px;
+    padding: 4px 16px 4px 16px;
+    font-size: 14px;
     font-weight: bold;
-    color: #e8c873;
-    text-shadow: 0px 1px 4px #000000, 0px 0px 8px #000000;
+    color: #e8d3a0;
+    background-color: rgba(8, 12, 20, 0.66);
+    border: 1px solid rgba(224, 190, 120, 0.22);
+    border-radius: 12px;
+    text-shadow: 0px 1px 3px #000000;
 }
 
 .QuickRestartButton.MenuButton {
@@ -381,71 +485,74 @@
 .DashButton {
     horizontal-align: center;
     vertical-align: bottom;
-    margin-bottom: 150px;
-    width: 136px;
+    margin-bottom: 142px;
+    width: 118px;
     height: 46px;
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(#5a3c1c), to(#2b1a0c));
-    border: 2px solid #ffd76a;
-    border-radius: 8px;
-    box-shadow: 0px 0px 10px #000000aa;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#3f2f15), to(#171006));
+    border: 1px solid #e8c77b;
+    border-top: 2px solid #ffe9b0;
+    border-radius: 23px;
+    box-shadow: 0px 4px 14px 2px rgba(0, 0, 0, 0.65);
+    transition-property: transform, border-color, background-color;
+    transition-duration: 0.1s;
 }
 .DashButton:hover {
-    border-color: #fff0b0;
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(#8a5c24), to(#42260f));
+    border-color: #fff2cc;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#61451e), to(#261a09));
+    transform: scale3d(1.06, 1.06, 1);
 }
 .DashButton Label {
     horizontal-align: center;
     vertical-align: center;
-    font-size: 19px;
+    font-size: 18px;
     font-weight: bold;
-    color: #ffe9a8;
+    letter-spacing: 1px;
+    color: #ffe8ae;
     text-shadow: 0px 1px 3px #000000;
 }
 .DashButton.Disabled {
-    saturation: 0.2;
-    opacity: 0.65;
-    border-color: #8a7a5a;
+    saturation: 0.15;
+    opacity: 0.55;
+    border-color: #7a6a4a;
 }
 
-.CardTitleRow {
-    flow-children: right;
-    horizontal-align: left;
-}
-.CardTitleRow .CardName {
-    margin-left: 6px;
-    margin-top: 0px;
-}
 .CardTags {
     flow-children: right;
-    horizontal-align: left;
-    margin-top: 5px;
+    horizontal-align: center;
+    margin-top: 10px;
 }
 .CardTag {
     font-size: 11px;
-    color: #b8d8f0;
-    background-color: rgba(90, 130, 180, 0.28);
-    border: 1px solid rgba(140, 180, 220, 0.35);
-    border-radius: 3px;
-    padding: 1px 5px 1px 5px;
-    margin-right: 4px;
+    color: #cfe6ff;
+    background-color: rgba(90, 140, 200, 0.2);
+    border: 1px solid rgba(130, 180, 230, 0.32);
+    border-radius: 9px;
+    padding: 2px 7px 2px 7px;
+    margin: 0px 3px 0px 3px;
 }
 
 .RerollButton {
-    width: 100%;
-    height: 40px;
-    margin-top: 6px;
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(#33405a), to(#1a2333));
-    border: 1px solid #c9a45a;
-    border-radius: 4px;
+    horizontal-align: center;
+    width: 260px;
+    height: 44px;
+    margin-top: 18px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#3a2d18), to(#181108));
+    border: 1px solid rgba(232, 199, 123, 0.62);
+    border-radius: 22px;
+    box-shadow: 0px 3px 12px 2px rgba(0, 0, 0, 0.5);
 }
-.RerollButton:hover { border-color: #ffe08a; }
-.RerollButton.Disabled { brightness: 0.45; }
+.RerollButton:hover {
+    border-color: #ffe9b8;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#584221), to(#241809));
+}
+.RerollButton.Disabled { saturation: 0.2; opacity: 0.5; }
 .RerollButton Label {
     horizontal-align: center;
     vertical-align: center;
     font-size: 17px;
     font-weight: bold;
-    color: #ffe08a;
+    letter-spacing: 1px;
+    color: #ffe4a8;
 }
 
 .GoBuild {
@@ -461,24 +568,27 @@
 .InfoOverlay {
     width: 100%;
     height: 100%;
-    background-color: rgba(0, 0, 0, 0.72);
+    background-color: rgba(4, 7, 12, 0.74);
 }
 .InfoFrame {
     horizontal-align: center;
     vertical-align: center;
     flow-children: down;
-    background-color: rgba(10, 14, 22, 0.97);
-    border: 2px solid rgba(201, 164, 90, 0.8);
-    border-radius: 10px;
-    padding: 26px 40px 22px 40px;
-    box-shadow: 0px 6px 24px 8px rgba(0, 0, 0, 0.8);
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(rgba(21, 30, 45, 0.98)), to(rgba(7, 11, 18, 0.99)));
+    border: 1px solid rgba(224, 190, 120, 0.5);
+    border-top: 2px solid rgba(255, 227, 160, 0.72);
+    border-radius: 16px;
+    padding: 24px 36px 20px 36px;
+    box-shadow: 0px 16px 44px 10px rgba(0, 0, 0, 0.82);
 }
 .InfoTitle {
-    font-size: 32px;
+    font-size: 30px;
     font-weight: bold;
-    color: #ffe08a;
+    letter-spacing: 2px;
+    color: #f7dfa4;
     horizontal-align: center;
     margin-bottom: 12px;
+    text-shadow: 0px 2px 8px #000000;
 }
 .RulesFrame { width: 960px; }
 .RulesText {
@@ -519,21 +629,25 @@
 .CodexEmpty { font-size: 22px; color: #c5d0df; horizontal-align: center; margin-top: 80px; }
 
 .CloseButton {
-    width: 220px;
-    height: 46px;
-    margin-top: 14px;
+    width: 200px;
+    height: 42px;
+    margin-top: 12px;
     horizontal-align: center;
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(#33405a), to(#1a2333));
-    border: 1px solid #c9a45a;
-    border-radius: 5px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#34455f), to(#182233));
+    border: 1px solid rgba(224, 190, 120, 0.6);
+    border-radius: 21px;
 }
-.CloseButton:hover { border-color: #ffe08a; }
+.CloseButton:hover {
+    border-color: #ffe9b8;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#4a6187), to(#24334b));
+}
 .CloseButton Label {
     horizontal-align: center;
     vertical-align: center;
-    font-size: 19px;
+    font-size: 17px;
     font-weight: bold;
-    color: #ffe08a;
+    letter-spacing: 1px;
+    color: #ffe4a8;
 }
 
 .PopupLayer {
@@ -559,12 +673,12 @@
 /* Extra shop panel (neutral / event / custom items)                   */
 /* ------------------------------------------------------------------ */
 .ExtraShopButton { margin-left: 288px; }
-.ExtraShopFrame { width: 1140px; height: 1040px; }
+.ExtraShopFrame { width: 1120px; height: 844px; }
 .ExtraShopTopRow {
     width: 100%;
-    height: 58px;
+    height: 60px;
     flow-children: right;
-    margin-bottom: 4px;
+    margin-bottom: 6px;
 }
 .ExtraShopTabs {
     width: 100%;
@@ -600,33 +714,35 @@
 }
 .ExtraShopOwned.Hidden { visibility: collapse; }
 .OwnedCaption {
-    width: 126px;
-    height: 88px;
+    width: 120px;
+    height: 82px;
     vertical-align: center;
-    font-size: 15px;
-    color: #a9c4dc;
+    font-size: 14px;
+    color: #a9bdd4;
     text-align: center;
-    padding-top: 26px;
+    padding-top: 23px;
 }
 .OwnedChip {
-    width: 108px;
-    height: 86px;
-    margin-right: 6px;
-    padding: 4px;
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(#26334a), to(#121a28));
-    border: 1px solid rgba(160, 180, 210, 0.45);
-    border-radius: 6px;
+    width: 112px;
+    height: 80px;
+    margin-right: 7px;
+    padding: 5px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#24324a), to(#111926));
+    border: 1px solid rgba(150, 175, 210, 0.35);
+    border-radius: 8px;
     flow-children: down;
+    transition-property: border-color, background-color;
+    transition-duration: 0.1s;
 }
 .OwnedChip:hover {
-    border-color: #ffe08a;
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(#3a4c6c), to(#182335));
+    border-color: #ffe4a8;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#354a6d), to(#18243a));
 }
-.OwnedChipIcon { width: 34px; height: 34px; horizontal-align: center; }
+.OwnedChipIcon { width: 32px; height: 32px; horizontal-align: center; }
 .OwnedChipName {
     width: 100%;
     height: 18px;
-    font-size: 13px;
+    font-size: 12px;
     color: #f2e9d8;
     text-align: center;
     text-overflow: ellipsis;
@@ -641,107 +757,122 @@
 }
 .ExtraShopGold {
     vertical-align: center;
-    font-size: 24px;
+    font-size: 26px;
     font-weight: bold;
-    color: #ffd35a;
-    margin-right: 14px;
-    margin-left: 6px;
+    color: #ffd76a;
+    margin-right: 16px;
+    margin-left: 4px;
+    text-shadow: 0px 1px 4px #000000;
 }
 .ExtraShopStockInfo {
     vertical-align: center;
-    font-size: 16px;
-    color: #a9c4dc;
-    width: 470px;
+    font-size: 15px;
+    color: #a9bdd4;
+    width: 400px;
 }
 .ExtraShopTopButton {
-    height: 42px;
-    width: 170px;
+    height: 40px;
+    width: 160px;
     margin-left: 10px;
     margin-top: 4px;
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(#3b4b66), to(#1b2536));
-    border: 1px solid rgba(201, 164, 90, 0.65);
-    border-radius: 5px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#2b3b55), to(#151f30));
+    border: 1px solid rgba(224, 190, 120, 0.55);
+    border-radius: 20px;
 }
-.ExtraShopTopButton:hover { border-color: #ffe08a; }
-.ExtraShopTopButton.Disabled { opacity: 0.4; }
+.ExtraShopTopButton:hover {
+    border-color: #ffe9b8;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#40567a), to(#202e45));
+}
+.ExtraShopTopButton.Disabled { saturation: 0.2; opacity: 0.42; }
 .ExtraShopTopButton Label {
     horizontal-align: center;
     vertical-align: center;
-    font-size: 18px;
+    font-size: 16px;
     font-weight: bold;
-    color: #ffe08a;
+    color: #ffe4a8;
 }
 .ExtraShopGrid {
-    width: 1060px;
-    height: 610px;
+    width: 1048px;
+    height: 486px;
     flow-children: down;
     overflow: clip scroll;
     margin-top: 4px;
-    padding: 2px 4px 2px 4px;
+    padding: 4px 4px 4px 4px;
 }
 .ExtraShopRow {
     flow-children: right;
-    width: 1050px;
+    width: 1040px;
 }
 /* --- shelf cards (6 large cards) --- */
 .ExtraShopShelfRow {
     flow-children: right;
-    width: 1050px;
+    width: 1040px;
     horizontal-align: center;
-    margin-top: 16px;
+    margin-top: 6px;
 }
 .ExtraShopShelfCard {
-    width: 158px;
-    height: 300px;
+    width: 160px;
+    height: 318px;
     flow-children: down;
-    margin: 6px;
-    padding: 6px;
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(rgba(32, 44, 66, 0.96)), to(rgba(15, 21, 33, 0.96)));
-    border: 1px solid rgba(201, 164, 90, 0.7);
-    border-radius: 7px;
+    margin: 6px 6px 6px 6px;
+    padding: 10px 8px 10px 8px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#1e2c43), to(#0e141f));
+    border: 1px solid rgba(224, 190, 120, 0.4);
+    border-top: 3px solid rgba(232, 199, 123, 0.7);
+    border-radius: 12px;
+    box-shadow: 0px 6px 18px 3px rgba(0, 0, 0, 0.55);
+    transition-property: transform, border-color, background-color;
+    transition-duration: 0.12s;
 }
 .ExtraShopShelfCard:hover {
-    border: 2px solid #ffe08a;
-    background-color: gradient(linear, 0% 0%, 0% 100%, from(rgba(52, 70, 102, 0.98)), to(rgba(24, 34, 52, 0.98)));
+    transform: scale3d(1.04, 1.04, 1);
+    border: 1px solid #ffe4a8;
+    border-top: 3px solid #fff0c4;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#304663), to(#172233));
 }
-.ExtraShopShelfCard.CantAfford { opacity: 0.48; }
-.ExtraShopShelfCard.SoldOut { opacity: 0.32; }
+.ExtraShopShelfCard.CantAfford { saturation: 0.3; opacity: 0.46; }
+.ExtraShopShelfCard.SoldOut { opacity: 0.3; }
 .ExtraShopShelfIcon {
-    width: 108px;
-    height: 108px;
+    width: 104px;
+    height: 104px;
     horizontal-align: center;
-    margin-top: 4px;
+    margin-top: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    background-color: rgba(0, 0, 0, 0.28);
 }
 .ExtraShopShelfName {
     width: 100%;
     text-align: center;
-    font-size: 16px;
+    font-size: 17px;
     font-weight: bold;
-    color: #f4e6bf;
-    margin-top: 4px;
-    height: 22px;
+    color: #f8ecd2;
+    margin-top: 8px;
+    height: 24px;
 }
 .ExtraShopShelfTags {
     width: 100%;
     text-align: center;
-    font-size: 13px;
+    font-size: 12px;
     color: #8fc3e8;
     height: 20px;
 }
 .ExtraShopShelfPrice {
     width: 100%;
     text-align: center;
-    font-size: 23px;
+    font-size: 24px;
     font-weight: bold;
     color: #ffd35a;
-    margin-top: 2px;
+    margin-top: 8px;
+    text-shadow: 0px 1px 4px #000000;
 }
 .ExtraShopShelfState {
     width: 100%;
     text-align: center;
-    font-size: 14px;
-    color: #ff9b8a;
+    font-size: 13px;
+    color: #ffb08a;
     height: 18px;
+    margin-top: 4px;
 }
 /* --- catalog cards (small, read-only) --- */
 .ExtraShopCard {
@@ -749,13 +880,13 @@
     height: 92px;
     flow-children: down;
     margin: 4px;
-    background-color: rgba(20, 28, 42, 0.92);
-    border: 1px solid rgba(201, 164, 90, 0.55);
-    border-radius: 4px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#1a2538), to(#0d131e));
+    border: 1px solid rgba(224, 190, 120, 0.42);
+    border-radius: 7px;
 }
 .ExtraShopCard:hover {
-    border-color: #ffe08a;
-    background-color: rgba(44, 58, 86, 0.95);
+    border-color: #ffe4a8;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#33496b), to(#1a273b));
 }
 .ExtraShopCard.CantAfford { opacity: 0.42; }
 .ExtraShopIcon {

@@ -346,3 +346,16 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - **货架/物品栏**：`SHOP_INVENTORY_SLOTS=6`（槽 0..5），`SHOP_REFRESH_COST=120`，`SHOP_MAX_REFRESHES_PER_WAVE=1`；`shop_meta.ts` 的 `CURATED_POOL_SHORTS` 精选 120 件上架（图鉴仍 347）。
 - **重要踩坑**：`RespawnHero(false,false)` 会清除所有 Lua modifier。`reviveHero()` 现在调 `reapplyPermanentModifiers()`（基础强化 + 契约 + `upgradeLevels` 全部 `applyUpgrade` + `relicStacks`）。以后任何常驻 modifier 都要能在该函数恢复。
 - **测试**：`npm test` 29/29；`bot_runner.mjs` 支持参数 `<秒> <日志> <kite> <heroId> <contractId> <difficultyId>`，bot 已适配 6 格与英雄/契约草稿。
+
+## Session 60 增量（最新口径，覆盖前文）
+
+- **新增近战英雄「幻影刺客」（`phantom_assassin` / `npc_dota_hero_phantom_assassin`）与 4 个流派**：撒币飞刀（`style_pa_dagger` / `unique_pa_dagger` / 欢欣之刃）、暗影突袭（`style_pa_ambush` / `unique_pa_ambush` / 相位鞋）、魅影硬刚（`style_pa_brawl` / `unique_pa_brawl` / 先锋盾）、玻璃大炮（`style_pa_glass` / `unique_pa_glass` / 铁阔剑）。全部 `hero: "phantom_assassin"` 专属，不进其他英雄池；`RUN_STYLES` 现共 10 条（狙击手 3 / 剑圣 3 / 幻影刺客 4）。
+- **PA 基础强化 `modifier_rogue_base_assassin`**：+180 生命、+16 攻击、+3 护甲、+4 回血/秒、8% 闪避。当前 Dota 的 PA 被动闪避是 **`phantom_assassin_immaterial`（4 级，30/40/50/50%）**，`phantom_assassin_blur` 是 1 级主动隐身；`skillOrder` 必须按 `immaterial → dagger → immaterial → phantom_strike → immaterial → coup_de_grace → immaterial → …` 排列（6 级学大招，7 级满闪避，10 级满匕首，12/18 级大招）。
+- **四个 PA 独特强化（全部纯正面，绝无负面）**：
+  - `unique_pa_dagger` 撒币匕首：每 `interval` 秒（1.2/1.05/0.95/0.85/0.7）自动向 900 码内最近至多 `daggers` 个敌人掷匕首，每把造成攻击力 75+12×(L-1)% 物理伤害（Lv5 再 +15%），每次命中掉 1 金（Lv5 掉 2 金）；`modifier_rogue_u_pa_dagger`，选卡/商店暂停时不触发。仿照窒息匕首粒子 + 音效。
+  - `unique_pa_ambush` 瞬影突袭：每 4 次普攻瞬移到 900 码内最远敌人身边，造成攻击力 110+25×(L-1)% 物理伤害，获得 40+10×(L-1) 攻速持续 3s；击杀立刻刷新计数（`modifier_rogue_u_pa_ambush` + `modifier_rogue_pa_ambush_buff`）。
+  - `unique_pa_brawl` 魅影横扫：闪避 +10+4×(L-1)%（Lv5 +2%）、最大生命 +90×L；每 1.2s 横扫 350 范围造成攻击力 40+10×(L-1)% 物理伤害并回复总伤害 25+5×(L-1)% 生命（`modifier_rogue_u_pa_brawl`，暂停时不触发）。
+  - `unique_pa_glass` 毁灭炮击（玻璃大炮）：所有伤害 +12×L%（Lv5 ×1.25）、攻速 +12×L（Lv5 +15）；每 3 次普攻额外造成攻击力 30+15×(L-1)% 物理伤害并 300 范围 50% 溅射（`modifier_rogue_u_pa_glass`，`ModifierFunction.DAMAGEOUTGOING_PERCENTAGE` + `ATTACKSPEED_BONUS_CONSTANT`）。**没有任何负面词条**——玻璃感来自不投入生存资源的机会成本。
+- **UI 重做**：`hud.xml` 的 `#OfferOverlay` 改为全屏遮罩 `OfferOverlay > OfferBackdrop + OfferDock`；选卡/难度/英雄/流派/契约统一为居中横向大卡（英雄金、流派青、契约橙、难度银；图标框 + 分隔线 + 标签胶囊 + 悬停缩放；3 卡/4 卡宽度自适应）。`hud.ts` 给卡片加 `CardType*` 与 `Count3/Count4` 类、限制最多 4 个标签。`hud.css` 重写顶栏、左侧构筑面板、闪避按钮、装备库（6 张大货架卡、圆角金框、悬停缩放）、弹条 Banner（更小的药丸形）与关闭/刷新按钮。**UI 元素 id 未变**。
+- **实机验证**：PA UI 选难度→英雄（3 卡：狙击手/剑圣/幻影刺客）→ 4 个流派卡 → 契约；4 个流派 bot 分别实机 75 秒跑通（撒币 W4 / 暗影突袭 W3 / 魅影硬刚 W4 三命 1600 血 / 玻璃大炮 W4），`ab` 在 7 级为 `[1,1,4,1]`（Q1 W1 E4 R1），6 级已学大招；`modifier_rogue_base_assassin` 与各流派 modifier 实际挂载。`npm run build` 通过、`npm test` 30/30。
+- **bot harness 更新**：`bot.lua` 增 PA 战斗分支（甩匕、幻影突袭、闪避、近战贴脸）、`styleUnique` 映射（流派卡 offeredIds 是 unique id，不是 style id）；`bot_runner.mjs` 第 8 参数可选 `style_*`。

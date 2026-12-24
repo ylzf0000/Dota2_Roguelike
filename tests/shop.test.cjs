@@ -96,12 +96,12 @@ test("shop metadata: tags exist for core items and custom items are tagged", () 
   check("item_rogue_flame_cloak", "灼烧");
 });
 
-test("shop styles: 6 pure-positive opening styles across 2 heroes with valid uniques + starter items", () => {
-  assert.equal(Styles.RUN_STYLES.length, 6);
+test("shop styles: 10 pure-positive opening styles across 3 heroes with valid uniques + starter items", () => {
+  assert.equal(Styles.RUN_STYLES.length, 10);
   const itemIds = new Set(Shop.SHOP_ITEMS.map(i => i.id));
   const seenUnique = new Set();
   const heroIds = new Set(Styles.RUN_STYLES.map(s => s.heroId));
-  assert.equal(heroIds.size, 2);
+  assert.equal(heroIds.size, 3);
   for (const s of Styles.RUN_STYLES) {
     assert.ok(s.name && s.tagline && s.shopTags.length > 0 && s.upgradeTags.length > 0);
     const u = Upgrades.findUpgrade(s.uniqueUpgrade);
@@ -116,6 +116,11 @@ test("shop styles: 6 pure-positive opening styles across 2 heroes with valid uni
   }
   assert.equal(Styles.stylesForHero("sniper").length, 3);
   assert.equal(Styles.stylesForHero("juggernaut").length, 3);
+  assert.equal(Styles.stylesForHero("phantom_assassin").length, 4);
+  assert.ok(Styles.findRunStyle("style_pa_dagger"));
+  assert.ok(Styles.findRunStyle("style_pa_ambush"));
+  assert.ok(Styles.findRunStyle("style_pa_brawl"));
+  assert.ok(Styles.findRunStyle("style_pa_glass"));
   assert.ok(Styles.findRunStyle("style_assassinate"));
   assert.equal(Styles.findRunStyle("nope"), undefined);
   // favored tags from style + upgrades are non-empty
@@ -123,36 +128,62 @@ test("shop styles: 6 pure-positive opening styles across 2 heroes with valid uni
   assert.ok(fav.includes("暴击") && fav.includes("灼烧"));
 });
 
-test("heroes: two playable heroes (ranged + melee) with distinct base modifiers and skill orders", () => {
+test("heroes: three playable heroes (one ranged + two melee) with distinct base modifiers and skill orders", () => {
   const H = require(path.join(B, "heroes.js"));
-  assert.equal(H.HEROES.length, 2);
+  assert.equal(H.HEROES.length, 3);
   const sniper = H.findHero("sniper");
   const jugg = H.findHero("juggernaut");
-  assert.ok(sniper && jugg);
+  const pa = H.findHero("phantom_assassin");
+  assert.ok(sniper && jugg && pa);
   assert.equal(sniper.melee, false);
   assert.equal(jugg.melee, true);
+  assert.equal(pa.melee, true);
   assert.equal(sniper.heroName, "npc_dota_hero_sniper");
   assert.equal(jugg.heroName, "npc_dota_hero_juggernaut");
+  assert.equal(pa.heroName, "npc_dota_hero_phantom_assassin");
   assert.notEqual(sniper.baseModifier, jugg.baseModifier);
-  assert.ok(sniper.skillOrder.every(n => n.indexOf("sniper_") === 0));
+  assert.notEqual(pa.baseModifier, jugg.baseModifier);
+  assert.notEqual(pa.baseModifier, sniper.baseModifier);
+  assert.ok(sniper.skillOrder.every(n => n === "" || n.indexOf("sniper_") === 0));
   assert.ok(jugg.skillOrder.some(n => n === "juggernaut_blade_fury"));
   assert.ok(jugg.skillOrder.indexOf("sniper_shrapnel") < 0);
+  assert.ok(pa.skillOrder.some(n => n === "phantom_assassin_stifling_dagger"));
+  assert.ok(pa.skillOrder.some(n => n === "phantom_assassin_phantom_strike"));
+  assert.ok(pa.skillOrder.some(n => n === "phantom_assassin_immaterial"));
+  assert.equal(pa.skillOrder[0], "phantom_assassin_immaterial");
+  assert.ok(pa.skillOrder.some(n => n === "phantom_assassin_coup_de_grace"));
+  assert.equal(pa.skillOrder.indexOf("sniper_shrapnel") < 0, true);
+  // Ultimate unlocked at hero level 6 in the per-level plan.
+  assert.equal(pa.skillOrder[5], "phantom_assassin_coup_de_grace");
   assert.equal(H.defaultHero().id, "sniper");
 });
 
-test("hero-scoped upgrades: sniper uniques never leak to juggernaut and vice versa", () => {
+test("hero-scoped upgrades: each hero only sees its own uniques; PA's four styles stay on PA", () => {
   const D = require(path.join(B, "draft.js"));
   const sniperPool = D.draftablePool({}, "sniper").map(u => u.id);
   const juggPool = D.draftablePool({}, "juggernaut").map(u => u.id);
+  const paPool = D.draftablePool({}, "phantom_assassin").map(u => u.id);
   assert.ok(sniperPool.includes("unique_shrapnel") && sniperPool.includes("unique_assassinate"));
   assert.equal(sniperPool.includes("unique_whirlwind"), false);
   assert.equal(sniperPool.includes("unique_blood_slash"), false);
+  assert.equal(sniperPool.includes("unique_pa_dagger"), false);
   assert.ok(juggPool.includes("unique_whirlwind") && juggPool.includes("unique_blood_slash"));
   assert.equal(juggPool.includes("unique_shrapnel"), false);
   assert.equal(juggPool.includes("unique_assassinate"), false);
   assert.equal(juggPool.includes("assassinate_aoe"), false);
   assert.equal(juggPool.includes("range"), false);
   assert.ok(juggPool.includes("unique_split"));
+  assert.equal(juggPool.includes("unique_pa_glass"), false);
+  for (const id of ["unique_pa_dagger", "unique_pa_ambush", "unique_pa_brawl", "unique_pa_glass"]) {
+    assert.ok(paPool.includes(id), "PA pool missing " + id);
+    assert.equal(sniperPool.includes(id), false);
+    assert.equal(juggPool.includes(id), false);
+  }
+  assert.equal(paPool.includes("unique_split"), true); // shared with other heroes
+  assert.equal(paPool.includes("unique_shrapnel"), false);
+  assert.equal(paPool.includes("unique_whirlwind"), false);
+  assert.equal(paPool.includes("unique_blood_slash"), false);
+  assert.equal(paPool.includes("range"), false);
   // 40 draws for each hero: no foreign exclusive upgrades ever offered
   for (let seed = 1; seed <= 40; seed++) {
     for (const d of D.rollUpgradeOffer({}, 3, new R.Rng(seed), [], "juggernaut")) {
@@ -161,6 +192,35 @@ test("hero-scoped upgrades: sniper uniques never leak to juggernaut and vice ver
     for (const d of D.rollUpgradeOffer({}, 3, new R.Rng(seed), [], "sniper")) {
       assert.ok(sniperPool.includes(d.id), "sniper offered foreign upgrade " + d.id);
     }
+    for (const d of D.rollUpgradeOffer({}, 3, new R.Rng(seed), [], "phantom_assassin")) {
+      assert.ok(paPool.includes(d.id), "PA offered foreign upgrade " + d.id);
+    }
+  }
+});
+
+test("PA four styles: pure-positive numbers and no numeric downsides", () => {
+  const V = require(path.join(B, "upgrade_values.js"));
+  for (const id of ["unique_pa_dagger", "unique_pa_ambush", "unique_pa_glass"]) {
+    for (let lvl = 1; lvl <= 5; lvl++) {
+      const v = V.upgradeNumbers(id, lvl);
+      for (const k of Object.keys(v)) assert.ok(v[k] > 0, `${id} L${lvl}.${k} must be positive`);
+    }
+  }
+  for (let lvl = 1; lvl <= 5; lvl++) {
+    const v = V.upgradeNumbers("unique_pa_brawl", lvl);
+    for (const k of Object.keys(v)) assert.ok(v[k] > 0, `unique_pa_brawl L${lvl}.${k} must be positive`);
+  }
+  // Brawl evasion adds on top of base/native evasion and never subtracts.
+  assert.ok(V.upgradeNumbers("unique_pa_brawl", 5).evasionPct > V.upgradeNumbers("unique_pa_brawl", 1).evasionPct);
+  // Glass cannon is pure upside: damage/attack speed/proc all increase with level.
+  assert.ok(V.upgradeNumbers("unique_pa_glass", 5).dmgPct > V.upgradeNumbers("unique_pa_glass", 1).dmgPct);
+  assert.ok(V.upgradeNumbers("unique_pa_glass", 5).asBonus > V.upgradeNumbers("unique_pa_glass", 1).asBonus);
+  assert.ok(V.upgradeNumbers("unique_pa_dagger", 5).daggers > V.upgradeNumbers("unique_pa_dagger", 1).daggers);
+  assert.ok(V.upgradeNumbers("unique_pa_ambush", 5).atkPct > V.upgradeNumbers("unique_pa_ambush", 1).atkPct);
+  for (const id of ["unique_pa_dagger", "unique_pa_ambush", "unique_pa_brawl", "unique_pa_glass"]) {
+    const desc = Upgrades.upgradeDesc(id, 1);
+    assert.equal(desc.includes("减"), false, id + " desc must not mention a penalty: " + desc);
+    assert.equal(desc.includes("承受伤害"), false, id + " desc must not add incoming damage: " + desc);
   }
 });
 
