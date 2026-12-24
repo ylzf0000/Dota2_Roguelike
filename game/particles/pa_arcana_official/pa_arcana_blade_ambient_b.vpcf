@@ -1,0 +1,70 @@
+<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:vpcf59:version{6cf97bfa-52a0-441a-87f0-856fb7aaa129} -->
+{
+	_class = "CParticleSystemDefinition"
+	m_bShouldHitboxesFallbackToRenderBounds = false
+	m_nMaxParticles = 0
+	m_hSnapshot = resource:"particles/models/heroes/phantom_assassin/pa_arcana_weapon_b.vsnap"
+	m_nSnapshotControlPoint = 6
+	m_nBehaviorVersion = 12
+	m_controlPointConfigurations = 
+	[
+		{
+			m_name = "preview"
+			m_drivers = 
+			[
+				{
+					m_iAttachType = "PATTACH_POINT_FOLLOW"
+					m_attachmentName = "attach_attack2"
+					m_entityName = "parent"
+				},
+			]
+			m_previewState = 
+			{
+				m_previewModel = "models/heroes/phantom_assassin/pa_arcana_weapons.vmdl"
+			}
+		},
+	]
+	m_PreEmissionOperators = 
+	[
+		{
+			_class = "C_OP_RemapCPtoCP"
+			m_flOutputMax = 0.0
+			m_flOutputMin = 1.0
+			m_nOutputControlPoint = 12
+			m_flInputMax = 100.0
+			m_flInputMin = 100.0
+			m_nInputControlPoint = 26
+		},
+		{
+			_class = "C_OP_RemapCPtoCP"
+			m_nOutputControlPoint = 11
+			m_flInputMax = 100.0
+			m_flInputMin = 100.0
+			m_nInputControlPoint = 26
+		},
+		{
+			_class = "C_OP_RemapCPtoCP"
+			m_nInputControlPoint = 26
+			m_flInputMin = 40.0
+			m_flInputMax = 40.0
+			m_nOutputControlPoint = 10
+			m_flOpStrength = 
+			{
+				m_nType = "PF_TYPE_CONTROL_POINT_COMPONENT"
+				m_nControlPoint = 12
+				m_nVectorComponent = 0
+				m_nMapType = "PF_MAP_TYPE_REMAP"
+				m_flInput0 = 0.0
+				m_flInput1 = 1.0
+				m_flOutput0 = 0.0
+				m_flOutput1 = 1.0
+			}
+		},
+	]
+	m_Children = 
+	[
+		{
+			m_ChildRef = resource:"particles/pa_arcana_official/pa_arcana_blade.vpcf"
+		},
+	]
+}
