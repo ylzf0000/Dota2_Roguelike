@@ -47,6 +47,8 @@ const HERO_NAME = "npc_dota_hero_sniper";
 // ---------------------------------------------------------------------------
 const PA_ARCANA_MODEL = "models/heroes/phantom_assassin/pa_arcana.vmdl";
 const PA_ARCANA_IDLE_SEQ = "arcana_idle";
+/** Blue-violet shadow aura around PA (visible at gameplay camera distance). */
+const PA_ARCANA_AURA_PARTICLE = "particles/units/heroes/hero_phantom_assassin/phantom_assassin_blur.vpcf";
 interface PaLookPiece {
     model: string;
     attach: string;
@@ -372,6 +374,8 @@ export class GameMode {
     private hero?: CDOTA_BaseNPC_Hero;
     /** Rigid visual pieces attached for the PA Arcana look (daggers, helm, shoulder, cape). */
     private paLookProps: CBaseEntity[] = [];
+    /** Persistent particle index for the PA Arcana shadow aura. */
+    private paLookParticles: ParticleID[] = [];
     private center = Vector(0, 0, 0);
     private enemies: EnemyInfo[] = [];
     private wave = 1;
@@ -471,7 +475,7 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_base_attack.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_stifling_dagger.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_phantom_strike.vpcf", context);
-        PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_blur.vpcf", context);
+        PrecacheResource("particle", PA_ARCANA_AURA_PARTICLE, context);
         PrecacheResource("particle", "particles/units/heroes/hero_phantom_assassin/phantom_assassin_coup_de_grace.vpcf", context);
         // PA Arcana custom look (applied at runtime in applyPaArcanaLook):
         // Arcana body + rigid blades/armour props attached to the hero.
@@ -2106,11 +2110,16 @@ export class GameMode {
         this.publishState();
     }
 
-    private clearPaLookProps(): void {
+    private clearPaArcanaLook(): void {
         for (const p of this.paLookProps) {
             if (p && !p.IsNull()) p.RemoveSelf();
         }
         this.paLookProps = [];
+        for (const pfx of this.paLookParticles) {
+            ParticleManager.DestroyParticle(pfx, false);
+            ParticleManager.ReleaseParticleIndex(pfx);
+        }
+        this.paLookParticles = [];
     }
 
     /**
@@ -2128,7 +2137,7 @@ export class GameMode {
             hero.AddActivityModifier("arcana");
         }
         if (resetPose) hero.SetSequence(PA_ARCANA_IDLE_SEQ);
-        this.clearPaLookProps();
+        this.clearPaArcanaLook();
         for (const piece of PA_LOOK_PIECES) {
             const p = SpawnEntityFromTableSynchronous("prop_dynamic", {
                 model: piece.model,
@@ -2145,6 +2154,9 @@ export class GameMode {
             }
             this.paLookProps.push(p);
         }
+        // Persistent blue-violet shadow aura (phantom_assassin_blur particle).
+        const aura = ParticleManager.CreateParticle(PA_ARCANA_AURA_PARTICLE, ParticleAttachment.ABSORIGIN_FOLLOW, hero);
+        if (aura !== undefined && aura !== 0) this.paLookParticles.push(aura);
     }
 
     /** Swap the native hero during the hero draft (keeps position/gold/camera). */
@@ -2168,7 +2180,7 @@ export class GameMode {
         if (def.heroName === "npc_dota_hero_phantom_assassin") {
             this.applyPaArcanaLook(hero, true);
         } else {
-            this.clearPaLookProps();
+            this.clearPaArcanaLook();
         }
         this.publishState();
         print(`[roguelike] hero switched to ${def.id} (${def.heroName})`);
@@ -2683,7 +2695,7 @@ export class GameMode {
         this.relicStacks = {};
         this.dashReadyAt = 0;
 
-        this.clearPaLookProps();
+        this.clearPaArcanaLook();
         const oldHero = this.hero;
         if (oldHero && !oldHero.IsNull()) {
             this.removeAllItems(oldHero);
