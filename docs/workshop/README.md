@@ -5,8 +5,8 @@
 - **标题**: Dota 肉鸽幸存者 — Sniper Roguelike
 - **可见性**: 公开
 - **首次发布**: 2026-12-19 13:34（本地时间）
-- **最近更新（addonversion 1.0.5 / Session 52 更换封面）**: 2026-12-20 14:22:38（本地时间）
-- **大小**: ≈4.43 MB（Steam API file_size 4,432,273 bytes）
+- **最近更新（addonversion 1.0.6 / Session 61 三英雄 + PA 至宝 + 商店 2.0）**: 2026-12-24 22:25:58（本地时间）
+- **大小**: ≈7.69 MB（Steam API file_size 7,694,186 bytes）
 
 ## 发布材料
 - `game/addoninfo.txt` — addontitle / addonauthor / addonversion / addonTagline / addonDescription
@@ -19,7 +19,7 @@
 3. 控制台输入 `assetbrowser` 打开 Asset Browser → 工具栏上的 Steam 图标 → 打开 **Workshop Manager**。
 4. 点列表里已发布的条目 → 上传按钮（↑）→ 直接「提交」即可覆盖更新。
    - 更新时**必须重新选 `docs/workshop/preview.png`**（否则可能报错误代码 2 / 预览为空）；改 changelog；标题可用 UIA ValuePattern 填入。
-   - Session 50（12-19 20:10）上传：标题去掉 v2、描述更新为 21 强化版；Session 51（12-19 20:25）上传：changelog = 暗杀光点根因修复，addonversion 1.0.4；Session 52（12-20 14:22）上传：更换新封面 `docs/workshop/preview.png`（标题/描述不变），changelog 写明更新封面，addonversion 1.0.5。
+   - Session 50（12-19 20:10）上传：标题去掉 v2、描述更新为 21 强化版；Session 51（12-19 20:25）上传：changelog = 暗杀光点根因修复，addonversion 1.0.4；Session 52（12-20 14:22）上传：更换新封面 `docs/workshop/preview.png`（标题/描述不变），changelog 写明更新封面，addonversion 1.0.5。Session 61（12-24 22:25）上传：addonversion 1.0.6，标题保持 `Dota 肉鸽幸存者 — Sniper Roguelike`，描述更新为三英雄/27 强化/商店 2.0 版，changelog 记剑圣+幻影刺客（官方至宝）、新地图与敌人、商店 2.0/难度/契约、UI 翻新，重新选择 `docs/workshop/preview.png`；成功提示「物品已成功更新至 Steam 创意工坊！」，publish_data 22:25:58、Steam API file_size 7,694,186 确认。
 5. 上传后 ID 不变；可在 `...\dota 2 beta\game\dota_addons\vpks\3858675797\publish_data.txt` 看最后一次发布信息。
 
 ## 备注

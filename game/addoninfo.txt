@@ -2,9 +2,9 @@
 {
 	"addontitle"				"Dota 肉鸽幸存者"
 	"addonauthor"				"ylzf0000"
-	"addonversion"			"1.0.5"
-	"addonTagline"			"一个人一把狙，杀穿无尽怪潮！"
-	"addonDescription"		"类《吸血鬼幸存者》的 Dota 2 动作肉鸽：狙击手自动开火，把一波怪全部杀光才能进入下一波。清完一波三选一强化（不暂停），21 种强化含满级进化与 5 种机制型强化（叠层 / 条件 / 任务 / 转化 / 触发专精）；开局三选一独特强化，每局随机环境词条，稀有度真实影响抽取，每局 1 次免费重抽。击杀获得原生经验与金币，F4 打开 Dota 原生商店（右键直接购买）。每 5 波 BOSS 来袭，波次越深怪越强；支持原生技能、天赋、A杖与魔晶。 A Vampire-Survivors-style action roguelike in Dota 2: play Sniper, auto-attack, and clear every creep of a wave to advance. Pick one of three upgrades after each wave (no pause): 21 upgrades with evolutions and 5 mechanic-first ones (stacking / condition / quest / conversion / proc mastery). Draft a unique opening upgrade, roll one run omen, real rarity weights, and one free reroll per run. Earn native XP and gold; buy items in the native Dota shop (F4, right-click). A hero boss every 5 waves; supports native abilities, talents, Aghanim's Scepter and Shard."
+	"addonversion"			"1.0.6"
+	"addonTagline"			"三英雄 · 27 强化 · 纯正面装备肉鸽，杀穿无尽怪潮！"
+	"addonDescription"		"类《吸血鬼幸存者》的 Dota 2 动作肉鸽。开局依次选择难度、英雄与流派：狙击手（远程）、剑圣（近战）、幻影刺客（近战，撒币飞刀 / 暗影突袭 / 魅影硬刚 / 玻璃大炮四流派）。清完一波三选一强化，27 个强化含 9 个独特强化与满级进化；每局随机纯增益词条与三选一契约。统一装备库每波刷新 6 件纯正面装备，347 件全量图鉴，6 格物品栏真实取舍；所有装备、词条、契约均无任何负面效果。18 个 Dota 英雄精英、13 种中立怪、6 个英雄 Boss，支持原生技能/天赋/A杖与魔晶、通用闪避与三条命保护。 A Vampire-Survivors-style action roguelike in Dota 2. Pick difficulty, hero and style: Sniper (ranged), Juggernaut (melee) or Phantom Assassin (melee, with four styles: Coin Dagger / Shadow Ambush / Phantom Brawl / Glass Cannon). Clear every creep of a wave, then choose one of three upgrades: 27 upgrades including 9 unique styles and level-5 evolutions, plus a pure-buff random omen and a 3-choice contract each run. The unified Armory offers 6 random pure-positive items per wave, a full 347-item codex and 6 inventory slots for real trade-offs — no item, omen or contract has any downside. Fight 18 hero elites, 13 neutral creep types and 6 hero bosses, with native abilities/talents/Aghanim's Scepter & Shard, a universal dash and three-lives protection."
 	"maps"					"rogue_arena"
 	"IsPlayable"				"1"
 	"rogue_arena"
