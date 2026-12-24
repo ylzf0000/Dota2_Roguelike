@@ -94,17 +94,19 @@ test("weighted draft: distinct picks, never above max level, deterministic with 
     assert.deepEqual(D.rollUpgradeOffer(maxed, 3, new Rng(1)), []);
 });
 
-test("weighted draft: epic items are rarer than common items", () => {
-    let common = 0, epic = 0, total = 0;
-    for (let i = 0; i < 1200; i++) {
-        for (const d of D.rollUpgradeOffer({}, 3, new Rng(5000 + i))) {
-            total++;
-            if (d.rarity === 0) common++;
-            if (d.rarity === 2) epic++;
+test("weighted draft: epic items are rarer than common items (per hero pool)", () => {
+    for (const heroId of ["sniper", "juggernaut"]) {
+        let common = 0, epic = 0, total = 0;
+        for (let i = 0; i < 1200; i++) {
+            for (const d of D.rollUpgradeOffer({}, 3, new Rng(5000 + i), [], heroId)) {
+                total++;
+                if (d.rarity === 0) common++;
+                if (d.rarity === 2) epic++;
+            }
         }
+        assert.ok(total > 3000);
+        assert.ok(common > epic, `${heroId}: common ${common} should exceed epic ${epic}`);
     }
-    assert.ok(total > 3000);
-    assert.ok(common > epic, `common ${common} should exceed epic ${epic}`);
 });
 
 test("Rng: deterministic, bounded, integer range", () => {

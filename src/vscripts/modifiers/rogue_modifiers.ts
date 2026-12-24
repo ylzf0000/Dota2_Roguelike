@@ -120,6 +120,46 @@ export class modifier_rogue_base extends BaseModifier {
     GetModifierHealthRegenConstant(): number { return 3; }
 }
 
+/**
+ * Melee hero base buff (Juggernaut): closer to the fight, so he gets extra
+ * bulk, armor, regen and 12% attack lifesteal to stay alive without items.
+ */
+@registerModifier()
+export class modifier_rogue_base_melee extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [
+            ModifierFunction.PREATTACK_BONUS_DAMAGE,
+            ModifierFunction.PHYSICAL_ARMOR_BONUS,
+            ModifierFunction.HEALTH_REGEN_CONSTANT,
+            ModifierFunction.HEALTH_BONUS,
+            ModifierFunction.ON_ATTACK_LANDED,
+        ];
+    }
+    GetModifierPreAttack_BonusDamage(): number { return 20; }
+    GetModifierPhysicalArmorBonus(): number { return 4; }
+    GetModifierHealthRegenConstant(): number { return 4; }
+    GetModifierHealthBonus(): number { return 250; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return;
+        const heal = attackDamageFor(event.damage) * 0.12;
+        if (heal > 0 && parent.IsAlive()) parent.Heal(heal, undefined);
+    }
+}
+
+/** 铁壁契约：最大生命 +15%（由升级数值固化，不可移除的纯增益）。 */
+@registerModifier()
+export class modifier_rogue_contract_bulwark extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.HEALTH_BONUS]; }
+    GetModifierHealthBonus(): number {
+        const parent = this.GetParent();
+        return Math.round(parent.GetBaseMaxHealth() * 0.15);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Crit: procedural 8%/level, 200% (300% at max level).
 // ---------------------------------------------------------------------------
@@ -668,6 +708,146 @@ export class modifier_rogue_u_split extends BaseModifier {
             });
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Session 59: melee (Juggernaut) uniques + dash guard
+// ---------------------------------------------------------------------------
+
+/** 剑刃风暴：每 N 次普攻触发一次持续旋风的触发器。 */
+@registerModifier()
+export class modifier_rogue_u_whirlwind extends BaseModifier {
+    private attacks = 0;
+
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ON_ATTACK_LANDED]; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return;
+        if (isSplitArrow()) return;
+        this.attacks += 1;
+        const lvl = Math.max(1, this.GetStackCount());
+        const v = upgradeNumbers("unique_whirlwind", lvl);
+        if (this.attacks % Math.max(1, Math.floor(v.interval)) !== 0) return;
+        if (parent.FindModifierByName("modifier_rogue_whirlwind_spin") !== undefined) return;
+        const spin = parent.AddNewModifier(parent, undefined, "modifier_rogue_whirlwind_spin", { duration: v.duration });
+        if (spin !== undefined) spin.SetStackCount(lvl);
+    }
+}
+
+/** 剑刃风暴旋转态：每 0.4s 对周围敌人造成伤害，并 +15% 移速。 */
+@registerModifier()
+export class modifier_rogue_whirlwind_spin extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    IsPurgable(): boolean { return false; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.MOVESPEED_BONUS_PERCENTAGE]; }
+    GetModifierMoveSpeedBonus_Percentage(): number {
+        return upgradeNumbers("unique_whirlwind", Math.max(1, this.GetStackCount())).msPct;
+    }
+    OnCreated(): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        const lvl = Math.max(1, this.GetStackCount());
+        const v = upgradeNumbers("unique_whirlwind", lvl);
+        EmitSoundOn("Hero_Juggernaut.BladeFuryStart", parent);
+        const fx = ParticleManager.CreateParticle(
+            "particles/units/heroes/hero_juggernaut/juggernaut_blade_fury.vpcf",
+            ParticleAttachment.ABSORIGIN_FOLLOW,
+            parent,
+        );
+        Timers.CreateTimer(v.duration, () => {
+            ParticleManager.DestroyParticle(fx, false);
+            ParticleManager.ReleaseParticleIndex(fx);
+        });
+        this.StartIntervalThink(0.4);
+    }
+    OnIntervalThink(): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (!parent || parent.IsNull() || !parent.IsAlive()) return;
+        const lvl = Math.max(1, this.GetStackCount());
+        const v = upgradeNumbers("unique_whirlwind", lvl);
+        const enemies = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            parent.GetAbsOrigin(),
+            undefined,
+            v.radius,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.ANY,
+            false,
+        );
+        const tickDmg = scaleProcDamage(parent, v.dps * 0.4);
+        for (const enemy of enemies) {
+            if (!enemy || enemy.IsNull() || !enemy.IsAlive()) continue;
+            ApplyDamage({
+                victim: enemy,
+                attacker: parent,
+                damage: tickDmg,
+                damage_type: DamageTypes.MAGICAL,
+            });
+        }
+    }
+}
+
+/** 饮血斩：每 N 次普攻对目标及周围范围造成攻击力倍率伤害，并按伤害吸血。 */
+@registerModifier()
+export class modifier_rogue_u_blood_slash extends BaseModifier {
+    private attacks = 0;
+
+    IsHidden(): boolean { return true; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.ON_ATTACK_LANDED]; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (event.attacker !== parent) return;
+        if (isSplitArrow()) return;
+        const target = event.target;
+        if (!target || target.IsNull()) return;
+        this.attacks += 1;
+        const lvl = Math.max(1, this.GetStackCount());
+        const v = upgradeNumbers("unique_blood_slash", lvl);
+        if (this.attacks % Math.max(1, Math.floor(v.interval)) !== 0) return;
+
+        const slashDmg = scaleProcDamage(parent, attackDamageFor(event.damage) * (v.bonusPct / 100));
+        if (slashDmg <= 0) return;
+        let total = 0;
+        if (target.IsAlive()) {
+            ApplyDamage({ victim: target, attacker: parent, damage: slashDmg, damage_type: DamageTypes.PHYSICAL });
+            total += slashDmg;
+        }
+        const nearby = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            target.GetAbsOrigin(),
+            undefined,
+            v.radius,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.ANY,
+            false,
+        );
+        const splashDmg = slashDmg * 0.6;
+        for (const enemy of nearby) {
+            if (!enemy || enemy.IsNull() || enemy === target || !enemy.IsAlive()) continue;
+            ApplyDamage({ victim: enemy, attacker: parent, damage: splashDmg, damage_type: DamageTypes.PHYSICAL });
+            total += splashDmg;
+        }
+        const heal = total * (v.healPct / 100);
+        if (heal > 0 && parent.IsAlive()) parent.Heal(heal, undefined);
+        EmitSoundOn("Hero_Juggernaut.BladeDance", parent);
+    }
+}
+
+/** 闪避后的短暂减伤（纯保护，不扣属性）。 */
+@registerModifier()
+export class modifier_rogue_dash_guard extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    IsPurgable(): boolean { return false; }
+    DeclareFunctions(): ModifierFunction[] { return [ModifierFunction.INCOMING_DAMAGE_PERCENTAGE]; }
+    GetModifierIncomingDamage_Percentage(_event: ModifierAttackEvent): number { return -60; }
 }
 
 // ---------------------------------------------------------------------------

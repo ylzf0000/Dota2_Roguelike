@@ -23,18 +23,19 @@ export function upgradeWeight(def: UpgradeDef): number {
     return rarityWeight(def.rarity) * (def.unique ? 0.6 : 1);
 }
 
-/** The still-pickable pool: not yet at max level. */
-export function draftablePool(levels: Record<string, number>): UpgradeDef[] {
+/** The still-pickable pool: not yet at max level, and usable by this hero. */
+export function draftablePool(levels: Record<string, number>, heroId?: string): UpgradeDef[] {
     const pool: UpgradeDef[] = [];
     for (const def of UPGRADES) {
+        if (heroId !== undefined && def.hero !== undefined && def.hero !== heroId) continue;
         if ((levels[def.id] ?? 0) < def.maxLevel) pool.push(def);
     }
     return pool;
 }
 
 /** Weighted sampling WITHOUT replacement. */
-export function rollUpgradeOffer(levels: Record<string, number>, count: number, rng: RandomSource, favoredTags: string[] = []): UpgradeDef[] {
-    const pool = draftablePool(levels);
+export function rollUpgradeOffer(levels: Record<string, number>, count: number, rng: RandomSource, favoredTags: string[] = [], heroId?: string): UpgradeDef[] {
+    const pool = draftablePool(levels, heroId);
     const picked: UpgradeDef[] = [];
     while (picked.length < count && pool.length > 0) {
         const weights: number[] = [];

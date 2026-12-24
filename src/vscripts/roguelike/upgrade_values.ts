@@ -132,6 +132,22 @@ export function upgradeNumbers(id: string, lvl: number): UpgradeNumbers {
                 tierSize: 2,
                 tierTargets: 1,
             };
+        case "unique_whirlwind":
+            return {
+                interval: 5,
+                duration: 2.5,
+                radius: 320,
+                msPct: 15,
+                dps: (50 + 32 * (L - 1)) * (evolved ? 1.5 : 1),
+                evoMult: 1.5,
+            };
+        case "unique_blood_slash":
+            return {
+                interval: 4,
+                radius: 300,
+                bonusPct: 120 + 25 * (L - 1),
+                healPct: 35 + 5 * (L - 1),
+            };
         case "assassinate_aoe":
             return { radius: 550 };
         case "focus":

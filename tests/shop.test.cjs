@@ -15,7 +15,7 @@ test("shop catalog: unified list has all categories and rollable pool is pure-po
   assert.ok(Shop.SHOP_ITEMS.length >= 300);
   const cats = new Set(Shop.SHOP_ITEMS.map(i => i.cat));
   for (const c of ["basic", "neutral", "event", "custom"]) assert.ok(cats.has(c), "missing cat " + c);
-  assert.ok(pool.length >= 120, "roll pool too small: " + pool.length);
+  assert.ok(pool.length >= 90 && pool.length <= 120, "curated roll pool should be 90..120: " + pool.length);
 
   const ids = new Set(pool.map(i => i.id));
   // Known self-harm / utility items never appear on the shelf.
@@ -96,24 +96,86 @@ test("shop metadata: tags exist for core items and custom items are tagged", () 
   check("item_rogue_flame_cloak", "灼烧");
 });
 
-test("shop styles: 3 pure-positive opening styles with valid unique + starter item", () => {
-  assert.equal(Styles.RUN_STYLES.length, 3);
+test("shop styles: 6 pure-positive opening styles across 2 heroes with valid uniques + starter items", () => {
+  assert.equal(Styles.RUN_STYLES.length, 6);
   const itemIds = new Set(Shop.SHOP_ITEMS.map(i => i.id));
   const seenUnique = new Set();
+  const heroIds = new Set(Styles.RUN_STYLES.map(s => s.heroId));
+  assert.equal(heroIds.size, 2);
   for (const s of Styles.RUN_STYLES) {
     assert.ok(s.name && s.tagline && s.shopTags.length > 0 && s.upgradeTags.length > 0);
-    assert.ok(Upgrades.findUpgrade(s.uniqueUpgrade), "unique missing " + s.uniqueUpgrade);
+    const u = Upgrades.findUpgrade(s.uniqueUpgrade);
+    assert.ok(u, "unique missing " + s.uniqueUpgrade);
+    assert.ok(u.hero === undefined || u.hero === s.heroId, "style unique must belong to its hero: " + s.id);
     assert.ok(itemIds.has(s.startingItem), "starter item missing " + s.startingItem);
     assert.ok(Meta.shopMetaFor(Shop.SHOP_ITEMS.find(i => i.id === s.startingItem)).rollable);
-    assert.equal(seenUnique.has(s.uniqueUpgrade), false);
-    seenUnique.add(s.uniqueUpgrade);
-    assert.equal(Styles.findRunStyleByUnique(s.uniqueUpgrade).id, s.id);
+    const key = s.heroId + ":" + s.uniqueUpgrade;
+    assert.equal(seenUnique.has(key), false, "duplicate unique in same hero: " + key);
+    seenUnique.add(key);
+    assert.equal(Styles.findRunStyleByUnique(s.uniqueUpgrade, s.heroId).id, s.id);
   }
+  assert.equal(Styles.stylesForHero("sniper").length, 3);
+  assert.equal(Styles.stylesForHero("juggernaut").length, 3);
   assert.ok(Styles.findRunStyle("style_assassinate"));
   assert.equal(Styles.findRunStyle("nope"), undefined);
   // favored tags from style + upgrades are non-empty
   const fav = Roll.favoredShopTags(["暴击"], { crit: 2, burn: 1 });
   assert.ok(fav.includes("暴击") && fav.includes("灼烧"));
+});
+
+test("heroes: two playable heroes (ranged + melee) with distinct base modifiers and skill orders", () => {
+  const H = require(path.join(B, "heroes.js"));
+  assert.equal(H.HEROES.length, 2);
+  const sniper = H.findHero("sniper");
+  const jugg = H.findHero("juggernaut");
+  assert.ok(sniper && jugg);
+  assert.equal(sniper.melee, false);
+  assert.equal(jugg.melee, true);
+  assert.equal(sniper.heroName, "npc_dota_hero_sniper");
+  assert.equal(jugg.heroName, "npc_dota_hero_juggernaut");
+  assert.notEqual(sniper.baseModifier, jugg.baseModifier);
+  assert.ok(sniper.skillOrder.every(n => n.indexOf("sniper_") === 0));
+  assert.ok(jugg.skillOrder.some(n => n === "juggernaut_blade_fury"));
+  assert.ok(jugg.skillOrder.indexOf("sniper_shrapnel") < 0);
+  assert.equal(H.defaultHero().id, "sniper");
+});
+
+test("hero-scoped upgrades: sniper uniques never leak to juggernaut and vice versa", () => {
+  const D = require(path.join(B, "draft.js"));
+  const sniperPool = D.draftablePool({}, "sniper").map(u => u.id);
+  const juggPool = D.draftablePool({}, "juggernaut").map(u => u.id);
+  assert.ok(sniperPool.includes("unique_shrapnel") && sniperPool.includes("unique_assassinate"));
+  assert.equal(sniperPool.includes("unique_whirlwind"), false);
+  assert.equal(sniperPool.includes("unique_blood_slash"), false);
+  assert.ok(juggPool.includes("unique_whirlwind") && juggPool.includes("unique_blood_slash"));
+  assert.equal(juggPool.includes("unique_shrapnel"), false);
+  assert.equal(juggPool.includes("unique_assassinate"), false);
+  assert.equal(juggPool.includes("assassinate_aoe"), false);
+  assert.equal(juggPool.includes("range"), false);
+  assert.ok(juggPool.includes("unique_split"));
+  // 40 draws for each hero: no foreign exclusive upgrades ever offered
+  for (let seed = 1; seed <= 40; seed++) {
+    for (const d of D.rollUpgradeOffer({}, 3, new R.Rng(seed), [], "juggernaut")) {
+      assert.ok(juggPool.includes(d.id), "juggernaut offered foreign upgrade " + d.id);
+    }
+    for (const d of D.rollUpgradeOffer({}, 3, new R.Rng(seed), [], "sniper")) {
+      assert.ok(sniperPool.includes(d.id), "sniper offered foreign upgrade " + d.id);
+    }
+  }
+});
+
+test("contracts: 3 pure-positive rule-changing choices with no numeric negatives", () => {
+  const C = require(path.join(B, "contracts.js"));
+  assert.equal(C.RUN_CONTRACTS.length, 3);
+  const ids = new Set();
+  for (const c of C.RUN_CONTRACTS) {
+    assert.ok(c.name && c.desc && c.icon && c.tags.length > 0);
+    assert.equal(ids.has(c.id), false);
+    ids.add(c.id);
+    assert.equal(C.findContract(c.id), c);
+    assert.equal(c.desc.includes("-"), false, "contract desc must not contain a minus: " + c.id);
+  }
+  assert.ok(C.findContract("contract_blood") && C.findContract("contract_bulwark") && C.findContract("contract_greed"));
 });
 
 test("run omens: all 10 are pure boons (no negative numeric values)", () => {

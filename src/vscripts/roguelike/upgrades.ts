@@ -23,6 +23,8 @@ export interface UpgradeDef {
     icon: string;
     /** Unique opening-draft candidates. */
     unique?: boolean;
+    /** Hero restriction ("sniper" / "juggernaut"); undefined = every hero. */
+    hero?: string;
     /** Keyword chips shown on the offer card (e.g. 触发 / 叠层 / 任务). */
     tags: string[];
 }
@@ -99,6 +101,7 @@ export const UPGRADES: UpgradeDef[] = [
         maxLevel: MAX_UPGRADE_LEVEL,
         rarity: 1,
         modifier: "modifier_rogue_range",
+        hero: "sniper",
         tags: ["射程", "数值"],
     },
     {
@@ -161,6 +164,7 @@ export const UPGRADES: UpgradeDef[] = [
         rarity: 2,
         modifier: "modifier_rogue_u_shrapnel",
         unique: true,
+        hero: "sniper",
         tags: ["独特", "触发", "范围"],
     },
     {
@@ -172,6 +176,7 @@ export const UPGRADES: UpgradeDef[] = [
         rarity: 2,
         modifier: "modifier_rogue_u_assassinate",
         unique: true,
+        hero: "sniper",
         tags: ["独特", "触发", "追踪弹"],
     },
     {
@@ -186,6 +191,30 @@ export const UPGRADES: UpgradeDef[] = [
         tags: ["独特", "分裂", "触发"],
     },
     {
+        id: "unique_whirlwind",
+        icon: "s2r://panorama/images/spellicons/juggernaut_blade_fury_png.vtex",
+        name: "剑刃风暴",
+        descTemplate: "独特强化：每 {interval} 次普通攻击触发一次剑刃风暴，持续 {duration} 秒，每秒对周围 {radius} 范围造成 {dps} 魔法伤害，并临时获得 +{msPct}% 移动速度。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 2,
+        modifier: "modifier_rogue_u_whirlwind",
+        unique: true,
+        hero: "juggernaut",
+        tags: ["独特", "范围", "触发", "旋风"],
+    },
+    {
+        id: "unique_blood_slash",
+        icon: "s2r://panorama/images/spellicons/juggernaut_blade_dance_png.vtex",
+        name: "饮血斩",
+        descTemplate: "独特强化：每 {interval} 次普通攻击释放饮血斩，对目标及周围 {radius} 范围敌人造成攻击力 {bonusPct}% 的物理伤害，并回复造成伤害的 {healPct}%。",
+        maxLevel: MAX_UPGRADE_LEVEL,
+        rarity: 2,
+        modifier: "modifier_rogue_u_blood_slash",
+        unique: true,
+        hero: "juggernaut",
+        tags: ["独特", "爆发", "续航", "触发"],
+    },
+    {
         id: "assassinate_aoe",
         icon: "s2r://panorama/images/spellicons/sniper_assassinate_png.vtex",
         name: "范围处决",
@@ -193,6 +222,7 @@ export const UPGRADES: UpgradeDef[] = [
         maxLevel: 1,
         rarity: 2,
         modifier: "modifier_rogue_assassinate_aoe",
+        hero: "sniper",
         tags: ["暗杀", "范围"],
     },
     // --- Session 50: mechanic-first upgrades ---
@@ -323,6 +353,10 @@ export function upgradeEffectText(id: string, lvl: number): string {
             return "触发 " + fmt(v.chance) + "% · 伤×" + fmt(v.dmgMult);
         case "unique_split":
             return "分裂 " + fmt(v.targets) + "个 · " + fmt(v.factorPct) + "%伤";
+        case "unique_whirlwind":
+            return "每" + fmt(v.interval) + "击 旋风 " + fmt(v.duration) + "s · " + fmt(v.dps) + "/s";
+        case "unique_blood_slash":
+            return "每" + fmt(v.interval) + "击 饮血斩 " + fmt(v.bonusPct) + "% · 回复" + fmt(v.healPct) + "%";
         case "assassinate_aoe":
             return "暗杀范围化 · " + fmt(v.radius) + " 半径 · 同等伤害";
         case "focus":

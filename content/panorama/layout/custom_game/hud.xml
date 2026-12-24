@@ -42,6 +42,9 @@
         <Button id="ExtraShopButton" class="QuickRestartButton MenuButton ExtraShopButton" hittest="true" onactivate="OnExtraShopClicked()">
             <Label text="装备库" />
         </Button>
+        <Button id="DashButton" class="DashButton" hittest="true" onactivate="OnDashClicked()">
+            <Label id="DashLabel" text="闪避" />
+        </Button>
 
         <!-- Chosen upgrades list (left side, read only) -->
         <Panel id="BuildPanel" class="BuildPanel Hidden" hittest="true">
@@ -100,7 +103,7 @@
                 <Label id="ExtraShopTitle" class="InfoTitle" text="装备库 · 本波货架" />
                 <Panel class="ExtraShopTopRow">
                     <Label id="ExtraShopGold" class="ExtraShopGold" text="金币：0" />
-                    <Label id="ExtraShopStockInfo" class="ExtraShopStockInfo" text="每清完一波免费刷新 6 件 · 全部纯正面装备" />
+                    <Label id="ExtraShopStockInfo" class="ExtraShopStockInfo" text="每清完一波免费刷新 6 件 · 6 格装备栏 · 全部纯正面装备" />
                     <Button id="ExtraShopRefreshButton" class="ExtraShopTopButton" hittest="true" onactivate="OnExtraShopRefresh()">
                         <Label id="ExtraShopRefreshLabel" text="刷新 50 金" />
                     </Button>

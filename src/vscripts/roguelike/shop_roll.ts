@@ -52,6 +52,8 @@ const UPGRADE_TO_SHOP_TAG: Record<string, string> = {
     unique_shrapnel: SHOP_TAG_BURN,
     unique_assassinate: SHOP_TAG_CRIT,
     unique_split: SHOP_TAG_BARRAGE,
+    unique_whirlwind: SHOP_TAG_TANK,
+    unique_blood_slash: SHOP_TAG_CRIT,
     assassinate_aoe: SHOP_TAG_CRIT,
     focus: SHOP_TAG_BARRAGE,
     last_stand: SHOP_TAG_TANK,

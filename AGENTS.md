@@ -336,3 +336,13 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
   - 2.6/1.35 平铺（无 ramp）+ 弹幕风暴：W19 开始掉命、W20 最终 Boss 阵亡 → 作为「普通」基准；加 25%→100%@W12 ramp 后前期更平滑、W12+ 压力不变。
   - 3.4/1.55 + 25%→100%@W12 ramp 试做「普通」：bot（命运宠儿+差装备）在 W4–5 连掉两命（前期过严）→ 回退普通为 2.6/1.35，3.6/1.6 改作「困难」；最终构建 2.6/1.35 + 25%→100%@W12 弹幕 bot 清完 W1–20 进 W21（3 命全在、66 次买换、狂攻词条）——普通档对熟练玩家可通关，困难/噩梦提供更高压力。实测日志：scratch `bot_normal_final26.log`。
 - **注意**：前文 AGENTS 中「F4 原生商店 / 开局三选一独特强化 / 每波 15 秒 / 旧环境词条」等描述已过时，以本节与 `docs/rules.md` 为准。**未经用户许可不得上传工坊**；用户说在玩游戏时不要 build/attach。
+
+## Session 59 增量（最新口径，覆盖前文）
+
+- **开局顺序**：难度 → 英雄（狙击手/剑圣）→ 流派（每英雄 3 个）→ 本局契约（3 选 1）。`heroes.ts` / `contracts.ts` / `styles.ts`（`heroId`）。
+- **可玩英雄**：`npc_dota_hero_sniper`（远程，原 3 流派）与 `npc_dota_hero_juggernaut`（近战，+250 生命/+20 攻/+4 甲/+4 回血/秒/12% 普攻吸血；技能顺序 6 级学无敌斩）。剑圣独特 `unique_whirlwind` / `unique_blood_slash`；`unique_split` 两英雄共用；`UpgradeDef.hero` 过滤专属池。
+- **契约**：`contract_blood` / `contract_bulwark` / `contract_greed`，全纯正面。
+- **闪避**：HUD `#DashButton` → `rogue_dash` → `onDash()`（380 码、0.5s 60% 减伤、6s CD；`modifier_rogue_dash_guard`）。
+- **货架/物品栏**：`SHOP_INVENTORY_SLOTS=6`（槽 0..5），`SHOP_REFRESH_COST=120`，`SHOP_MAX_REFRESHES_PER_WAVE=1`；`shop_meta.ts` 的 `CURATED_POOL_SHORTS` 精选 120 件上架（图鉴仍 347）。
+- **重要踩坑**：`RespawnHero(false,false)` 会清除所有 Lua modifier。`reviveHero()` 现在调 `reapplyPermanentModifiers()`（基础强化 + 契约 + `upgradeLevels` 全部 `applyUpgrade` + `relicStacks`）。以后任何常驻 modifier 都要能在该函数恢复。
+- **测试**：`npm test` 29/29；`bot_runner.mjs` 支持参数 `<秒> <日志> <kite> <heroId> <contractId> <difficultyId>`，bot 已适配 6 格与英雄/契约草稿。

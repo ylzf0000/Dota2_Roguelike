@@ -32,7 +32,11 @@ interface CustomGameEventDeclarations {
     rogue_extra_result: RogueExtraResultEvent;
     /** HUD 装备库面板打开/关闭 -> server：打开时软暂停游戏 */
     rogue_shop_ui: RogueShopUiEvent;
+    /** HUD 闪避按钮 -> server：位移 + 短暂减伤 */
+    rogue_dash: RogueDashEvent;
 }
+
+interface RogueDashEvent {}
 
 interface RogueShopUiEvent {
     open: number;
@@ -126,6 +130,11 @@ interface RogueHudState {
     omenDesc: string;
     /** 本局难度名称（普通/困难/噩梦）。 */
     difficultyName: string;
+    /** 本局契约名称/说明（纯正面规则改变）。 */
+    contractName: string;
+    contractDesc: string;
+    /** 闪避冷却剩余秒数（0 = 可用）。 */
+    dashCd: number;
 }
 
 interface RogueHudBuild {

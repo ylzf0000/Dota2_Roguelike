@@ -8,7 +8,9 @@ import { RunOmenDef, rollOmen } from "./roguelike/run_events";
 import { SHOP_ITEMS } from "./roguelike/shop_catalog";
 import { ShopRollItem } from "./roguelike/shop_meta";
 import { buildShopPool, favoredShopTags, rollShopStock } from "./roguelike/shop_roll";
-import { RUN_STYLES, RunStyleDef, findRunStyleByUnique } from "./roguelike/styles";
+import { RUN_STYLES, RunStyleDef, findRunStyleByUnique, stylesForHero } from "./roguelike/styles";
+import { HEROES, HeroDef, defaultHero, findHero } from "./roguelike/heroes";
+import { RUN_CONTRACTS, RunContractDef, findContract } from "./roguelike/contracts";
 import { DIFFICULTIES, DifficultyDef, defaultDifficulty, difficultyRamp, findDifficulty } from "./roguelike/difficulty";
 import {
     EnemyArchetype,
@@ -296,10 +298,16 @@ interface ShopStockEntry {
     sold: boolean;
 }
 
-/** 每波货架件数 / 手动刷新价格 / 每波手动刷新上限。 */
+/** 每波货架件数 / 手动刷新价格 / 每波手动刷新上限（S59: 收紧机会成本）。 */
 const SHOP_STOCK_SIZE = 6;
-const SHOP_REFRESH_COST = 50;
-const SHOP_MAX_REFRESHES_PER_WAVE = 2;
+const SHOP_REFRESH_COST = 120;
+const SHOP_MAX_REFRESHES_PER_WAVE = 1;
+/** 可用物品栏：6 格主背包（0..5）；槽 6..8 不再开放购买，让 6 格成为真实取舍。 */
+const SHOP_INVENTORY_SLOTS = 6;
+/** 通用主动技「闪避」：位移距离 / 冷却 / 减伤时间。 */
+const DASH_DISTANCE = 380;
+const DASH_COOLDOWN = 6;
+const DASH_GUARD_TIME = 0.5;
 
 /** Boss-kill loot: one of three (draft). */
 const BOSS_REWARDS: BossRewardDef[] = [
@@ -398,14 +406,22 @@ export class GameMode {
     private runStyle?: RunStyleDef;
     /** 本局难度档位（普通/困难/噩梦），只缩放敌人，不给玩家负面效果。 */
     private difficulty: DifficultyDef = defaultDifficulty();
+    /** 本局选择的英雄（sniper / juggernaut）与本局契约。 */
+    private heroId = "sniper";
+    private runContract?: RunContractDef;
+    /** runTime 到点后可再次闪避。 */
+    private dashReadyAt = 0;
+    /** Boss relic stacks (modifier name -> count); needed because native
+     *  RespawnHero purges every Lua modifier, so we must re-apply them. */
+    private relicStacks: Record<string, number> = {};
     /** "三条命": lives left before the run really ends. */
     private lives = START_LIVES;
     /** Waiting for the 2s revive timer after a death. */
     private respawnPending = false;
     /** Boss reward drafts queued while another offer was still open. */
     private pendingBossRewards = 0;
-    /** What the currently shown offer is: difficulty / opening draft / upgrade / boss reward. */
-    private draftKind: "none" | "difficulty" | "opening" | "upgrade" | "boss" = "none";
+    /** What the currently shown offer is: difficulty / hero / opening / contract / upgrade / boss reward. */
+    private draftKind: "none" | "difficulty" | "hero" | "opening" | "contract" | "upgrade" | "boss" = "none";
     /** Seedable RNG for drafts & omens; its seed is logged at run start. */
     private rng: Rng = new Rng(1);
     private runSeed = 0;
@@ -429,6 +445,9 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_sniper/sniper_base_attack.vpcf", context);
         // 被动暗杀只用 CP1 的 impact_sparks / impact_blood；原来的 line/glow/
         // startpoint/rings 需要 CP3/CP9（从没设置过）会塌成亮光点，已删。
+        for (const h of HEROES) {
+            PrecacheUnitByNameSync(h.heroName, context);
+        }
         for (const boss of HERO_BOSSES) {
             PrecacheUnitByNameSync(boss.hero, context);
         }
@@ -483,6 +502,9 @@ export class GameMode {
         CustomGameEventManager.RegisterListener("rogue_shop_ui", (_playerId, data) => {
             this.extraShopOpen = !!(data && (data.open as unknown as number) > 0);
         });
+        CustomGameEventManager.RegisterListener("rogue_dash", () => {
+            this.onDash();
+        });
     }
 
     /** 统一装备库目录 + 本波随机货架：HUD 面板用。 */
@@ -505,20 +527,20 @@ export class GameMode {
             items: SHOP_ITEMS,
             stock,
             owned,
-            refreshCost: SHOP_REFRESH_COST,
+            refreshCost: this.getShopRefreshCost(),
             refreshesLeft: Math.max(0, SHOP_MAX_REFRESHES_PER_WAVE - this.shopRefreshesThisWave),
         };
         CustomNetTables.SetTableValue("rogue_hud", "extrashop", table);
     }
 
-    /** Items in slots 0..8 (with full catalog price) for the sell strip. */
+    /** Items in the 6 usable slots (0..5) for the sell strip. */
     private ownedShopItems(): RogueShopOwnedItem[] {
         const hero = this.hero;
         const out: RogueShopOwnedItem[] = [];
         if (!hero || hero.IsNull()) return out;
         const costs: Record<string, number> = {};
         for (const it of SHOP_ITEMS) costs[it.id] = it.cost;
-        for (let slot = 0; slot < 9; slot++) {
+        for (let slot = 0; slot < SHOP_INVENTORY_SLOTS; slot++) {
             const item = hero.GetItemInSlot(slot);
             if (!item || item.IsNull()) continue;
             const id = item.GetName();
@@ -533,7 +555,7 @@ export class GameMode {
         const hero = this.hero;
         if (!hero || hero.IsNull() || !hero.IsAlive()) return;
         const slot = Math.floor(Number(rawSlot));
-        if (!(slot >= 0 && slot <= 8)) return;
+        if (!(slot >= 0 && slot < SHOP_INVENTORY_SLOTS)) return;
         const item = hero.GetItemInSlot(slot);
         if (!item || item.IsNull()) {
             this.extraShopResult(0, "该栏位没有可回收的装备");
@@ -588,7 +610,11 @@ export class GameMode {
         this.publishExtraShop();
     }
 
-    /** 手动刷新货架：50 金 / 次，每波最多 2 次。 */
+    /** 手动刷新货架：120 金 / 次（黄金契约减半），每波最多 1 次。 */
+    private getShopRefreshCost(): number {
+        return this.runContract && this.runContract.id === "contract_greed" ? Math.floor(SHOP_REFRESH_COST / 2) : SHOP_REFRESH_COST;
+    }
+
     private onShopRefresh(): void {
         if (!this.started || this.gameOver) return;
         const hero = this.hero;
@@ -597,15 +623,16 @@ export class GameMode {
             this.extraShopResult(0, "本波刷新次数已用完（清完下一波会免费刷新）");
             return;
         }
+        const cost = this.getShopRefreshCost();
         const gold = hero.GetGold();
-        if (gold < SHOP_REFRESH_COST) {
-            this.extraShopResult(0, `金币不足：刷新需要 ${SHOP_REFRESH_COST} 金币（当前 ${gold}）`);
+        if (gold < cost) {
+            this.extraShopResult(0, `金币不足：刷新需要 ${cost} 金币（当前 ${gold}）`);
             return;
         }
-        hero.SetGold(gold - SHOP_REFRESH_COST, false);
+        hero.SetGold(gold - cost, false);
         this.shopRefreshesThisWave += 1;
         this.rollShopStockNow(this.wave);
-        this.extraShopResult(1, `货架已刷新（-${SHOP_REFRESH_COST} 金币）`);
+        this.extraShopResult(1, `货架已刷新（-${cost} 金币）`);
         this.publishState();
     }
 
@@ -633,13 +660,13 @@ export class GameMode {
             this.extraShopResult(0, `金币不足：需要 ${def.cost} 金币（当前 ${gold}）`);
             return;
         }
-        // 背包已满（9 格：6 主栏 + 3 背包）时不能购买
+        // 背包已满（6 格主物品栏）时不能购买：6 格让每件装备都是真实取舍
         let freeSlot = -1;
-        for (let i = 0; i < 9; i++) {
+        for (let i = 0; i < SHOP_INVENTORY_SLOTS; i++) {
             if (!hero.GetItemInSlot(i)) { freeSlot = i; break; }
         }
         if (freeSlot < 0) {
-            this.extraShopResult(0, "背包已满，无法购买");
+            this.extraShopResult(0, "6 格装备栏已满：先回收一件再买");
             return;
         }
         const item = CreateItem(def.id, undefined, hero);
@@ -648,15 +675,15 @@ export class GameMode {
             return;
         }
         hero.AddItem(item);
-        // 保险：确认装备真的进了 6+3 物品栏（槽 0..8）。引擎若把它塞进隐藏的
-        // 「中立物品槽」（槽 17）或仓库，用户会“花了钱但物品栏看不见”→ 回滚退款。
+        // 保险：确认装备真的进了 6 格主物品栏（槽 0..5）。引擎若把它塞进隐藏的
+        // 「中立物品槽」（槽 17）或背包，用户会“花了钱但物品栏看不见”→ 回滚退款。
         if (!item.IsNull()) {
             const landed = item.GetItemSlot() as unknown as number;
-            if (landed > 8) {
+            if (landed >= SHOP_INVENTORY_SLOTS) {
                 hero.RemoveItem(item);
                 hero.SetGold(gold, false);
                 print(`[roguelike] extra shop reject ${def.id}: landed in slot ${landed}, refunded`);
-                this.extraShopResult(0, "这件装备无法放进物品栏，已退款");
+                this.extraShopResult(0, "这件装备无法放进 6 格物品栏，已退款");
                 this.publishState();
                 return;
             }
@@ -740,8 +767,10 @@ export class GameMode {
 
         if (hero.FindAbilityByName("ability_rogue_bolt") === undefined) hero.AddAbility("ability_rogue_bolt");
         hero.SetGold(0, false);
-        if (hero.FindModifierByName("modifier_rogue_base") === undefined) {
-            hero.AddNewModifier(hero, undefined, "modifier_rogue_base", {});
+        this.heroId = defaultHero().id;
+        const baseMod = findHero(this.heroId)?.baseModifier ?? "modifier_rogue_base";
+        if (hero.FindModifierByName(baseMod) === undefined) {
+            hero.AddNewModifier(hero, undefined, baseMod, {});
         }
 
         this.removeNativeShop();
@@ -752,6 +781,9 @@ export class GameMode {
         this.prepareWavePlan();
         this.heroElitesPending = 0;
         this.runStyle = undefined;
+        this.runContract = undefined;
+        this.relicStacks = {};
+        this.dashReadyAt = 0;
         this.difficulty = defaultDifficulty();
         this.shopRefreshesThisWave = 0;
         this.shopStock = [];
@@ -1513,6 +1545,70 @@ export class GameMode {
         unit.SetHealth(unit.GetMaxHealth());
     }
 
+    /** 通用主动技「闪避」：瞬间向后/远离最近敌人位移 380 码，并获得 0.5 秒 60% 减伤。 */
+    private onDash(): void {
+        if (!this.started || this.gameOver) return;
+        if (this.offering || this.openingPending || this.extraShopOpen) return;
+        const hero = this.hero;
+        if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+        if (this.runTime < this.dashReadyAt) return;
+
+        const hp = hero.GetAbsOrigin();
+        let nearest: CDOTA_BaseNPC | undefined = undefined;
+        let bestD2 = 900 * 900;
+        for (const info of this.enemies) {
+            const unit = info.unit;
+            if (!unit || unit.IsNull() || !unit.IsAlive()) continue;
+            const up = unit.GetAbsOrigin();
+            const dx = up.x - hp.x;
+            const dy = up.y - hp.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < bestD2) {
+                bestD2 = d2;
+                nearest = unit;
+            }
+        }
+        let dx = 0;
+        let dy = 0;
+        if (nearest !== undefined) {
+            const up = nearest.GetAbsOrigin();
+            dx = hp.x - up.x;
+            dy = hp.y - up.y;
+        } else {
+            const f = hero.GetForwardVector();
+            dx = f.x;
+            dy = f.y;
+        }
+        let len = Math.sqrt(dx * dx + dy * dy);
+        if (len < 0.001) {
+            dx = this.center.x - hp.x;
+            dy = this.center.y - hp.y;
+            len = Math.sqrt(dx * dx + dy * dy);
+        }
+        if (len < 0.001) {
+            dx = 1;
+            dy = 0;
+            len = 1;
+        }
+        let nx = hp.x + (dx / len) * DASH_DISTANCE;
+        let ny = hp.y + (dy / len) * DASH_DISTANCE;
+        const cdx = nx - this.center.x;
+        const cdy = ny - this.center.y;
+        const cd = Math.sqrt(cdx * cdx + cdy * cdy);
+        const maxR = ARENA_BOUND_RADIUS - 10;
+        if (cd > maxR) {
+            const k = maxR / cd;
+            nx = this.center.x + cdx * k;
+            ny = this.center.y + cdy * k;
+        }
+        const dest = Vector(nx, ny, hp.z);
+        FindClearSpaceForUnit(hero, dest, true);
+        hero.AddNewModifier(hero, undefined, "modifier_rogue_dash_guard", { duration: DASH_GUARD_TIME });
+        this.dashReadyAt = this.runTime + DASH_COOLDOWN;
+        this.publishState();
+        print(`[roguelike] dash ${Math.round(hp.x)},${Math.round(hp.y)} -> ${Math.round(nx)},${Math.round(ny)}`);
+    }
+
     /** Radial clamp: stops the hero at ARENA_BOUND_RADIUS so he never walks into the rock wall. */
     private clampHeroToArena(hero: CDOTA_BaseNPC_Hero): void {
         const p = hero.GetAbsOrigin();
@@ -1648,6 +1744,14 @@ export class GameMode {
         if (attacker === hero) {
             this.kills += 1;
             this.notifyQuestKill();
+            if (this.runContract) {
+                if (this.runContract.id === "contract_blood") {
+                    const pct = info.boss || info.heroElite ? 0.15 : 0.02;
+                    hero.Heal(hero.GetMaxHealth() * pct, undefined);
+                } else if (this.runContract.id === "contract_greed") {
+                    hero.ModifyGold(4, false, ModifyGoldReason.UNSPECIFIED);
+                }
+            }
             if (this.runOmen) {
                 const gold = (this.runOmen.killGold ?? 0) + (info.boss ? (this.runOmen.bossKillGold ?? 0) : 0);
                 if (gold > 0) hero.ModifyGold(gold, false, ModifyGoldReason.UNSPECIFIED);
@@ -1805,11 +1909,15 @@ export class GameMode {
             // chip damage from hazard / one bad fight does not snowball a run
             // into a death-spiral before the next wave even starts.
             hero.Heal(hero.GetMaxHealth() * 0.20, undefined);
+            // 铁壁契约：清完一波再额外回复 12% 最大生命。
+            if (this.runContract && this.runContract.id === "contract_bulwark") {
+                hero.Heal(hero.GetMaxHealth() * 0.12, undefined);
+            }
             // First time the player can afford a 700g item and still owns
             // nothing, point them at the 装备库 shelf (which pauses the game).
             if (!this.shopHintShown && hero.GetGold() >= 700) {
                 let hasItem = false;
-                for (let slot = 0; slot < 9; slot++) {
+                for (let slot = 0; slot < SHOP_INVENTORY_SLOTS; slot++) {
                     const it = hero.GetItemInSlot(slot);
                     if (it && !it.IsNull()) { hasItem = true; break; }
                 }
@@ -1872,11 +1980,39 @@ export class GameMode {
         this.publishState();
     }
 
+    /** Second draft of every run: pick a hero (狙击手 / 剑圣). */
+    private offerHeroDraft(): void {
+        const ids: string[] = [];
+        const options: RogueOfferOption[] = [];
+        for (const h of HEROES) {
+            const id = "hero_" + h.id;
+            ids.push(id);
+            options.push({
+                id,
+                name: h.name + " · " + h.role,
+                desc: h.desc,
+                level: 0,
+                maxLevel: 1,
+                rarity: h.melee ? 1 : 0,
+                evolves: false,
+                icon: h.icon,
+                tags: ["英雄", h.role],
+            });
+        }
+        this.openingPending = true;
+        this.draftKind = "hero";
+        this.offeredIds = ids;
+        this.offering = true;
+        this.offerOptions = options;
+        this.sendOffer();
+        this.publishState();
+    }
+
     /** Opening draft: pick a 流派 (combat style) + its unique upgrade + starter item. */
     private offerOpeningDraft(): void {
         const ids: string[] = [];
         const options: RogueOfferOption[] = [];
-        for (const style of RUN_STYLES) {
+        for (const style of stylesForHero(this.heroId)) {
             const def = findUpgrade(style.uniqueUpgrade);
             if (!def) continue;
             ids.push(def.id);
@@ -1899,6 +2035,60 @@ export class GameMode {
         this.offering = true;
         this.offerOptions = options;
         this.sendOffer();
+    }
+
+    /** Final run-start draft: pick one pure-positive rule-changing 契约. */
+    private offerContractDraft(): void {
+        const ids: string[] = [];
+        const options: RogueOfferOption[] = [];
+        for (const c of RUN_CONTRACTS) {
+            ids.push(c.id);
+            options.push({
+                id: c.id,
+                name: c.name,
+                desc: c.desc,
+                level: 0,
+                maxLevel: 1,
+                rarity: 1,
+                evolves: false,
+                icon: c.icon,
+                tags: c.tags,
+            });
+        }
+        if (options.length === 0) {
+            this.openingPending = false;
+            this.finishOffer();
+            return;
+        }
+        this.openingPending = true;
+        this.draftKind = "contract";
+        this.offeredIds = ids;
+        this.offering = true;
+        this.offerOptions = options;
+        this.sendOffer();
+        this.publishState();
+    }
+
+    /** Swap the native hero during the hero draft (keeps position/gold/camera). */
+    private switchHeroForDraft(def: HeroDef): void {
+        const oldHero = this.hero;
+        if (oldHero && !oldHero.IsNull()) {
+            this.removeAllItems(oldHero);
+        }
+        const hero = PlayerResource.ReplaceHeroWith(PLAYER_ID, def.heroName, 0, 0);
+        if (!hero) return;
+        if (oldHero && !oldHero.IsNull()) oldHero.RemoveSelf();
+        this.hero = hero;
+        if (hero.FindAbilityByName("ability_rogue_bolt") === undefined) hero.AddAbility("ability_rogue_bolt");
+        FindClearSpaceForUnit(hero, this.center, true);
+        if (hero.FindModifierByName(def.baseModifier) === undefined) {
+            hero.AddNewModifier(hero, undefined, def.baseModifier, {});
+        }
+        hero.SetHealth(hero.GetMaxHealth());
+        hero.SetGold(0, false);
+        this.resetHeroAbilities(hero);
+        this.publishState();
+        print(`[roguelike] hero switched to ${def.id} (${def.heroName})`);
     }
 
     private getFreeRerolls(): number {
@@ -1936,7 +2126,7 @@ export class GameMode {
         if (!hero || !hero.IsAlive()) return;
 
         // Pure weighted draft (rarity is a real weight: 5 / 3 / 2).
-        const picked = rollUpgradeOffer(this.upgradeLevels, 3, this.rng, this.runStyle ? this.runStyle.upgradeTags : []);
+        const picked = rollUpgradeOffer(this.upgradeLevels, 3, this.rng, this.runStyle ? this.runStyle.upgradeTags : [], this.heroId);
         if (picked.length === 0) {
             this.offering = false;
             this.offeredIds = [];
@@ -1993,8 +2183,44 @@ export class GameMode {
             print(`[roguelike] difficulty=${diff.id}`);
             this.toast(`本局难度：${diff.name}`);
             this.publishState();
-            // Next step: pick one of the three opening styles.
+            // Next step: choose a hero (狙击手 / 剑圣).
+            this.offerHeroDraft();
+            return;
+        }
+
+        if (this.draftKind === "hero") {
+            const hdef = findHero(id.substring("hero_".length));
+            if (!hdef) return;
+            this.heroId = hdef.id;
+            this.offering = false;
+            this.offeredIds = [];
+            this.offerOptions = [];
+            this.draftKind = "none";
+            const curUnit = this.hero && !this.hero.IsNull() ? this.hero.GetUnitName() : "";
+            if (curUnit !== hdef.heroName) {
+                this.switchHeroForDraft(hdef);
+            }
+            print(`[roguelike] hero=${hdef.id}`);
+            this.toast(`本局英雄：${hdef.name}（${hdef.role}）`);
             this.offerOpeningDraft();
+            return;
+        }
+
+        if (this.draftKind === "contract") {
+            const contract = findContract(id);
+            if (!contract) return;
+            this.runContract = contract;
+            if (contract.id === "contract_bulwark" && this.hero && !this.hero.IsNull()) {
+                if (this.hero.FindModifierByName("modifier_rogue_contract_bulwark") === undefined) {
+                    this.hero.AddNewModifier(this.hero, undefined, "modifier_rogue_contract_bulwark", {});
+                }
+                this.hero.SetHealth(this.hero.GetMaxHealth());
+            }
+            print(`[roguelike] contract=${contract.id}`);
+            this.toast(`本局契约：${contract.name}`);
+            this.openingPending = false;
+            this.finishOffer();
+            this.publishState();
             return;
         }
 
@@ -2016,7 +2242,7 @@ export class GameMode {
         if (this.hero) EmitSoundOn("Hero_Sniper.TakeAim.Cast", this.hero);
         if (this.draftKind === "opening") {
             this.openingPending = false;
-            const style = findRunStyleByUnique(id);
+            const style = findRunStyleByUnique(id, this.heroId);
             if (style) {
                 this.runStyle = style;
                 const given = this.grantStartingItem(style.startingItem);
@@ -2025,7 +2251,12 @@ export class GameMode {
                 this.rollShopStockNow(this.wave);
                 this.toast(`流派【${style.name}】：赠送【${style.startingItemName}】${given ? "" : "（背包已满）"} · 货架偏向${style.shopTags.join("/")}`);
                 print(`[roguelike] style=${style.id} item=${style.startingItem} given=${given}`);
+                // Next step: choose this run's rule-changing contract.
+                this.offerContractDraft();
+                return;
             }
+            this.finishOffer();
+            return;
         }
 
         print(`[roguelike] picked ${id} -> Lv${next}`);
@@ -2033,12 +2264,12 @@ export class GameMode {
         this.finishOffer();
     }
 
-    /** 开局流派赠送一件纯正面初始装备（直接进 0..8 物品栏，不进隐藏槽）。 */
+    /** 开局流派赠送一件纯正面初始装备（直接进 0..5 物品栏）。 */
     private grantStartingItem(itemId: string): boolean {
         const hero = this.hero;
         if (!hero || hero.IsNull()) return false;
         let freeSlot = -1;
-        for (let i = 0; i < 9; i++) {
+        for (let i = 0; i < SHOP_INVENTORY_SLOTS; i++) {
             if (!hero.GetItemInSlot(i)) { freeSlot = i; break; }
         }
         if (freeSlot < 0) return false;
@@ -2047,7 +2278,7 @@ export class GameMode {
         hero.AddItem(item);
         if (!item.IsNull()) {
             const landed = item.GetItemSlot() as unknown as number;
-            if (landed > 8) {
+            if (landed >= SHOP_INVENTORY_SLOTS) {
                 hero.RemoveItem(item);
                 return false;
             }
@@ -2147,6 +2378,7 @@ export class GameMode {
     }
 
     private addRelic(hero: CDOTA_BaseNPC_Hero, modifierName: string): void {
+        this.relicStacks[modifierName] = (this.relicStacks[modifierName] ?? 0) + 1;
         const existing = hero.FindModifierByName(modifierName);
         if (existing) {
             existing.SetStackCount(existing.GetStackCount() + 1);
@@ -2154,6 +2386,35 @@ export class GameMode {
         }
         const modifier = hero.AddNewModifier(hero, undefined, modifierName, {});
         if (modifier !== undefined) modifier.SetStackCount(1);
+    }
+
+    /**
+     * Native RespawnHero purges ALL Lua modifiers. Re-attach the hero base
+     * buff, run contract, every picked upgrade and boss relic at their
+     * recorded levels — otherwise losing one life silently deleted the build.
+     */
+    private reapplyPermanentModifiers(hero: CDOTA_BaseNPC_Hero): void {
+        const hdef = findHero(this.heroId) ?? defaultHero();
+        if (hero.FindModifierByName(hdef.baseModifier) === undefined) {
+            hero.AddNewModifier(hero, undefined, hdef.baseModifier, {});
+        }
+        if (this.runContract && this.runContract.id === "contract_bulwark"
+            && hero.FindModifierByName("modifier_rogue_contract_bulwark") === undefined) {
+            hero.AddNewModifier(hero, undefined, "modifier_rogue_contract_bulwark", {});
+        }
+        for (const id of Object.keys(this.upgradeLevels)) {
+            const lv = this.upgradeLevels[id];
+            if (!lv || lv <= 0) continue;
+            const def = findUpgrade(id);
+            if (def) this.applyUpgrade(def, lv);
+        }
+        for (const mod of Object.keys(this.relicStacks)) {
+            const n = this.relicStacks[mod];
+            if (!n || n <= 0) continue;
+            hero.RemoveModifierByName(mod);
+            const m = hero.AddNewModifier(hero, undefined, mod, {});
+            if (m !== undefined) m.SetStackCount(n);
+        }
     }
 
     private applyBossReward(id: string): void {
@@ -2258,6 +2519,7 @@ export class GameMode {
 
         hero.RespawnHero(false, false);
         FindClearSpaceForUnit(hero, this.center, true);
+        this.reapplyPermanentModifiers(hero);
         hero.SetHealth(hero.GetMaxHealth());
         hero.SetMana(hero.GetMaxMana());
 
@@ -2332,6 +2594,10 @@ export class GameMode {
         this.difficulty = defaultDifficulty();
         this.shopStock = [];
         this.shopRefreshesThisWave = 0;
+        this.heroId = defaultHero().id;
+        this.runContract = undefined;
+        this.relicStacks = {};
+        this.dashReadyAt = 0;
 
         const oldHero = this.hero;
         if (oldHero && !oldHero.IsNull()) {
@@ -2379,30 +2645,59 @@ export class GameMode {
     }
 
     /**
-     * Spend one unspent ability point on a sensible Sniper skill order
-     * (Shrapnel max first for wave clear, then Take Aim / Assassinate / Headshot,
-     * then level-10+ talents).
+     * Spend one unspent ability point following the hero's per-level skill plan
+     * (skillOrder[i] is the skill for the player's i-th point; "" reserves the
+     * point for a talent). If the planned skill is locked (ultimate before
+     * level 6/12/18), fall back to any unmaxed planned skill, then to talents.
      */
+    private abilityPointsSpent(hero: CDOTA_BaseNPC_Hero, hdef: HeroDef): number {
+        const planned: Record<string, boolean> = {};
+        for (const name of hdef.skillOrder) {
+            if (name !== "") planned[name] = true;
+        }
+        let spent = 0;
+        const count = hero.GetAbilityCount();
+        for (let i = 0; i < count; i++) {
+            const ab = hero.GetAbilityByIndex(i);
+            if (!ab) continue;
+            const name = ab.GetAbilityName();
+            if (planned[name] || name.indexOf("special_bonus") === 0) {
+                spent += ab.GetLevel();
+            }
+        }
+        return spent;
+    }
+
     private autoLearnAbility(hero: CDOTA_BaseNPC_Hero): boolean {
-        const order = [
-            "sniper_shrapnel", "sniper_shrapnel", "sniper_shrapnel", "sniper_shrapnel",
-            "sniper_take_aim", "sniper_assassinate", "sniper_take_aim", "sniper_headshot",
-            "sniper_take_aim", "sniper_take_aim", "sniper_assassinate", "sniper_headshot",
-            "sniper_headshot", "sniper_assassinate", "sniper_headshot",
-        ];
+        const hdef = findHero(this.heroId) ?? defaultHero();
+        const order = hdef.skillOrder;
+        const spent = this.abilityPointsSpent(hero, hdef);
+        if (spent < order.length && order[spent] !== "") {
+            const ab = hero.FindAbilityByName(order[spent]);
+            if (ab && ab.GetLevel() < ab.GetMaxLevel()) {
+                const before = ab.GetLevel();
+                hero.UpgradeAbility(ab);
+                if (ab.GetLevel() > before) return true;
+            }
+        }
+        // Fallback: spend the point on any planned basic skill that is not maxed
+        // (e.g. ult locked until level 6/12/18), then on level-up talents.
         for (const name of order) {
+            if (name === "") continue;
             const ab = hero.FindAbilityByName(name);
             if (ab && ab.GetLevel() < ab.GetMaxLevel()) {
+                const before = ab.GetLevel();
                 hero.UpgradeAbility(ab);
-                return true;
+                if (ab.GetLevel() > before) return true;
             }
         }
         const count = hero.GetAbilityCount();
         for (let i = 0; i < count; i++) {
             const ab = hero.GetAbilityByIndex(i);
             if (ab && ab.GetAbilityName().indexOf("special_bonus") >= 0 && ab.GetLevel() < 1) {
+                const before = ab.GetLevel();
                 hero.UpgradeAbility(ab);
-                return true;
+                if (ab.GetLevel() > before) return true;
             }
         }
         return false;
@@ -2414,11 +2709,15 @@ export class GameMode {
      * The innate "Keen Scope" stays at level 1.
      */
     private resetHeroAbilities(hero: CDOTA_BaseNPC_Hero): void {
+        const hdef = findHero(this.heroId) ?? defaultHero();
         const count = hero.GetAbilityCount();
         for (let i = 0; i < count; i++) {
             const ab = hero.GetAbilityByIndex(i);
             if (!ab) continue;
-            if (ab.GetAbilityName() === "sniper_keen_scope") continue;
+            const name = ab.GetAbilityName();
+            const isBasic = hdef.skillOrder.indexOf(name) >= 0;
+            const isTalent = name.indexOf("special_bonus") >= 0;
+            if (!isBasic && !isTalent) continue;
             if (ab.GetLevel() > 0) ab.SetLevel(0);
         }
         hero.SetAbilityPoints(1);
@@ -2528,6 +2827,9 @@ export class GameMode {
             omenName: this.runOmen ? this.runOmen.name : "",
             omenDesc: this.runOmen ? this.runOmen.desc : "",
             difficultyName: this.difficulty.name,
+            contractName: this.runContract ? this.runContract.name : "",
+            contractDesc: this.runContract ? this.runContract.desc : "",
+            dashCd: Math.max(0, Math.ceil(this.dashReadyAt - this.runTime)),
         };
         CustomNetTables.SetTableValue("rogue_hud", "state", state);
     }

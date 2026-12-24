@@ -378,6 +378,35 @@
 .RulesButton { margin-left: 104px; }
 .CodexButton { margin-left: 196px; }
 
+.DashButton {
+    horizontal-align: center;
+    vertical-align: bottom;
+    margin-bottom: 150px;
+    width: 136px;
+    height: 46px;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#5a3c1c), to(#2b1a0c));
+    border: 2px solid #ffd76a;
+    border-radius: 8px;
+    box-shadow: 0px 0px 10px #000000aa;
+}
+.DashButton:hover {
+    border-color: #fff0b0;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#8a5c24), to(#42260f));
+}
+.DashButton Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 19px;
+    font-weight: bold;
+    color: #ffe9a8;
+    text-shadow: 0px 1px 3px #000000;
+}
+.DashButton.Disabled {
+    saturation: 0.2;
+    opacity: 0.65;
+    border-color: #8a7a5a;
+}
+
 .CardTitleRow {
     flow-children: right;
     horizontal-align: left;

@@ -160,6 +160,46 @@ for (const group of TAG_GROUPS) {
 const ROLLABLE_BY_SHORT: Record<string, boolean> = {};
 for (const short of NON_ROLLABLE) ROLLABLE_BY_SHORT[short] = false;
 
+/**
+ * Curated shelf pool (Session 59): ~110 hand-picked, clearly readable
+ * pure-positive items.  The full 347-item catalog stays available in the
+ * read-only 图鉴; only these enter the 6-card shelf so every card is a real
+ * decision instead of a random stat-stick lottery.
+ */
+const CURATED_POOL_SHORTS: string[] = [
+    // T1 (~26): cheap enablers / early identity
+    "blades_of_attack", "gloves", "boots", "wind_lace", "ring_of_regen", "magic_wand",
+    "bracer", "wraith_band", "circlet", "belt_of_strength", "chainmail", "orb_of_frost",
+    "blight_stone", "orb_of_venom", "quelling_blade", "ring_of_health", "vampire_fangs",
+    "chipped_vest", "shawl", "ofrenda", "ofrenda_shovel", "rogue_bless_box",
+    "philosophers_stone", "grove_bow", "bullwhip",
+    // T2 (~30): first real mechanics
+    "claymore", "broadsword", "ogre_axe", "quarterstaff", "blitz_knuckles", "power_treads",
+    "phase_boots", "tranquil_boots", "arcane_boots", "vanguard", "mekansm", "ghost",
+    "cloak_of_flames", "veil_of_discord", "spell_prism", "phoenix_ash", "paladin_sword",
+    "orb_of_destruction", "the_leveller", "penta_edged_sword", "vindicators_axe",
+    "duelist_gloves", "stygian_desolator", "ballista", "enchanted_quiver", "spider_legs",
+    "woodland_striders", "force_boots", "ninja_gear", "vambrace",
+    "rogue_living_seed",
+    // T3 (~28): build-defining mid game
+    "blink", "hand_of_midas", "force_staff", "meteor_hammer", "maelstrom", "basher",
+    "lesser_crit", "desolator", "orchid", "echo_sabre", "sange", "yasha", "kaya",
+    "hyperstone", "demon_edge", "reaver", "aether_lens", "cyclone", "blade_mail",
+    "aeon_disk", "soul_booster", "invis_sword", "heavens_halberd", "mage_slayer",
+    "witch_blade", "giant_maul", "rippers_lash", "searing_signet", "dandelion_amulet",
+    "flayers_bota", "rogue_flame_cloak", "rogue_giant_ring",
+    // T4 (~24): late-game payoffs
+    "heart", "satanic", "skadi", "butterfly", "monkey_king_bar", "greater_crit",
+    "abyssal_blade", "silver_edge", "mjollnir", "gungir", "bloodthorn", "radiance",
+    "shivas_guard", "assault", "black_king_bar", "sphere", "octarine_core", "refresher",
+    "sheepstick", "ethereal_blade", "wind_waker", "guardian_greaves", "bfury", "manta",
+    "sange_and_yasha", "kaya_and_sange", "harpoon", "disperser", "hurricane_pike",
+    "nullifier", "skypiercer", "rogue_mjolnir_true",
+];
+
+const CURATED_SET: Record<string, boolean> = {};
+for (const short of CURATED_POOL_SHORTS) CURATED_SET[short] = true;
+
 /** Late-game custom items with hand-written identities. */
 const CUSTOM_TAGS: Record<string, string[]> = {
     rogue_living_seed: [SHOP_TAG_TANK, SHOP_TAG_SKILL],
@@ -179,7 +219,7 @@ export function shopTierForCost(cost: number): number {
 /** Meta lookup for one catalog item. Unknown items default to rollable/通用. */
 export function shopMetaFor(item: ShopCatalogItem): ShopItemMeta {
     const short = item.id.indexOf("item_") === 0 ? item.id.substring(5) : item.id;
-    const rollable = ROLLABLE_BY_SHORT[short] !== false;
+    const rollable = ROLLABLE_BY_SHORT[short] !== false && CURATED_SET[short] === true;
     let tags: string[] = [];
     if (CUSTOM_TAGS[short]) tags = CUSTOM_TAGS[short].slice();
     else if (TAG_BY_SHORT[short]) tags = TAG_BY_SHORT[short].slice();

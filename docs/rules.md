@@ -127,3 +127,14 @@
 - 纯逻辑（draft / rng / run_events / attack_context / upgrade_values / wave_table / difficulty / shop_roll / shop_meta）不引用 Dota 全局；`npm test` 用 tsc 编到 `tests/.build` 后 Node 跑。
 - 选择/抽取的随机数走 `GameMode.rng`（Lehmer），seed 在 `[roguelike] run started seed=...` / `run restarted seed=...` 打印，方便复现。
 - 新文件：`roguelike/{upgrade_values,draft,rng,run_events,attack_context}.ts`；`tests/*`；`docs/rules.md`。
+
+## Hero / Contract / Dash（Session 59）
+
+- **开局**：难度 → 英雄（狙击手远程 / 剑圣近战）→ 流派（各 3 个，送 1 件初始装备）→ 本局契约（3 选 1，纯正面规则改变）。
+- **剑圣基础强化**：最大生命 +250、攻击 +20、护甲 +4、回血 +4/秒、普攻吸血 12%；技能自动学习顺序 `blade_fury → blade_dance → blade_fury → healing_ward → blade_fury → omni_slash …`。
+- **独特强化**：
+  - `unique_whirlwind` 剑刃风暴：每 5 次普通攻击触发一次持续 2.5s 的旋风，每 0.4s 对 320 范围敌人造成 `dps × 0.4` 魔法伤害（Lv1 50/s，每级 +32/s，Lv5 ×1.5），期间 +15% 移速。
+  - `unique_blood_slash` 饮血斩：每 4 次普通攻击对目标造成攻击力 `120% + 25%×(L-1)` 物理伤害、对 300 范围其他敌人造成 60% 溅射，并回复总伤害的 `35% + 5%×(L-1)`。均受触发专精加成、不会由分裂箭触发。
+- **契约**：嗜血（每次击杀回复 2% 最大生命，英雄精英/Boss 15%）；铁壁（最大生命 +15%，每清完一波额外回复 12%）；黄金（每次击杀 +4 金币，刷新 120→60）。
+- **闪避**：瞬间远离最近 900 码内敌人 380 码（无敌人则沿朝向），0.5 秒内承受伤害 -60%，冷却 6 秒；选卡/暂停期间不可用。
+- **掉落保护**：阵亡复活后按记录恢复所有常驻 modifier（原生 RespawnHero 会清空它们）。

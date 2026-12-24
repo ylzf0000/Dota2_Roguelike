@@ -129,6 +129,9 @@ function UpdateGameOverBuild(): void {
     if (lastState.omenName) {
         label.text += "\n\n本局词条：" + lastState.omenName + " — " + lastState.omenDesc;
     }
+    if (lastState.contractName) {
+        label.text += "\n\n本局契约：" + lastState.contractName + " — " + lastState.contractDesc;
+    }
 }
 
 function OnState(state: RogueHudState): void {
@@ -143,10 +146,18 @@ function OnState(state: RogueHudState): void {
     const omenLabel = $("#OmenLabel") as LabelPanel;
     if (omenLabel) {
         const diffPrefix = state.difficultyName ? "【" + state.difficultyName + "】" : "";
+        const contractPart = state.contractName ? " · 契约：" + state.contractName : "";
         omenLabel.text = state.omenName
-            ? diffPrefix + "本局词条 · " + state.omenName + "：" + state.omenDesc
-            : diffPrefix;
-        omenLabel.SetHasClass("Hidden", !state.omenName && !state.difficultyName);
+            ? diffPrefix + contractPart + " · 本局词条 · " + state.omenName + "：" + state.omenDesc
+            : diffPrefix + contractPart;
+        omenLabel.SetHasClass("Hidden", !state.omenName && !state.difficultyName && !state.contractName);
+    }
+    const dashBtn = $("#DashButton") as Button;
+    const dashLbl = $("#DashLabel") as LabelPanel;
+    if (dashBtn && dashLbl) {
+        const cd = state.dashCd ?? 0;
+        dashLbl.text = cd > 0 ? "闪避 " + cd + "s" : "闪避";
+        dashBtn.SetHasClass("Disabled", cd > 0);
     }
     UpdateExtraShopGold();
 
@@ -265,16 +276,22 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
 
     const options = toList<RogueOfferOption>(data.options as unknown);
     const n = data.count || options.length;
+    const firstTags = n > 0 && !!options[0] ? toList<string>(options[0].tags as unknown) : [];
     const isDifficulty = n > 0 && !!options[0] && options[0].id.indexOf("difficulty_") === 0;
-    const isStyle = !isDifficulty && n > 0 && !!options[0] && toList<string>(options[0].tags as unknown).length > 0
-        && toList<string>(options[0].tags as unknown).indexOf("流派") >= 0;
+    const isHero = !isDifficulty && firstTags.indexOf("英雄") >= 0;
+    const isContract = !isDifficulty && firstTags.indexOf("契约") >= 0;
+    const isStyle = !isDifficulty && !isHero && !isContract && firstTags.indexOf("流派") >= 0;
     const offerTitle = $("#OfferTitle") as LabelPanel;
     if (offerTitle) {
         offerTitle.text = isDifficulty
             ? "选择本局难度（已暂停）"
-            : isStyle
-                ? "选择开局流派（已暂停）"
-                : "选择一个强化（已暂停）";
+            : isHero
+                ? "选择本局英雄（已暂停）"
+                : isStyle
+                    ? "选择开局流派（已暂停）"
+                    : isContract
+                        ? "选择本局契约（已暂停）"
+                        : "选择一个强化（已暂停）";
     }
 
     // Do not rebuild identical cards (hover flicker); reroll cost/canReroll is
@@ -314,15 +331,23 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
         const rarity = $.CreatePanel("Label", titleRow, "") as LabelPanel;
         rarity.AddClass("CardRarity");
         const optId = opt.id || "";
+        const optTags = toList<string>(opt.tags as unknown);
         const isDiffCard = optId.indexOf("difficulty_") === 0;
-        rarity.text = isDiffCard ? "难度" : (RARITY_NAMES[opt.rarity] || "普通");
+        const isHeroCard = optTags.indexOf("英雄") >= 0;
+        const isContractCard = optTags.indexOf("契约") >= 0;
+        const isStyleCard = optTags.indexOf("流派") >= 0;
+        rarity.text = isDiffCard ? "难度" : isHeroCard ? "英雄" : isStyleCard ? "流派" : isContractCard ? "契约" : (RARITY_NAMES[opt.rarity] || "普通");
         const name = $.CreatePanel("Label", titleRow, "") as LabelPanel;
         name.AddClass("CardName");
         name.text = opt.name;
 
         const level = $.CreatePanel("Label", body, "") as LabelPanel;
         level.AddClass("CardLevel");
-        level.text = isDiffCard ? "选择后本局生效" : "Lv." + opt.level + " → " + (opt.level + 1) + " / " + opt.maxLevel;
+        level.text = isDiffCard || isHeroCard || isContractCard
+            ? "选择后本局生效"
+            : isStyleCard
+                ? "选择后赠送初始装备"
+                : "Lv." + opt.level + " → " + (opt.level + 1) + " / " + opt.maxLevel;
 
         const desc = $.CreatePanel("Label", body, "") as LabelPanel;
         desc.AddClass("CardDesc");
@@ -376,6 +401,10 @@ function OnRestartClicked(): void {
     GameEvents.SendCustomGameEventToServer("rogue_restart", {});
 }
 
+function OnDashClicked(): void {
+    GameEvents.SendCustomGameEventToServer("rogue_dash", {});
+}
+
 // ---------------------------------------------------------------------------
 // Rules / FAQ + Codex overlays (pure client-side text)
 // ---------------------------------------------------------------------------
@@ -398,6 +427,12 @@ const RULES_TEXT = [
     "【稀有度】现在真的影响抽取概率：普通 / 稀有 / 史诗 = 5 / 3 / 2；开局三选一的「独特」强化之后回到池中时权重 ×0.6。",
     "",
     "【本局词条】每局开始随机 1 条（显示在顶部）。词条会改变属性、刷怪、金币或重抽次数。",
+    "",
+    "【英雄与契约】开局依次选择：难度 → 英雄（狙击手远程 / 剑圣近战）→ 流派 → 本局契约。契约是纯正面的规则改变（续航 / 生存 / 经济），不附带任何负面效果。",
+    "",
+    "【闪避】屏幕下方「闪避」按钮：瞬间远离最近敌人 380 码并获得 0.5 秒 60% 减伤，冷却 6 秒。",
+    "",
+    "【装备栏】只有 6 格（0..5）：每波 6 件精选纯正面货架，每波免费刷新一次，手动刷新 120 金（每波 1 次）；高阶装备随波次逐步出现。",
 ].join("\n");
 
 function OnRulesClicked(): void {
@@ -681,7 +716,7 @@ function RenderOwnedStrip(): void {
     if (!show) return;
     const caption = $.CreatePanel("Label", strip, "") as LabelPanel;
     caption.AddClass("OwnedCaption");
-    caption.text = "已装备\n点击回收全价返还";
+    caption.text = "已装备（6 格）\n点击回收全价返还";
     for (const it of extraShopOwned) {
         const chip = $.CreatePanel("Button", strip, "") as Button;
         chip.AddClass("OwnedChip");
@@ -777,7 +812,7 @@ function ApplyExtraShopTable(raw: unknown): void {
     extraShopItems = toList<RogueExtraShopItem>(table.items as unknown);
     extraShopStock = toList<RogueShopStockItem>(table.stock as unknown);
     extraShopOwned = toList<RogueShopOwnedItem>(table.owned as unknown);
-    extraShopRefreshCost = table.refreshCost !== undefined ? table.refreshCost : 50;
+    extraShopRefreshCost = table.refreshCost !== undefined ? table.refreshCost : 120;
     extraShopRefreshesLeft = table.refreshesLeft !== undefined ? table.refreshesLeft : 0;
     const overlay = $("#ExtraShopOverlay") as Panel;
     if (overlay && !overlay.BHasClass("Hidden")) RenderExtraShop();
