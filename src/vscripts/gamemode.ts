@@ -50,27 +50,29 @@ const HERO_NAME = "npc_dota_hero_sniper";
 //       onto weapon0_0 / weapon_L).
 // Draft-created heroes come from ReplaceHeroWith, which bypasses
 // npc_heroes_custom.txt and spawns the base hero's default "dota_item_wearable"
-// pieces (stock PA scythe, helmet, shoulders, cape). Those stock wearables
-// used to overlap the Arcana model and were what the player saw as "still the
-// normal scythe". We therefore:
-//   - remove PA's stock wearable entities at runtime,
+// pieces (stock PA scythe, daggers, head, shoulders, cape). Those stock
+// wearables used to overlap the Arcana model and were what the player saw as
+// "still the normal scythe". We therefore:
+//   - remove PA's stock weapon/daggers/shoulders/cape entities at runtime,
+//   - KEEP phantom_assassin_helmet.vmdl: that stock "helmet" wearable is the
+//     head/face mesh; pa_arcana.vmdl only contains the body/crown, so removing
+//     it makes PA headless,
 //   - spawn pa_arcana_weapons.vmdl as a prop_dynamic parented with
 //     SetParent(hero, "!bonemerge") so it follows the hero's weapon bones,
 //   - suppress the client-side loadout wearables layer with the replicated
 //     convar (so no second stock weapon appears from the player's profile).
 // Blade flame particles are attached to attach_attack1 / attach_attack2,
 // which are children of the Arcana weapon bones, so the fire rides the blades.
-// Do NOT spawn the old stock costume props (helmet/shoulders/cape): those
-// duplicated the outfit with giant misaligned shells.
+// Do NOT spawn extra costume props (helmet/shoulders/cape): those duplicated
+// the outfit with giant misaligned shells.
 // ---------------------------------------------------------------------------
 const PA_ARCANA_MODEL = "models/heroes/phantom_assassin/pa_arcana.vmdl";
 const PA_ARCANA_WEAPON_MODEL = "models/heroes/phantom_assassin/pa_arcana_weapons.vmdl";
 const PA_ARCANA_IDLE_SEQ = "arcana_idle";
-/** Base PA wearable entities that must be removed so only the Arcana outfit shows. */
+/** Base PA wearable entities to remove; keep the stock head/face model so PA is not headless. */
 const PA_STOCK_WEARABLE_MODELS = [
     "models/heroes/phantom_assassin/phantom_assassin_weapon.vmdl",
     "models/heroes/phantom_assassin/phantom_assassin_daggers.vmdl",
-    "models/heroes/phantom_assassin/phantom_assassin_helmet.vmdl",
     "models/heroes/phantom_assassin/phantom_assassin_shoulders.vmdl",
     "models/heroes/phantom_assassin/phantom_assassin_cape.vmdl",
 ];
@@ -862,6 +864,7 @@ export class GameMode {
         if (hero.FindModifierByName(baseMod) === undefined) {
             hero.AddNewModifier(hero, undefined, baseMod, {});
         }
+        hero.CalculateStatBonus(true);
 
         this.removeNativeShop();
         this.runSeed = Math.floor((GetSystemTimeMS() + Math.random() * 1000000) % 2000000000) + 1;
@@ -1083,6 +1086,7 @@ export class GameMode {
         const omen = rollOmen(this.rng);
         this.runOmen = omen;
         hero.AddNewModifier(hero, undefined, "modifier_rogue_omen", omen as unknown as object);
+        hero.CalculateStatBonus(true);
         print(`[roguelike] omen ${omen.id} (${omen.name})`);
     }
 
@@ -1389,6 +1393,7 @@ export class GameMode {
             const m = hero.AddNewModifier(hero, undefined, modName, {});
             if (m !== undefined) m.SetStackCount(1);
         }
+        hero.CalculateStatBonus(true);
     }
 
     private onWaveStart(): void {
@@ -1873,6 +1878,20 @@ export class GameMode {
         }
 
         this.publishState();
+        // Dota hero-class units (enemy hero elites / bosses created with
+        // CreateUnitByName) never auto-remove their ragdoll on death; clean the
+        // corpse up shortly after the kill instead of leaving it on the arena.
+        this.scheduleCorpseCleanup(killed, !!(info.boss || info.heroElite));
+    }
+
+    /** Hide a dead enemy unit's corpse after a short beat (heroes linger a bit longer). */
+    private scheduleCorpseCleanup(unit: CDOTA_BaseNPC, isHeroUnit: boolean): void {
+        if (!unit || unit.IsNull()) return;
+        Timers.CreateTimer(isHeroUnit ? 1.2 : 0.8, () => {
+            if (unit && !unit.IsNull() && !unit.IsAlive()) {
+                unit.RemoveSelf();
+            }
+        });
     }
 
     /**
@@ -1973,6 +1992,8 @@ export class GameMode {
             if (unit && !unit.IsNull()) {
                 unit.RemoveModifierByName("modifier_stunned");
                 unit.Kill(undefined, undefined);
+                // Hero-class units leave a persistent corpse unless removed explicitly.
+                unit.RemoveSelf();
             }
         }
     }
@@ -2289,17 +2310,20 @@ export class GameMode {
     /**
      * Applies the official PA "Manifold Paradox" Arcana look:
      *  - pa_arcana.vmdl body + "arcana" activity modifier,
-     *  - removes base PA stock wearables (ReplaceHeroWith ignores KV overrides),
+     *  - removes stock weapon/daggers/shoulders/cape (but keeps the stock
+     *    head/face model — pa_arcana.vmdl body has no face),
      *  - bone-merges the official pa_arcana_weapons.vmdl twin blades onto the
      *    hero (weapon0_0 / weapon_L),
      *  - spawns the official blade flame / ambient particles attached to
      *    attach_attack1 / attach_attack2 (children of the Arcana weapon bones).
-     * Native RespawnHero keeps the original model, so reviveHero calls this
-     * again to reapply the body, weapon and idle pose.
+     * Native RespawnHero resets the visual model, so reviveHero calls this
+     * again (with forceModel=true) to reapply the body, weapon and idle pose.
      */
-    private applyPaArcanaLook(hero: CDOTA_BaseNPC_Hero, resetPose: boolean): void {
+    private applyPaArcanaLook(hero: CDOTA_BaseNPC_Hero, resetPose: boolean, forceModel = false): void {
         if (!hero || hero.IsNull()) return;
-        if (hero.GetModelName() !== PA_ARCANA_MODEL) {
+        // After RespawnHero the visual model can revert to stock even though
+        // GetModelName() still reports the Arcana path; force re-apply on revive.
+        if (forceModel || hero.GetModelName() !== PA_ARCANA_MODEL) {
             hero.SetOriginalModel(PA_ARCANA_MODEL);
             hero.SetModel(PA_ARCANA_MODEL);
         }
@@ -2336,6 +2360,7 @@ export class GameMode {
         if (hero.FindModifierByName(def.baseModifier) === undefined) {
             hero.AddNewModifier(hero, undefined, def.baseModifier, {});
         }
+        hero.CalculateStatBonus(true);
         hero.SetHealth(hero.GetMaxHealth());
         hero.SetGold(0, false);
         this.resetHeroAbilities(hero);
@@ -2471,6 +2496,7 @@ export class GameMode {
                 if (this.hero.FindModifierByName("modifier_rogue_contract_bulwark") === undefined) {
                     this.hero.AddNewModifier(this.hero, undefined, "modifier_rogue_contract_bulwark", {});
                 }
+                this.hero.CalculateStatBonus(true);
                 this.hero.SetHealth(this.hero.GetMaxHealth());
             }
             print(`[roguelike] contract=${contract.id}`);
@@ -2639,10 +2665,12 @@ export class GameMode {
         const existing = hero.FindModifierByName(modifierName);
         if (existing) {
             existing.SetStackCount(existing.GetStackCount() + 1);
-            return;
+        } else {
+            const modifier = hero.AddNewModifier(hero, undefined, modifierName, {});
+            if (modifier !== undefined) modifier.SetStackCount(1);
         }
-        const modifier = hero.AddNewModifier(hero, undefined, modifierName, {});
-        if (modifier !== undefined) modifier.SetStackCount(1);
+        // Force the native attribute / combat panel to refresh after the stack change.
+        hero.CalculateStatBonus(true);
     }
 
     /**
@@ -2672,6 +2700,8 @@ export class GameMode {
             const m = hero.AddNewModifier(hero, undefined, mod, {});
             if (m !== undefined) m.SetStackCount(n);
         }
+        // Re-applying modifiers only re-applies cached bonuses after a forced recalc.
+        hero.CalculateStatBonus(true);
     }
 
     private applyBossReward(id: string): void {
@@ -2734,6 +2764,10 @@ export class GameMode {
                 hero.AddNewModifier(hero, undefined, capName, {});
             }
         }
+        // Modifiers are added with a clamped Lv1 stack, then SetStackCount(level)
+        // raises them. Without an explicit recalculation the native panel can keep
+        // showing Lv1 (or stale) stats — force every panel-visible bonus to refresh.
+        hero.CalculateStatBonus(true);
     }
 
     // ------------------------------------------------------------------
@@ -2777,7 +2811,7 @@ export class GameMode {
         hero.RespawnHero(false, false);
         FindClearSpaceForUnit(hero, this.center, true);
         this.reapplyPermanentModifiers(hero);
-        if (this.heroId === "phantom_assassin") this.applyPaArcanaLook(hero, true);
+        if (this.heroId === "phantom_assassin") this.applyPaArcanaLook(hero, true, true);
         hero.SetHealth(hero.GetMaxHealth());
         hero.SetMana(hero.GetMaxMana());
 
@@ -2874,6 +2908,7 @@ export class GameMode {
             if (hero.FindModifierByName("modifier_rogue_base") === undefined) {
                 hero.AddNewModifier(hero, undefined, "modifier_rogue_base", {});
             }
+            hero.CalculateStatBonus(true);
             hero.SetHealth(hero.GetMaxHealth());
             hero.SetGold(0, false);
             this.resetHeroAbilities(hero);

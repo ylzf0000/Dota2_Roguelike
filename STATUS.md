@@ -1,6 +1,6 @@
 # STATUS — 开发状态记录
 
-> 最后更新：2026-12-24（当前版本 1.0.6；最新记录见文末「Session 61」「Session 62」，上文 Session 1–57 为历史口径）
+> 最后更新：2026-12-25（当前版本 1.0.6 + Session 63 试玩 bug 修复；最新记录见文末「Session 63」，上文 Session 1–62 为历史口径）
 > 接手请看 [AGENTS.md](AGENTS.md)（AI 工作区指令，含环境/流程/踩坑）；用户向说明看 [README.md](README.md)。
 
 ## 当前状态（2026-12-24，Session 62 收口）
@@ -9,8 +9,8 @@
 - **可玩内容**：三名英雄——狙击手（远程，3 流派）、剑圣（近战，3 流派）、幻影刺客（近战，4 流派：撒币飞刀 / 暗影突袭 / 魅影硬刚 / 玻璃大炮）；开局顺序 难度（普通/困难/噩梦）→ 英雄 → 流派 → 本局契约（3 选 1）。共 27 个强化（含 9 个独特强化，5 级满级进化）；10 条每局环境词条全部纯正面；所有装备/词条/契约均无任何负面效果。
 - **战斗与规则**：20 波数据化波次表（21 波起无尽）、每 5 波 Boss（W10 小 Boss / W20 总 Boss）、18 个放原版 Dota 技能的英雄精英、13 种中立怪、自爆/冲刺/飞行/炮台原型；清完一波三选一强化并软暂停；通用闪避（6s CD）；三条命保护且复活后完整恢复构筑（`reapplyPermanentModifiers`）；自动加点兜底。
 - **经济与装备**：唯一入口为黑金风「装备库」面板（原生 F4 商店已移除）；每波刷新 6 件纯正面货架（120 件精选池），120 金手动刷新每波 1 次，6 格可用物品栏（槽 0..5），已装备原价回收；只读全量图鉴 347 件。
-- **地图/画面**：半径 2000 的圆形竞技场（岩环、边缘装饰、不再用色块拼贴地面，小地图坐标已修正）；黑金风 HUD 与卡片 UI；狙击手穿亚达兰封锁舰传说饰品；幻影刺客完整装配官方至宝（`pa_arcana.vmdl` 身体 + `pa_arcana_weapons.vmdl` 专属双弧刃 + 官方刃焰/全身余烬粒子，默认蓝刃橙火）。
-- **工程状态**：`npm run build` 与 `npm test`（30/30）在 Session 60/61 已通过；Session 62 仅更换封面与文档，无代码改动、未重新打开游戏。仓库在 `D:\Github\Dota2_Roguelike`，已推送 GitHub `main`：<https://github.com/ylzf0000/Dota2_Roguelike>。当前用户要自己玩游戏：**不要启动/attach 游戏、不要 build 或编译地图，除非用户明确要求**。
+- **地图/画面**：半径 2000 的圆形竞技场（岩环、边缘装饰、不再用色块拼贴地面，小地图坐标已修正）；黑金风 HUD 与卡片 UI；狙击手穿亚达兰封锁舰传说饰品；幻影刺客完整装配官方至宝（`pa_arcana.vmdl` 身体 + `pa_arcana_weapons.vmdl` 专属双弧刃 + 官方刃焰/全身余烬粒子，默认蓝刃橙火；默认 wearable 中保留 `phantom_assassin_helmet.vmdl` 作为头/脸网格，只删武器/飞刀/肩/披风 4 件）。
+- **工程状态**：`npm run build` 与 `npm test`（30/30）在 Session 63 已通过并在实机验证 PA 头部/复活、Boss 尸体清理与升级属性刷新；仓库在 `D:\Github\Dota2_Roguelike`，已推送 GitHub `main`：<https://github.com/ylzf0000/Dota2_Roguelike>。当前用户要自己玩游戏：**不要启动/attach 游戏、不要 build 或编译地图，除非用户明确要求**。
 
 ## 已完成功能
 
@@ -646,3 +646,10 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **工坊上传（获用户明确授权）**：通过 Workshop Manager → 选中已有条目 → Re-Upload；标题、描述不变，changelog 填写「更新工坊封面主视觉：三英雄集结——幻影刺客（官方至宝·橙金双刃）、剑圣、狙击手，迎战熔岩角魔与无尽怪潮。」，重新选择 `docs/workshop/preview.png` 后提交。成功窗「物品已成功更新至 Steam 创意工坊！」；`publish_data.txt` 更新时间 2026-12-24 22:43:16；Steam API `time_updated=1798123415`（22:43:35）、`file_size=7,694,186`、新 `preview_url`（`.../3122F7FABD4C7B148F85B16E8EE084E063091468/`）下载后目视确认是新封面（Steam 缩略图 1024x768，上下黑边）。
 - **UI 操作踩坑**：文件对话框的「文件名」如果用正斜杠或双反斜杠会被报「文件名无效。」；应使用单个 Windows 反斜杠（JS 里用 `split('/').join(String.fromCharCode(92))` 最稳）。文件对话框可能同时出现两个同名窗口（一个被 warning 对话框禁用），必须先关 warning 再在 enabled 的对话框里确认。
 - **仓库提交**：`7cd43aa chore(workshop): replace cover with three-hero key art`（已推送到 `origin/main`）。本次收口提交只更新文档与已上传封面的记录，不改游戏代码、不启动游戏。
+
+## Session 63 — 试玩反馈三个 bug 修复（2026-12-25）
+
+- **PA 无头**：根因是 `PA_STOCK_WEARABLE_MODELS` 连 `phantom_assassin_helmet.vmdl` 一起删了；该默认“头盔”实际是 PA 的头/脸网格（`pa_arcana.vmdl` 身体只有躯干/高冠，不含头）。修复：只删 weapon / daggers / shoulders / cape 4 件，保留 helmet；`applyPaArcanaLook` 增加 `forceModel` 参数，`reviveHero` 时强制 `SetOriginalModel` + `SetModel` 重新断言至宝模型（防原生 RespawnHero 视觉回退）。实机确认 PA 头部/双弧刃/刃焰存在；满血 840 状态下击杀英雄并自动复活后 `pa_arcana.vmdl`、1 个 helmet wearable、1 个 `pa_arcana_weapons.vmdl` prop 仍存在，基础/流派 modifier 全部恢复。
+- **英雄尸体不消失**：`CreateUnitByName` 生成的英雄类敌人（Boss / 英雄精英）死亡后不会自动清尸。修复：`onEntityKilled` 移除敌人后调用 `scheduleCorpseCleanup()`，普通单位 0.8s、Boss/英雄精英 1.2s 后 `RemoveSelf()`；`clearEnemiesNoReward()` 在 `Kill` 后立即 `RemoveSelf()`（onGameOver/restart）。实机召唤 Axe Boss 并击杀：0.3s 尸体仍在，约 1.6s 后 `IsNull() == true`。
+- **强化属性不刷新到属性面板**：`applyUpgrade` 在 modifier 重挂/`SetStackCount(level)` 后没有强制重算属性；同时给 `addRelic`、`applyPotion`、`rollRunOmen`、`contract_bulwark`、`reapplyPermanentModifiers`、基础 modifier 挂载（StartGame/switchHeroForDraft/OnRestart）及 `modifier_rogue_whirlwind_spin` / `modifier_rogue_pa_ambush_buff` 的加栈后补 `hero.CalculateStatBonus(true)`。实机验证：`applyUpgrade(attackspeed, Lv2)` → 攻速 1.874 次/秒、stack=2；`applyUpgrade(health, Lv3)` → maxHP 941→1319、stack=3；面板 HP/攻速/伤害显示与实际一致。注：暴击/吸血/溅射/连锁/灼烧/射程等原生面板本来不展示的机制数值，仍显示在左上「已选强化」列表与卡片文案中。
+- **验证与提交**：`npm run build` 通过，`npm test` 30/30；实机测试后已关闭本地 Dota 2（`dota2` 无进程）并恢复 `dota_camera_distance 1200`；未上传创意工坊（仍为 1.0.6）。

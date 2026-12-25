@@ -767,6 +767,7 @@ export class modifier_rogue_u_whirlwind extends BaseModifier {
         if (parent.FindModifierByName("modifier_rogue_whirlwind_spin") !== undefined) return;
         const spin = parent.AddNewModifier(parent, undefined, "modifier_rogue_whirlwind_spin", { duration: v.duration });
         if (spin !== undefined) spin.SetStackCount(lvl);
+        if (parent.IsHero()) parent.CalculateStatBonus(true);
     }
 }
 
@@ -1022,6 +1023,7 @@ export class modifier_rogue_u_pa_ambush extends BaseModifier {
         parent.RemoveModifierByName("modifier_rogue_pa_ambush_buff");
         const buff = parent.AddNewModifier(parent, undefined, "modifier_rogue_pa_ambush_buff", { duration: v.asDuration });
         if (buff !== undefined) buff.SetStackCount(lvl);
+        if (parent.IsHero()) parent.CalculateStatBonus(true);
         if (!target.IsAlive()) this.attacks = 0;
     }
 }
