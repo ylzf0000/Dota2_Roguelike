@@ -9,11 +9,11 @@
 >
 > **Session 58 口径**：商店 2.0（每波 6 件随机纯正面货架、全量只读图鉴 347 件、流派/已选强化标签加权、已装备原价回收）；开局先选**难度**再选**流派**；环境词条**全部纯正面**（用户硬偏好：装备/词条不得有任何负面效果）；规则见 [docs/rules.md](docs/rules.md)，详见文末「Session 58」。
 >
-> **Session 62 口径（最新，覆盖前文所有旧描述）**：当前版本 **1.0.6**，Steam 创意工坊公开条目 `3858675797`（最新封面 2026-12-24 22:43 上传，三英雄主视觉 `docs/workshop/preview.png` / `cover_three_heroes.png`）。
+> **Session 64 口径（最新，覆盖前文所有旧描述）**：当前版本 **1.0.6**，Steam 创意工坊公开条目 `3858675797`（最新封面 2026-12-24 22:43 上传，三英雄主视觉 `docs/workshop/preview.png` / `cover_three_heroes.png`）。
 > - **三英雄**：狙击手（远程，3 流派）、剑圣（近战，3 流派）、幻影刺客（近战，4 流派：撒币飞刀/暗影突袭/魅影硬刚/玻璃大炮）；开局顺序 **难度（普通/困难/噩梦）→ 英雄 → 流派 → 本局契约（3 选 1）**。共 **27 强化**（9 独特、5 级进化）、10 条纯正面环境词条、3 契约；所有装备/词条/契约**绝无负面效果**。
-> - **战斗/经济**：20 波数据化波次表 + 21 波起无尽；每 5 波 Boss（W10 小 Boss / W20 总 Boss）；18 个会放原版 Dota 技能的英雄精英、13 种中立怪、自爆/冲刺/飞行/炮台原型；清完一波三选一（软暂停），通用闪避 6s CD，三条命复活恢复全部构筑。**统一装备库**（原生 F4 商店已移除）：每波 6 件纯正面货架（120 件精选池）、120 金刷新每波 1 次、6 格可用物品栏（槽 0..5）、原价回收、347 件只读图鉴。
-> - **地图/画面**：半径 2000 圆形竞技场（岩环 + 边缘装饰；**禁止再用 setTileset/setWater 画色块**）；小地图 `pos_x -3000 pos_y 3000 scale 5.8594` 已按 Dota 1024 虚拟画布校准。HUD/选卡/装备库为黑金风；狙击手穿亚达兰封锁舰传说饰品；**幻影刺客官方至宝** = `pa_arcana.vmdl` 身体 + 运行时 `spawnPaArcanaWeapon()` 绑定 `pa_arcana_weapons.vmdl` + 官方刃焰/全身余烬粒子（默认蓝刃橙火）。
-> - **验证状态**：`npm run build` OK，`npm test` 30/30（Session 60/61）；Session 62 仅封面/文档。**未经用户许可不得上传工坊**；**用户要自己玩游戏时不要启动/attach 游戏、不要 build 或 map_compile**。详见文末「Session 59」「Session 60」「Session 61–62」。
+> - **随机技能 + 战后补给（Session 64）**：开局 **0 原生技能**（删自带 4 技能/技能点，只保留自动普攻/闪避/流派被动/契约/词条）；36 技能池 = 12 本命（权重 ×3）+ 24 精选通用；主动 Q/W/E/R 手动、被动自动、只受冷却（每 tick 回满蓝）；**4 槽、Lv.4 上限、满槽需替换**；技能卡 W1 必出、W2+ 40%~50%、连续 2 波无技能下波保底。清完一波只暂停一次弹出 **「战后补给」大弹窗**：三选一（技能/强化共用卡位，点选可改选）+ 当波 6 件货架 + 6 格原价出售 + 刷新货架，点「出发」结算；**左上「装备库」按钮/面板已删**（左上仅重开/规则/图鉴），原生 F4 商店仍移除；Boss 遗物→补给→货架同一停顿连续处理（`pendingBossRewards` → `pendingOffers`）。
+> - **地图/画面**：半径 2000 圆形竞技场（岩环 + 边缘装饰；**禁止再用 setTileset/setWater 画色块**）；小地图 `pos_x -3000 pos_y 3000 scale 5.8594`。HUD/选卡/补给弹窗为黑金风；狙击手穿亚达兰封锁舰传说饰品；**幻影刺客官方至宝** = `pa_arcana.vmdl` 身体 + 运行时 `spawnPaArcanaWeapon()` 绑定 `pa_arcana_weapons.vmdl` + 官方刃焰/全身余烬粒子（默认蓝刃橙火；保留 `phantom_assassin_helmet.vmdl` 头网格）。
+> - **验证状态**：`npm run build` OK，`npm test` **38/38**（Session 64）；实机走通随机技能、4 槽替换、主动技能 Q 施放、满 6 格置灰、Boss 遗物→补给续接。**未经用户许可不得上传工坊**；**用户要自己玩游戏时不要启动/attach 游戏、不要 build 或 map_compile**。详见文末「Session 64 增量」。
 
 ## 0. 一句话
 
@@ -41,7 +41,7 @@
 | Node / npm | Node v22.14.0（要求 ≥18）/ npm 11.15.0 |
 | MCP 仓库（**用户自己的 fork**） | 本地 `D:\Github\Dota2_Workshop_MCP`（已 `npm install` + `npm run build`，入口 `dist\index.js`）；GitHub：<https://github.com/ylzf0000/Dota2_Workshop_MCP>（fork 自 `ex3lite/Dota2_Workshop_MCP`）。`origin` = 用户 fork（以后 MCP 的提交都推这里，`main` 已跟踪 `origin/main`）；`upstream` = 原作者 ex3lite。本地 `main` 头 = `6979479`（含下面两处修补，已推送）。 |
 | 本机 Dota 2 的 addon 目录 | `...\game\dota_addons\dota_roguelike` 与 `...\content\dota_addons\dota_roguelike` |
-| 工程内 `game/`、`content/` | 指向上面两个 addon 目录的 **junction**（`scripts/install.js` 创建） |
+| 工程内 `game/`、`content/` | `game/` 是指向实机 addon game 目录的 **junction**；`content/`（Session 64 实测）**不是 junction**，只是仓库内副本——改 `hud.xml/hud.css/hud.js` 后必须手动 `Copy-Item` 到真实 addon `content\dota_addons\dota_roguelike\...` 才生效 |
 | DSH MCP 配置 | `C:\Users\84978\.dsh\profiles\desktop\cordis.patch.yml`（末尾 `- insert: mcp-dota2-workshop`，`serverName: dota2`，`env.DOTA2_PATH`、`env.DOTA2_ADDON_DIR: D:\Github\Dota2_Roguelike`） |
 | Dota 2 日志/截图 | 控制台经 VConsole 端口 `29000`；游戏内截图目录 `...\game\dota\screenshots` |
 
@@ -196,7 +196,7 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - **`mcp_eval` 命令长**会被引擎丢弃；拆短。
 - **`jpeg`/游戏内截图**：控制台 `jpeg` 与 `screenshot` 在本机都不写文件；`dota_screenshot {method:"window"}` 在 DSH GUI 全屏在前时可能拍到 GUI；`PrintWindow` 是黑屏。用上面 §6 的 DPI-aware PowerShell + CopyFromScreen（约 2 秒）。
 - **Dota 工具缓存** `game/tools_thumbnail_cache.sqlite3*` 已在 `.gitignore` 忽略。
-- **`content/`、`game/` 是 junction**：git 会穿透为普通文件跟踪；`game/scripts/vscripts/**.lua` 与 `content/panorama/scripts/custom_game/**.js` 是编译产物已忽略；`content/maps/rogue_arena.vmap`、addoninfo、npc、hud xml/css 等源文件入库。
+- **`game/` 是 junction，`content/` 不是（Session 64 实测）**：`game/` 的改动直接落到实机 addon；`content/` 是仓库内副本，改 `hud.xml/css` 或重新编译 `hud.js` 后必须手动复制到真实 addon `content\dota_addons\dota_roguelike\` 并重启游戏。`game/scripts/vscripts/**.lua` 与 `content/panorama/scripts/custom_game/**.js` 是编译产物已忽略；`content/maps/rogue_arena.vmap`、addoninfo、npc、hud xml/css 等源文件入库。
 - **CI**：`.github/workflows/ci.yml` 用 Node 18 `npm ci --ignore-scripts` + `npm run build`（在 ubuntu 上 `game/` 是普通目录，copy-debug 会拷 mcp_debug.lua）。
 
 ## 8. 下一步建议（按优先级，可和用户商量）
@@ -385,3 +385,11 @@ HUD：自绘顶栏（波次/击杀/时间）、波次/BOSS 横幅、镜头锁英
 - **英雄尸体清理**：hero class 敌人（Boss/英雄精英）不会自动消失；`onEntityKilled` → `scheduleCorpseCleanup()`（普通 0.8s / Hero 1.2s `RemoveSelf()`），`clearEnemiesNoReward()` 的 `Kill` 后立即 `RemoveSelf()`。
 - **属性面板刷新**：modifier 加栈后用 `hero.CalculateStatBonus(true)` 强制刷新。已覆盖 `applyUpgrade`、`addRelic`、`applyPotion`、`rollRunOmen`、`contract_bulwark`、`reapplyPermanentModifiers`、基础 mod 挂载（StartGame/switchHeroForDraft/OnRestart）以及 `modifier_rogue_whirlwind_spin` / `modifier_rogue_pa_ambush_buff`。原生面板不展示的暴击/吸血/溅射/连锁/灼烧/射程等词条仍由「已选强化」UI 文案呈现。
 - **实机测试**：用 `VConsoleClient` + `mcp_eval` 驱动；注意 VConsole 命令会把 `;` 拆成多条命令，Lua 字符串用 `[[...]]` 避免引号被吃；`Entities:FindAllByModel(model)` 是冒号语法（TS 侧 `Entities.FindAllByModel` 会编译成 colon）；`GameRules:IsGamePaused()` 会受 `mcp_pause` 影响且 `PauseGame(false)` 当前无法解除，重启验证用 `Stop-Process dota2` 后重新 launch 最稳；测试后恢复 `dota_camera_distance 1200` 并关闭进程。
+
+## Session 64 增量（2026-12-25，随机技能 + 战后补给大弹窗）
+
+- **核心规则**：开局 0 原生技能（`resetHeroAbilities` 删除英雄技能、不自动加点；只留隐藏 `ability_rogue_bolt`、自动普攻、闪避、流派被动、契约、词条）；`skills.ts` 36 技能池（`SKILLS` 12 本命权重 ×3 + 24 跨英雄，12 主动 / 12 被动，`MAX_SKILL_SLOTS=4`、`MAX_SKILL_LEVEL=4`）；`ownedSkills: OwnedSkill[]` 为唯一技能真源，`syncSkillsToHero` 每次按列表 Remove/Add `abilityName` 并 `SetLevel`（被动保持 `hidden=false` 可见在技能栏），`applySkillPick(owned, skillId, replaceId?)` 纯函数（测试覆盖）。主动技能只受冷却；`onTick` 每 tick 把 `hero:SetMana(GetMaxMana())` 回满，所以蓝耗不卡手。技能卡概率由 `desiredSkillCardCount(wave, drought, rng)`：W1=1；drought≥2=1；否则 0/1/2 = 20%/40%/40%，`MAX_SKILL_CARDS_PER_OFFER=2` 且始终留至少 1 张普通强化卡。
+- **战后补给弹窗**：清完一波 `onWaveCleared()` → `pendingOffers += 1` → `pumpNext()`；`offerSupplyDraft(true)` 用 `rollSupplyOffer` 生成 3 张卡（技能卡带 `skillDef/needsReplace`，强化卡带 `upgradeDef`），`currentSupplyCards` 为服务器真源；HUD 同 overlay 渲染三选一 + 右侧 `SupplyShelf`（货架/金币/刷新）+ 底部 `SupplyOwned`（6 格原价出售）；点卡只本地 `selectedOfferId`/`selectedReplaceId`，点「出发」发 `rogue_supply_confirm {id, replaceId?}` → `onSupplyConfirm(rawId, rawReplaceId?)` 才写入 `ownedSkills`/`upgradeLevels` 并 `finishOffer()`；未选不能出发；刷新货架走 `rogue_shop_refresh`（每波 1 次、120 金、黄金契约 60 金）；强化重抽 `rogue_reroll` 保持独立（每局 1 次免费之后 100 金）。**HUD 的旧 `ExtraShop*` 节点/按钮已删**（`hud.xml` 只保留左上 重开/规则/图鉴 按钮、`CodexOverlay` 只读图鉴）；`hud.ts` 中旧 ExtraShop CSS/函数残留不再被引用。
+- **Boss 连贯流程**：Boss 死亡只入队 `pendingBossRewards`，不立刻弹窗；清波后 `pumpNext()` 优先 `offerBossReward()`（`draftKind="boss"`）；`OnPick` 的 boss 分支结算遗物后不发 `offer_clear`，若 `pendingOffers>0` 直接 `offerSupplyDraft(true)` 在同一 overlay 替换内容；final boss 两次遗物也逐个在同一 overlay 连开。
+- **实机踩坑（Session 64）**：① **TSTL 的 `String(x ?? "")` 编译 bug**：会生成全局 `String(nil, x or "")`（attempt to call global 'String'），点「出发」静默卡「正在结算…」；写 Lua 侧代码时避免调用 `String()`/`Number()` 这类全局，统一用 `const id = rawId ?? ""`。② **无效道具**：Dota 当前 `items.txt` 的 `item_ofrenda` / `item_ofrenda_shovel` / `item_ofrenda_pledge` 是占位条目无实体类，`CreateItem` 返回 nil → 已从 `extra_shop_data.ts`、`shop_meta.ts`（`SHOP_TAG_BURN`/`CURATED_POOL_SHORTS`）移除并重生成 `rogue_shop_overrides.txt`（149 条）；以后加装备前先用 `CreateItem` 在运行时验证。③ **VConsole `mcp_eval` 怪癖**：字符串字面量会被首尾加空格（`'x'`→`' x '`），不能用字面量 id 比较；命令 >约 500 字符会无输出；`;` 多语句只执行第一段；`print` 用 IIFE 最稳。④ **`content/` 非 junction**：改完 HUD 必须把 `content/panorama/layout/custom_game/hud.xml`、`styles/custom_game/hud.css`、编译出的 `scripts/custom_game/hud.js` 手动 `Copy-Item` 到真实 addon content 目录再重启游戏。⑤ 物理点击需 `ShowWindow(9)+SetForegroundWindow`，光标移到按钮后停顿约 0.5s 再点击更稳（立即点可能不触发 onactivate）；截图找按钮坐标可用像素扫描金色 bbox。
+- **实机验收结论**：清波弹窗选卡/改选/买装备/原价出售/刷新/出发结算/连续下一次补给正常；`ownedSkills` 4 槽与英雄 0..3 能力一致；满槽替换 `崎岖外表→突袭` 后 `ownedSkills`、Q 技能、HUD 图标同步；真实按 Q 施放 `slark_pounce` 进入 14.6s 冷却；6 格满第 6 件货架置灰「背包已满·先出售」并显示红字提示；Boss 遗物→补给 `draftKind` boss→upgrade 同停顿续接。`npm test` 38/38、`npm run build` 通过；`scripts/_tmp_vc.mjs` 已删、测试用 Dota 已关闭；未上传工坊（仍 1.0.6）。

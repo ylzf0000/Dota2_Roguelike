@@ -117,13 +117,14 @@ export function upgradeNumbers(id: string, lvl: number): UpgradeNumbers {
                 chance: 20 + 3 * (L - 1),
                 dmgMult: 1 + 0.2 * (L - 1),
                 radiusMult: 1 + 0.08 * (L - 1),
-                baseLevel: 1,
+                baseDamage: 42,
+                baseRadius: 400,
             };
         case "unique_assassinate":
             return {
                 chance: 25 + 3 * (L - 1),
                 dmgMult: 1 + 0.2 * (L - 1),
-                baseLevel: 1,
+                baseDamage: 135,
             };
         case "unique_split":
             return {

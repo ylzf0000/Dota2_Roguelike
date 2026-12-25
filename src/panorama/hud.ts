@@ -159,7 +159,8 @@ function OnState(state: RogueHudState): void {
         dashLbl.text = cd > 0 ? "闪避 " + cd + "s" : "闪避";
         dashBtn.SetHasClass("Disabled", cd > 0);
     }
-    UpdateExtraShopGold();
+    if (offerVisible && offerIsSupply) UpdateSupplyShopUI();
+    if (offerVisible) UpdateRerollAffordability();
 
     // Wave / hero-boss announcements
     const bossLabel = state.bossName ? state.bossName : "BOSS";
@@ -244,35 +245,177 @@ function OnBuild(build: RogueHudBuild): void {
 }
 
 // ---------------------------------------------------------------------------
-// Offer (three-choose-one, no pause)
+// Offer modal: opening drafts / boss relic step / post-wave supply (cards + shop)
 // ---------------------------------------------------------------------------
 
 const RARITY_NAMES = ["普通", "稀有", "史诗"];
 
-let offerSig = "";
 let offerVisible = false;
+let offerIsSupply = false;
+let offerIsBoss = false;
+let offerLocked = false;
+let offerOptions: RogueOfferOption[] = [];
+let offerOwnedSkills: RogueSkillSlot[] = [];
+let offerRerollCost = 100;
+let offerRerollAllowed = false;
 let offerCanReroll = false;
+let selectedOfferId: string | undefined = undefined;
+let selectedReplaceId: string | undefined = undefined;
+let confirmPending = false;
+let offerCardPanels: Record<string, Panel> = {};
+let offerCardHints: Record<string, LabelPanel> = {};
+let supplyShelfCards: { cost: number; panel: Panel; stateLbl: LabelPanel; sold: boolean }[] = [];
 
-function UpdateRerollButton(data: NetworkedData<RogueOfferEvent>): void {
+function UpdateRerollAffordability(): void {
     const btn = $("#RerollButton") as Button;
     const lbl = $("#RerollLabel") as LabelPanel;
     if (!btn || !lbl) return;
-    const cost = data.rerollCost !== undefined ? data.rerollCost : 100;
-    if (cost < 0) {
-        // Opening draft: reroll is not allowed.
+    if (!offerRerollAllowed || offerRerollCost < 0) {
         btn.AddClass("Hidden");
         offerCanReroll = false;
         return;
     }
     btn.RemoveClass("Hidden");
-    lbl.text = cost === 0 ? "重抽（免费）" : "重抽（" + cost + " 金）";
-    offerCanReroll = !!data.canReroll;
+    lbl.text = offerRerollCost === 0
+        ? "重抽强化（免费）"
+        : "重抽强化（" + offerRerollCost + " 金）";
+    offerCanReroll = offerRerollCost === 0 || extraGold() >= offerRerollCost;
     btn.SetHasClass("Disabled", !offerCanReroll);
+}
+
+function UpdateRerollButton(data: NetworkedData<RogueOfferEvent>): void {
+    offerRerollCost = data.rerollCost !== undefined ? data.rerollCost : 100;
+    offerRerollAllowed = offerRerollCost >= 0;
+    UpdateRerollAffordability();
+}
+
+function optById(id: string | undefined): RogueOfferOption | undefined {
+    if (!id) return undefined;
+    for (const o of offerOptions) if (o.id === id) return o;
+    return undefined;
+}
+
+function selectedNeedsReplace(opt: RogueOfferOption | undefined): boolean {
+    return !!opt && !!opt.isSkill && (opt.level ?? 0) <= 0 && !!opt.needsReplace && offerOwnedSkills.length >= 4;
+}
+
+function UpdateSupplySelectionUI(): void {
+    if (!offerVisible || !offerIsSupply) return;
+
+    for (const id of Object.keys(offerCardPanels)) {
+        const sel = id === selectedOfferId;
+        offerCardPanels[id].SetHasClass("Selected", sel);
+        const hint = offerCardHints[id];
+        if (hint) hint.text = sel ? "已选中 ✓" : "点击选择";
+    }
+
+    const selected = optById(selectedOfferId);
+    const needsReplace = selectedNeedsReplace(selected);
+    const row = $("#ReplaceRow") as Panel;
+    if (row) row.SetHasClass("Hidden", !needsReplace);
+    if (needsReplace) RenderReplaceChoices();
+
+    let ok = !!selected && !confirmPending;
+    let text = "先选择一张强化卡";
+    if (selected) {
+        if (needsReplace) {
+            const rep = offerOwnedSkills.find(s => s.id === selectedReplaceId);
+            if (!rep) {
+                ok = false;
+                text = "已选「" + selected.name + "」· 请选择要替换的技能";
+            } else {
+                text = "已选「" + selected.name + "」· 替换「" + rep.name + "」· 点「出发」结算";
+            }
+        } else {
+            text = "已选「" + selected.name + "」· 点「出发」结算并进入下一波";
+        }
+    }
+    if (confirmPending) {
+        ok = false;
+        text = "正在结算…";
+    }
+    const btn = $("#SupplyConfirmButton") as Button;
+    const hint = $("#SupplyConfirmHint") as LabelPanel;
+    if (btn) btn.SetHasClass("Disabled", !ok);
+    if (hint) hint.text = text;
+}
+
+function RenderReplaceChoices(): void {
+    const list = $("#ReplaceList") as Panel;
+    if (!list) return;
+    list.RemoveAndDeleteChildren();
+    for (let i = 0; i < offerOwnedSkills.length; i++) {
+        const s = offerOwnedSkills[i];
+        const btn = $.CreatePanel("Button", list, "") as Button;
+        btn.AddClass("ReplaceCard");
+        btn.SetHasClass("Selected", s.id === selectedReplaceId);
+        if (s.icon) {
+            const icon = $.CreatePanel("Image", btn, "") as ImagePanel;
+            icon.AddClass("ReplaceIcon");
+            icon.SetImage(s.icon);
+        }
+        const body = $.CreatePanel("Panel", btn, "") as Panel;
+        body.AddClass("ReplaceBody");
+        const name = $.CreatePanel("Label", body, "") as LabelPanel;
+        name.AddClass("ReplaceName");
+        name.text = s.name;
+        const lv = $.CreatePanel("Label", body, "") as LabelPanel;
+        lv.AddClass("ReplaceLv");
+        lv.text = "Lv." + s.level + " · " + (s.kind === "active" ? "主动" : "被动");
+        const sid = s.id;
+        btn.SetPanelEvent("onactivate", () => SelectReplaceSkill(sid));
+    }
+}
+
+function SelectReplaceSkill(id: string): void {
+    if (!offerIsSupply || confirmPending) return;
+    selectedReplaceId = selectedReplaceId === id ? undefined : id;
+    UpdateSupplySelectionUI();
+}
+
+function SelectSupplyCard(id: string): void {
+    if (!offerIsSupply || confirmPending) return;
+    if (selectedOfferId === id) {
+        selectedOfferId = undefined;
+        selectedReplaceId = undefined;
+    } else {
+        selectedOfferId = id;
+        selectedReplaceId = undefined;
+    }
+    UpdateSupplySelectionUI();
+}
+
+function OnSupplyConfirmClicked(): void {
+    if (!offerVisible || !offerIsSupply || confirmPending) return;
+    const selected = optById(selectedOfferId);
+    if (!selected) return;
+    if (selectedNeedsReplace(selected) && !selectedReplaceId) return;
+    confirmPending = true;
+    UpdateSupplySelectionUI();
+    const payload: RogueSupplyConfirmEvent = { id: selected.id };
+    if (selectedNeedsReplace(selected) && selectedReplaceId) payload.replaceId = selectedReplaceId;
+    GameEvents.SendCustomGameEventToServer("rogue_supply_confirm", payload);
+    // Safety: if the server rejects silently (e.g. hero no longer alive),
+    // unlock the confirm button after a short grace period.
+    $.Schedule(2.0, () => {
+        if (offerVisible && offerIsSupply && confirmPending) {
+            confirmPending = false;
+            UpdateSupplySelectionUI();
+        }
+    });
+}
+
+function OnSupplyRefresh(): void {
+    const now = Game.Time();
+    if (now - lastExtraBuyAt < 0.25) return;
+    lastExtraBuyAt = now;
+    GameEvents.SendCustomGameEventToServer("rogue_shop_refresh", {});
 }
 
 function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
     const overlay = $("#OfferOverlay") as Panel;
     const cards = $("#OfferCards") as Panel;
+    if (!overlay || !cards) return;
 
     const options = toList<RogueOfferOption>(data.options as unknown);
     const n = data.count || options.length;
@@ -281,6 +424,17 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
     const isHero = !isDifficulty && firstTags.indexOf("英雄") >= 0;
     const isContract = !isDifficulty && firstTags.indexOf("契约") >= 0;
     const isStyle = !isDifficulty && !isHero && !isContract && firstTags.indexOf("流派") >= 0;
+    offerIsSupply = !!data.supply && !isDifficulty && !isHero && !isStyle && !isContract;
+    offerIsBoss = !offerIsSupply && firstTags.indexOf("Boss 遗物") >= 0;
+    offerOptions = options;
+    offerOwnedSkills = toList<RogueSkillSlot>(data.ownedSkills as unknown);
+    selectedOfferId = undefined;
+    selectedReplaceId = undefined;
+    confirmPending = false;
+    offerLocked = false;
+    offerCardPanels = {};
+    offerCardHints = {};
+
     const offerTitle = $("#OfferTitle") as LabelPanel;
     if (offerTitle) {
         offerTitle.text = isDifficulty
@@ -291,35 +445,43 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
                     ? "选择开局流派"
                     : isContract
                         ? "选择本局契约"
-                        : "选择一个强化";
+                        : offerIsBoss
+                            ? "Boss 遗物"
+                            : offerIsSupply
+                                ? "战后补给"
+                                : "选择一个强化";
     }
     const offerSub = $("#OfferSub") as LabelPanel;
     if (offerSub) {
         offerSub.text = isDifficulty
             ? "已暂停 · 决定本局的敌人强度与风险"
             : isHero
-                ? "已暂停 · 每位英雄拥有专属流派与强化"
+                ? "已暂停 · 每位英雄拥有专属流派；开局无技能，清怪抽取技能与强化"
                 : isStyle
                     ? "已暂停 · 选择流派并免费获得初始装备"
                     : isContract
                         ? "已暂停 · 纯正面规则改变，三选一"
-                        : "已暂停 · 点击卡片选择";
+                        : offerIsBoss
+                            ? "已暂停 · 选完遗物后继续本波强化 + 货架补给"
+                            : offerIsSupply
+                                ? "已暂停 · 点选强化，下方货架可购买，点「出发」才结算"
+                                : "已暂停 · 点击卡片选择";
     }
     overlay.SetHasClass("Count3", n <= 3);
     overlay.SetHasClass("Count4", n >= 4);
     overlay.SetHasClass("OpeningDraft", isDifficulty || isHero || isStyle || isContract);
-
-    // Do not rebuild identical cards (hover flicker); reroll cost/canReroll is
-    // part of the signature so the button label still updates.
-    let sig = n + "|" + (data.rerollCost ?? 0) + "|" + (data.canReroll ? 1 : 0) + "|";
-    for (let i = 0; i < n; i++) {
-        const o = options[i] as unknown as { id: string; level: number; evolves?: number };
-        sig += (o ? o.id + ":" + o.level + ":" + (o.evolves ? 1 : 0) : "?") + ";";
-    }
-    UpdateRerollButton(data);
-    if (offerVisible && sig === offerSig) return;
-    offerSig = sig;
+    overlay.SetHasClass("SupplyMode", offerIsSupply);
+    overlay.RemoveClass("Hidden");
     offerVisible = true;
+
+    const supplyRight = $("#SupplyRight") as Panel;
+    const supplyBottom = $("#SupplyBottom") as Panel;
+    const supplyFootnote = $("#SupplyFootnote") as Panel;
+    const replaceRow = $("#ReplaceRow") as Panel;
+    if (supplyRight) supplyRight.SetHasClass("Hidden", !offerIsSupply);
+    if (supplyBottom) supplyBottom.SetHasClass("Hidden", !offerIsSupply);
+    if (supplyFootnote) supplyFootnote.SetHasClass("Hidden", !offerIsSupply);
+    if (replaceRow) replaceRow.SetHasClass("Hidden", true);
 
     cards.RemoveAndDeleteChildren();
 
@@ -338,7 +500,13 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
         const isHeroCard = optTags.indexOf("英雄") >= 0;
         const isContractCard = optTags.indexOf("契约") >= 0;
         const isStyleCard = optTags.indexOf("流派") >= 0;
-        card.AddClass(isDiffCard ? "CardTypeDifficulty" : isHeroCard ? "CardTypeHero" : isStyleCard ? "CardTypeStyle" : isContractCard ? "CardTypeContract" : "CardTypeUpgrade");
+        const isSkill = !!opt.isSkill;
+        if (isSkill) {
+            card.AddClass("CardTypeSkill");
+            if (optTags.indexOf("本命") >= 0) card.AddClass("OwnSkill");
+        } else {
+            card.AddClass(isDiffCard ? "CardTypeDifficulty" : isHeroCard ? "CardTypeHero" : isStyleCard ? "CardTypeStyle" : isContractCard ? "CardTypeContract" : "CardTypeUpgrade");
+        }
 
         if (opt.icon) {
             const frame = $.CreatePanel("Panel", card, "") as Panel;
@@ -357,30 +525,39 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
         titleRow.AddClass("CardTitleRow");
         const rarity = $.CreatePanel("Label", titleRow, "") as LabelPanel;
         rarity.AddClass("CardRarity");
-        rarity.text = isDiffCard ? "难度" : isHeroCard ? "英雄" : isStyleCard ? "流派" : isContractCard ? "契约" : (RARITY_NAMES[opt.rarity] || "普通");
+        rarity.text = isSkill
+            ? (optTags.indexOf("本命") >= 0 ? "本命技能" : "随机技能")
+            : (isDiffCard ? "难度" : isHeroCard ? "英雄" : isStyleCard ? "流派" : isContractCard ? "契约" : (RARITY_NAMES[opt.rarity] || "普通"));
         const name = $.CreatePanel("Label", titleRow, "") as LabelPanel;
         name.AddClass("CardName");
         name.text = opt.name;
 
         const level = $.CreatePanel("Label", body, "") as LabelPanel;
         level.AddClass("CardLevel");
-        level.text = isDiffCard || isHeroCard || isContractCard
-            ? "选择后本局生效"
-            : isStyleCard
-                ? "选择后赠送初始装备"
+        if (isDiffCard || isHeroCard || isContractCard) {
+            level.text = "选择后本局生效";
+        } else if (isStyleCard) {
+            level.text = "选择后赠送初始装备";
+        } else if (isSkill) {
+            level.text = (opt.level ?? 0) <= 0
+                ? (opt.needsReplace ? "新技能 · 满槽需替换" : "新技能 · 获得 Lv.1")
                 : "Lv." + opt.level + " → " + (opt.level + 1) + " / " + opt.maxLevel;
+        } else {
+            level.text = "Lv." + opt.level + " → " + (opt.level + 1) + " / " + opt.maxLevel;
+        }
 
         const desc = $.CreatePanel("Label", body, "") as LabelPanel;
         desc.AddClass("CardDesc");
         desc.text = opt.desc;
 
-        const tags = toList<string>(opt.tags as unknown);
+        const tags = optTags;
         if (tags.length > 0) {
             const tagRow = $.CreatePanel("Panel", body, "") as Panel;
             tagRow.AddClass("CardTags");
             let shown = 0;
+            const cap = offerIsSupply ? 3 : 4;
             for (const t of tags) {
-                if (shown >= 4) break;
+                if (shown >= cap) break;
                 const tag = $.CreatePanel("Label", tagRow, "") as LabelPanel;
                 tag.AddClass("CardTag");
                 tag.text = t;
@@ -394,30 +571,76 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
             evo.text = "✦ 满级进化 ✦";
         }
 
-        const id = opt.id;
-        card.SetPanelEvent("onactivate", () => PickUpgrade(id));
+        if (offerIsSupply) {
+            const hint = $.CreatePanel("Label", card, "") as LabelPanel;
+            hint.AddClass("CardSelectHint");
+            hint.text = "点击选择";
+            offerCardPanels[optId] = card;
+            offerCardHints[optId] = hint;
+            card.SetPanelEvent("onactivate", () => SelectSupplyCard(optId));
+        } else {
+            card.SetPanelEvent("onactivate", () => PickUpgrade(optId));
+        }
     }
 
-    overlay.RemoveClass("Hidden");
+    if (offerIsSupply) {
+        const msg = $("#SupplyShopMsg") as LabelPanel;
+        if (msg) { msg.text = ""; msg.RemoveClass("Bad"); }
+        RenderSupplyShop();
+        UpdateSupplySelectionUI();
+    }
+    UpdateRerollButton(data);
 }
 
 function HideOffer(): void {
     offerVisible = false;
-    offerSig = "";
+    offerIsSupply = false;
+    offerIsBoss = false;
+    offerLocked = false;
     offerCanReroll = false;
+    offerRerollAllowed = false;
+    offerOptions = [];
+    offerOwnedSkills = [];
+    selectedOfferId = undefined;
+    selectedReplaceId = undefined;
+    confirmPending = false;
+    offerCardPanels = {};
+    offerCardHints = {};
+    supplyShelfCards = [];
     const overlay = $("#OfferOverlay") as Panel;
-    if (overlay) overlay.AddClass("Hidden");
+    if (overlay) {
+        overlay.AddClass("Hidden");
+        overlay.RemoveClass("SupplyMode");
+    }
     const cards = $("#OfferCards") as Panel;
     if (cards) cards.RemoveAndDeleteChildren();
+    const shelf = $("#SupplyShelf") as Panel;
+    if (shelf) shelf.RemoveAndDeleteChildren();
+    const owned = $("#SupplyOwned") as Panel;
+    if (owned) owned.RemoveAndDeleteChildren();
+    const replaceList = $("#ReplaceList") as Panel;
+    if (replaceList) replaceList.RemoveAndDeleteChildren();
+    const replaceRow = $("#ReplaceRow") as Panel;
+    if (replaceRow) replaceRow.AddClass("Hidden");
+    const msg = $("#SupplyShopMsg") as LabelPanel;
+    if (msg) { msg.text = ""; msg.RemoveClass("Bad"); }
 }
 
 function PickUpgrade(id: string): void {
-    HideOffer();
+    if (offerLocked) return;
+    offerLocked = true;
+    // Keep the overlay mounted while the server swaps to the next draft step
+    // (boss relic → supply → close), avoiding a double-modal flicker.
     GameEvents.SendCustomGameEventToServer("rogue_pick", { id });
 }
 
 function OnRerollClicked(): void {
-    if (!offerCanReroll) return;
+    if (!offerCanReroll || offerLocked || confirmPending) return;
+    // Do not lock the modal: a rejected reroll sends no new offer event.
+    // Disable locally until the next offer or state update arrives.
+    offerCanReroll = false;
+    const btn = $("#RerollButton") as Button;
+    if (btn) btn.SetHasClass("Disabled", true);
     GameEvents.SendCustomGameEventToServer("rogue_reroll", {});
 }
 
@@ -434,29 +657,25 @@ function OnDashClicked(): void {
 // ---------------------------------------------------------------------------
 
 const RULES_TEXT = [
-    "【普通攻击】英雄自己完成的一次完整普攻。暴击、吸血、溅射、连锁闪电、灼烧、榴霰弹、暗杀都从这里触发。",
+    "【随机技能】开局没有任何原生技能，只保留自动普攻、闪避与开局流派被动。每波清完的补给三选一里会混入技能卡：36 个技能池（狙击手 / 剑圣 / 幻影刺客各 4 个本命技能权重 ×3，另有 24 个跨英雄精选技能）。",
     "",
-    "【攻击命中】任何攻击成功命中，包括由强化产生的额外攻击（如分裂箭）。只写「普通攻击」的强化（如连击专注）不会被分裂箭触发。",
+    "【技能槽】最多 4 个技能槽；主动技能需手动释放（Q / W / E / R 或点击目标），被动技能自动生效；技能只受冷却限制，不耗蓝、不缺蓝。重复抽到同一技能升级，最高 Lv.4；满 4 槽后抽到新技能必须选择替换一个已有技能（新技能从 Lv.1 开始）。",
     "",
-    "【触发类伤害】由强化追加的伤害：溅射、连锁闪电、灼烧、榴霰弹、暗杀的额外伤害。它们会受到「触发专精」的加成。",
+    "【技能卡概率】第 1 波清完必出至少 1 张技能卡；第 2 波起技能卡约占 40%~50%，若连续 2 波没有技能卡则下一波保底 1 张。每次三选一最多 2 张技能卡，且至少 1 张普通强化卡。",
     "",
-    "【分裂箭】每支箭造成 55% 起的伤害，会触发一次真正的攻击特效/法球与「攻击命中」类强化；分裂箭本身不会再次分裂。",
+    "【战后补给】清完一波只暂停一次：左侧三选一（技能或强化，点击仅选中可改选），右侧是当波 6 件货架与金币，底部是 6 格已装备栏（点击原价出售）。点「出发」才结算强化并进入下一波；未购买的货架在关窗后作废，只能等下一波清完再买。没有倒计时，不用急。",
     "",
-    "【连击专注】只有连续普通攻击同一目标才会叠层；换目标或 3 秒未命中清空（最多 8 层）。",
+    "【刷新】货架刷新 120 金（黄金契约 60 金），每波 1 次；强化重抽每局 1 次免费（命运宠儿 +1），之后 100 金——两者互相独立、分别标注。",
     "",
-    "【任务】进度从获得该强化的那一刻开始计数，显示在左侧「已选强化」里（如 12/30）。",
+    "【普通攻击 / 触发】普通攻击是英雄自己完成的一次完整普攻；暴击、吸血、溅射、连锁闪电、灼烧、榴霰弹、暗杀都从这里触发。由强化追加的伤害属于触发类伤害，会受到触发专精加成。",
     "",
-    "【重抽】每局默认 1 次免费（「命运宠儿」词条再 +1），之后每次 100 金；只能在普通的升级草稿或 Boss 遗物草稿里重抽。",
+    "【Boss 波】每 5 波出现 Boss，击败后掉落的遗物选择、本波强化三选一与货架补给会在同一次战后停顿里按顺序处理，不会连续弹窗。",
     "",
-    "【稀有度】现在真的影响抽取概率：普通 / 稀有 / 史诗 = 5 / 3 / 2；开局三选一的「独特」强化之后回到池中时权重 ×0.6。",
-    "",
-    "【本局词条】每局开始随机 1 条（显示在顶部）。词条会改变属性、刷怪、金币或重抽次数。",
-    "",
-    "【英雄与契约】开局依次选择：难度 → 英雄（狙击手远程 / 剑圣近战 / 幻影刺客近战）→ 流派 → 本局契约。契约是纯正面的规则改变（续航 / 生存 / 经济），不附带任何负面效果。",
+    "【英雄与契约】开局依次选择：难度 → 英雄（狙击手远程 / 剑圣近战 / 幻影刺客近战）→ 流派 → 本局契约。流派是被动骨架、不占技能槽；契约是纯正面的规则改变（续航 / 生存 / 经济），不附带任何负面效果。",
     "",
     "【闪避】屏幕下方「闪避」按钮：瞬间远离最近敌人 380 码并获得 0.5 秒 60% 减伤，冷却 6 秒。",
     "",
-    "【装备栏】只有 6 格（0..5）：每波 6 件精选纯正面货架，每波免费刷新一次，手动刷新 120 金（每波 1 次）；高阶装备随波次逐步出现。",
+    "【装备栏】只有 6 格（0..5）：每波 6 件精选纯正面货架，无任何负面词条；高阶装备随波次逐步出现。已装备可随时在补给弹窗里原价出售换成金币。",
 ].join("\n");
 
 function OnRulesClicked(): void {
@@ -531,25 +750,22 @@ function OnCodexClose(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Unified shop: per-wave randomized 6-item shelf + read-only full catalog
+// In-modal shop: per-wave 6-item shelf + 6-slot inventory inside supply modal
 // ---------------------------------------------------------------------------
-
-const EXTRA_TABS: { key: string; labelId: string; name: string }[] = [
-    { key: "basic", labelId: "ExtraTabBasicLabel", name: "基础装备" },
-    { key: "neutral", labelId: "ExtraTabNeutralLabel", name: "中立装备" },
-    { key: "event", labelId: "ExtraTabEventLabel", name: "活动装备" },
-    { key: "custom", labelId: "ExtraTabCustomLabel", name: "自创装备" },
-];
 
 let extraShopItems: RogueExtraShopItem[] = [];
 let extraShopStock: RogueShopStockItem[] = [];
 let extraShopOwned: RogueShopOwnedItem[] = [];
-let extraShopRefreshCost = 50;
+let extraShopRefreshCost = 120;
 let extraShopRefreshesLeft = 0;
-let extraShopCatalogMode = false;
-let extraShopTab = "basic";
-let extraShopCards: { cost: number; panel: Panel; sold: boolean; stateLbl?: LabelPanel }[] = [];
 let lastExtraBuyAt = -1;
+
+const SHOP_CAT_NAMES: Record<string, string> = {
+    basic: "基础装备",
+    neutral: "中立装备",
+    event: "活动装备",
+    custom: "自创装备",
+};
 
 function extraGold(): number {
     return lastState && lastState.gold !== undefined ? lastState.gold : 0;
@@ -569,193 +785,166 @@ function shopItemDisplayName(id: string): string {
     return s;
 }
 
-function UpdateExtraShopGold(): void {
+function ShowSupplyShopMsg(text: string, bad: boolean): void {
+    const msg = $("#SupplyShopMsg") as LabelPanel;
+    if (!msg) return;
+    msg.text = text;
+    msg.SetHasClass("Bad", bad);
+}
+
+function UpdateSupplyShopUI(): void {
     const gold = extraGold();
-    const lbl = $("#ExtraShopGold") as LabelPanel;
-    if (lbl) lbl.text = "金币：" + gold;
-    const info = $("#ExtraShopStockInfo") as LabelPanel;
-    if (info) {
-        info.text = extraShopCatalogMode
-            ? "图鉴只读 · 点击右上角按钮返回本波货架"
-            : "本波货架 " + extraShopStock.length + " 件 · 每清完一波免费刷新 · 全部纯正面";
-    }
-    const refreshBtn = $("#ExtraShopRefreshButton") as Button;
-    const refreshLbl = $("#ExtraShopRefreshLabel") as LabelPanel;
+
+    const goldLbl = $("#SupplyGold") as LabelPanel;
+    if (goldLbl) goldLbl.text = "金币 " + gold;
+
+    const refreshBtn = $("#SupplyRefreshButton") as Button;
+    const refreshLbl = $("#SupplyRefreshLabel") as LabelPanel;
     if (refreshLbl) {
-        refreshLbl.text = "刷新 " + extraShopRefreshCost + " 金（剩余 " + extraShopRefreshesLeft + "）";
+        refreshLbl.text = "刷新货架 " + extraShopRefreshCost + " 金（剩 " + extraShopRefreshesLeft + "）";
     }
     if (refreshBtn) {
         refreshBtn.SetHasClass("Disabled", extraShopRefreshesLeft <= 0 || gold < extraShopRefreshCost);
     }
-    const codexLbl = $("#ExtraShopCodexLabel") as LabelPanel;
-    if (codexLbl) codexLbl.text = extraShopCatalogMode ? "返回本波货架" : "全部装备图鉴";
-    const title = $("#ExtraShopTitle") as LabelPanel;
-    if (title) title.text = extraShopCatalogMode ? "装备库 · 全部图鉴" : "装备库 · 本波货架";
-    const tabs = $("#ExtraShopTabs") as Panel;
-    if (tabs) tabs.SetHasClass("Hidden", !extraShopCatalogMode);
-    const hint = $("#ExtraShopHint") as LabelPanel;
-    if (hint) {
-        hint.text = extraShopCatalogMode
-            ? "装备图鉴仅供查看 · 返回货架后购买本波 6 件装备"
-            : "左键购买 · 点击已装备可全额回收 · 悬停查看说明 · 金币不足的卡片会变暗";
-    }
-    for (const c of extraShopCards) {
-        if (c.panel) c.panel.SetHasClass("CantAfford", !c.sold && gold < c.cost);
-        if (c.stateLbl) {
-            c.stateLbl.text = c.sold ? "本波已购买" : (gold < c.cost ? "金币不足" : "点击购买");
+
+    const bagFull = extraShopOwned.length >= 6;
+    for (const c of supplyShelfCards) {
+        if (c.sold) {
+            c.panel.SetHasClass("SoldOut", true);
+            c.panel.SetHasClass("CantAfford", false);
+            c.panel.SetHasClass("BagFull", false);
+            c.stateLbl.text = "已购买";
+            c.stateLbl.SetHasClass("Bad", false);
+            c.stateLbl.SetHasClass("Good", true);
+            continue;
+        }
+        const cant = gold < c.cost;
+        c.panel.SetHasClass("CantAfford", cant);
+        c.panel.SetHasClass("BagFull", !cant && bagFull);
+        c.stateLbl.RemoveClass("Bad");
+        c.stateLbl.RemoveClass("Good");
+        if (cant) {
+            c.stateLbl.text = "金币不足";
+            c.stateLbl.AddClass("Bad");
+        } else if (bagFull) {
+            c.stateLbl.text = "背包已满 · 先出售";
+            c.stateLbl.AddClass("Bad");
+        } else {
+            c.stateLbl.text = "点击购买";
         }
     }
 }
 
-function OnExtraShopTab(tab: string): void {
-    extraShopTab = tab;
-    const msg = $("#ExtraShopMsg") as LabelPanel;
-    if (msg) msg.text = "";
-    RenderExtraShop();
-}
+function RenderSupplyShop(): void {
+    const shelf = $("#SupplyShelf") as Panel;
+    const owned = $("#SupplyOwned") as Panel;
+    if (!shelf || !owned) return;
+    shelf.RemoveAndDeleteChildren();
+    owned.RemoveAndDeleteChildren();
+    supplyShelfCards = [];
 
-function OnExtraShopCodexToggle(): void {
-    extraShopCatalogMode = !extraShopCatalogMode;
-    const msg = $("#ExtraShopMsg") as LabelPanel;
-    if (msg) msg.text = "";
-    RenderExtraShop();
-}
-
-function OnExtraShopRefresh(): void {
-    const now = Game.Time();
-    if (now - lastExtraBuyAt < 0.25) return;
-    lastExtraBuyAt = now;
-    GameEvents.SendCustomGameEventToServer("rogue_shop_refresh", {});
-}
-
-function RenderExtraShelf(grid: Panel): void {
-    extraShopCards = [];
     if (extraShopStock.length === 0) {
-        const empty = $.CreatePanel("Label", grid, "") as LabelPanel;
-        empty.AddClass("ExtraShopEmpty");
+        const empty = $.CreatePanel("Label", shelf, "") as LabelPanel;
+        empty.AddClass("ShelfCardState");
         empty.text = "货架加载中…";
-        return;
-    }
-    const row = $.CreatePanel("Panel", grid, "") as Panel;
-    row.AddClass("ExtraShopShelfRow");
-    const gold = extraGold();
-    for (const it of extraShopStock) {
-        const sold = !!it.sold;
-        const card = $.CreatePanel("Button", row, "") as Button;
-        card.AddClass("ExtraShopShelfCard");
-        if (sold) card.AddClass("SoldOut");
-        else if (gold < it.cost) card.AddClass("CantAfford");
-        const img = $.CreatePanel("Image", card, "") as ImagePanel;
-        img.AddClass("ExtraShopShelfIcon");
-        img.SetImage("s2r://panorama/images/items/" + it.icon + "_png.vtex");
-        const name = $.CreatePanel("Label", card, "") as LabelPanel;
-        name.AddClass("ExtraShopShelfName");
-        name.text = shopItemDisplayName(it.id);
-        const tags = $.CreatePanel("Label", card, "") as LabelPanel;
-        tags.AddClass("ExtraShopShelfTags");
-        const tagList: string[] = [];
-        if (it.tags) for (const t of toList<string>(it.tags as unknown)) if (tagList.length < 2) tagList.push("" + t);
-        tags.text = tagList.join(" · ");
-        const price = $.CreatePanel("Label", card, "") as LabelPanel;
-        price.AddClass("ExtraShopShelfPrice");
-        price.text = sold ? "已售出" : "" + it.cost;
-        const state = $.CreatePanel("Label", card, "") as LabelPanel;
-        state.AddClass("ExtraShopShelfState");
-        state.text = sold ? "本波已购买" : (gold < it.cost ? "金币不足" : "点击购买");
-        const itemId = it.id;
-        card.SetPanelEvent("onmouseover", () => {
-            $.DispatchEvent("DOTAShowAbilityTooltip", card, itemId);
-        });
-        card.SetPanelEvent("onmouseout", () => {
-            $.DispatchEvent("DOTAHideAbilityTooltip");
-        });
-        if (!sold) {
-            card.SetPanelEvent("onactivate", () => BuyExtraItem(itemId));
+    } else {
+        let row: Panel | undefined = undefined;
+        for (let i = 0; i < extraShopStock.length; i++) {
+            if (i % 3 === 0) {
+                row = $.CreatePanel("Panel", shelf, "") as Panel;
+                row.AddClass("SupplyShelfRow");
+            }
+            const it = extraShopStock[i];
+            const sold = !!it.sold;
+            const itemId = it.id;
+
+            const card = $.CreatePanel("Button", row as Panel, "") as Button;
+            card.AddClass("SupplyShelfCard");
+            if (sold) card.AddClass("SoldOut");
+
+            const top = $.CreatePanel("Panel", card, "") as Panel;
+            top.AddClass("ShelfCardTop");
+            const img = $.CreatePanel("Image", top, "") as ImagePanel;
+            img.AddClass("ShelfCardIcon");
+            img.SetImage("s2r://panorama/images/items/" + it.icon + "_png.vtex");
+
+            const titleBox = $.CreatePanel("Panel", top, "") as Panel;
+            titleBox.AddClass("ShelfCardTitleBox");
+            const name = $.CreatePanel("Label", titleBox, "") as LabelPanel;
+            name.AddClass("ShelfCardName");
+            name.text = shopItemDisplayName(itemId);
+            const meta = $.CreatePanel("Label", titleBox, "") as LabelPanel;
+            meta.AddClass("ShelfCardMeta");
+            const catName = SHOP_CAT_NAMES[it.cat] || "装备";
+            meta.text = it.tier ? catName + " · 等阶 " + it.tier : catName;
+
+            const tagsLbl = $.CreatePanel("Label", card, "") as LabelPanel;
+            tagsLbl.AddClass("ShelfCardTags");
+            const tagList: string[] = [];
+            if (it.tags) {
+                for (const t of toList<string>(it.tags as unknown)) {
+                    if (tagList.length >= 3) break;
+                    tagList.push("" + t);
+                }
+            }
+            tagsLbl.text = tagList.length > 0 ? tagList.join(" · ") : "纯正面装备";
+
+            const bottom = $.CreatePanel("Panel", card, "") as Panel;
+            bottom.AddClass("ShelfCardBottom");
+            const price = $.CreatePanel("Label", bottom, "") as LabelPanel;
+            price.AddClass("ShelfCardPrice");
+            price.text = sold ? "已购" : "" + it.cost;
+            const state = $.CreatePanel("Label", bottom, "") as LabelPanel;
+            state.AddClass("ShelfCardState");
+            state.text = sold ? "已购买" : "点击购买";
+
+            card.SetPanelEvent("onmouseover", () => {
+                $.DispatchEvent("DOTAShowAbilityTooltip", card, itemId);
+            });
+            card.SetPanelEvent("onmouseout", () => {
+                $.DispatchEvent("DOTAHideAbilityTooltip");
+            });
+            if (!sold) {
+                card.SetPanelEvent("onactivate", () => BuyExtraItem(itemId));
+            }
+            supplyShelfCards.push({ cost: it.cost, panel: card, stateLbl: state, sold });
         }
-        extraShopCards.push({ cost: it.cost, panel: card, sold, stateLbl: state });
     }
-}
 
-function RenderCatalog(grid: Panel): void {
-    extraShopCards = [];
-    for (const t of EXTRA_TABS) {
-        const lbl = $("#" + t.labelId) as LabelPanel;
-        let n = 0;
-        for (const it of extraShopItems) if (it.cat === t.key) n++;
-        if (lbl) lbl.text = t.name + " (" + n + ")";
-        const btn = $("#ExtraTab" + t.key.charAt(0).toUpperCase() + t.key.substring(1)) as Button;
-        if (btn) btn.SetHasClass("Active", extraShopTab === t.key);
-    }
-    const filtered: RogueExtraShopItem[] = [];
-    for (const it of extraShopItems) if (it.cat === extraShopTab) filtered.push(it);
-    if (filtered.length === 0) {
-        const empty = $.CreatePanel("Label", grid, "") as LabelPanel;
-        empty.AddClass("ExtraShopEmpty");
-        empty.text = extraShopItems.length === 0 ? "图鉴加载中…" : "这一页暂时没有装备";
-        return;
-    }
-    const COLS = 12;
-    let row: Panel | undefined = undefined;
-    for (let i = 0; i < filtered.length; i++) {
-        if (i % COLS === 0) {
-            row = $.CreatePanel("Panel", grid, "") as Panel;
-            row.AddClass("ExtraShopRow");
+    for (let slot = 0; slot < 6; slot++) {
+        let found: RogueShopOwnedItem | undefined = undefined;
+        for (const o of extraShopOwned) {
+            if (o.slot === slot) { found = o; break; }
         }
-        const it = filtered[i];
-        const card = $.CreatePanel("Panel", row as Panel, "") as Panel;
-        card.AddClass("ExtraShopCard");
-        const img = $.CreatePanel("Image", card, "") as ImagePanel;
-        img.AddClass("ExtraShopIcon");
-        img.SetImage("s2r://panorama/images/items/" + it.icon + "_png.vtex");
-        const price = $.CreatePanel("Label", card, "") as LabelPanel;
-        price.AddClass("ExtraShopPrice");
-        price.text = "" + it.cost;
-        const itemId = it.id;
-        card.SetPanelEvent("onmouseover", () => {
-            $.DispatchEvent("DOTAShowAbilityTooltip", card, itemId);
-        });
-        card.SetPanelEvent("onmouseout", () => {
-            $.DispatchEvent("DOTAHideAbilityTooltip");
-        });
-    }
-}
+        if (!found) {
+            const empty = $.CreatePanel("Panel", owned, "") as Panel;
+            empty.AddClass("OwnedSlot");
+            empty.AddClass("Empty");
+            const lbl = $.CreatePanel("Label", empty, "") as LabelPanel;
+            lbl.AddClass("OwnedEmptyLabel");
+            lbl.text = "空槽位";
+            continue;
+        }
+        const itemId = found.id;
+        const sellCost = found.cost || 0;
+        const chip = $.CreatePanel("Button", owned, "") as Button;
+        chip.AddClass("OwnedSlot");
 
-function RenderExtraShop(): void {
-    const grid = $("#ExtraShopGrid") as Panel;
-    if (!grid) return;
-    grid.RemoveAndDeleteChildren();
-    extraShopCards = [];
-    RenderOwnedStrip();
-    if (extraShopCatalogMode) RenderCatalog(grid);
-    else RenderExtraShelf(grid);
-    UpdateExtraShopGold();
-}
+        const def = extraShopItems.find(x => x.id === itemId);
+        if (def) {
+            const icon = $.CreatePanel("Image", chip, "") as ImagePanel;
+            icon.AddClass("OwnedSlotIcon");
+            icon.SetImage("s2r://panorama/images/items/" + def.icon + "_png.vtex");
+        }
+        const body = $.CreatePanel("Panel", chip, "") as Panel;
+        body.AddClass("OwnedSlotBody");
+        const name = $.CreatePanel("Label", body, "") as LabelPanel;
+        name.AddClass("OwnedSlotName");
+        name.text = shopItemDisplayName(itemId);
+        const sell = $.CreatePanel("Label", body, "") as LabelPanel;
+        sell.AddClass("OwnedSlotSell");
+        sell.text = "出售 +" + sellCost;
 
-function RenderOwnedStrip(): void {
-    const strip = $("#ExtraShopOwned") as Panel;
-    if (!strip) return;
-    strip.RemoveAndDeleteChildren();
-    const show = !extraShopCatalogMode && extraShopOwned.length > 0;
-    strip.SetHasClass("Hidden", !show);
-    if (!show) return;
-    const caption = $.CreatePanel("Label", strip, "") as LabelPanel;
-    caption.AddClass("OwnedCaption");
-    caption.text = "已装备（6 格）\n点击回收全价返还";
-    for (const it of extraShopOwned) {
-        const chip = $.CreatePanel("Button", strip, "") as Button;
-        chip.AddClass("OwnedChip");
-        const icon = $.CreatePanel("Image", chip, "") as ImagePanel;
-        icon.AddClass("OwnedChipIcon");
-        const def = extraShopItems.find(x => x.id === it.id);
-        if (def) icon.SetImage("s2r://panorama/images/items/" + def.icon + "_png.vtex");
-        const name = $.CreatePanel("Label", chip, "") as LabelPanel;
-        name.AddClass("OwnedChipName");
-        name.text = shopItemDisplayName(it.id);
-        const sell = $.CreatePanel("Label", chip, "") as LabelPanel;
-        sell.AddClass("OwnedChipSell");
-        sell.text = "回收 +" + (it.cost || 0);
-        const itemId = it.id;
-        const slot = it.slot;
         chip.SetPanelEvent("onmouseover", () => {
             if (itemId) $.DispatchEvent("DOTAShowAbilityTooltip", chip, itemId);
         });
@@ -769,6 +958,8 @@ function RenderOwnedStrip(): void {
             GameEvents.SendCustomGameEventToServer("rogue_extra_sell", { slot: slot });
         });
     }
+
+    UpdateSupplyShopUI();
 }
 
 function BuyExtraItem(id: string): void {
@@ -777,27 +968,6 @@ function BuyExtraItem(id: string): void {
     lastExtraBuyAt = now;
     GameEvents.SendCustomGameEventToServer("rogue_extra_buy", { id });
 }
-
-function OnExtraShopClicked(): void {
-    const overlay = $("#ExtraShopOverlay") as Panel;
-    if (!overlay) return;
-    if (overlay.BHasClass("Hidden")) {
-        extraShopCatalogMode = false;
-        RenderExtraShop();
-        overlay.RemoveClass("Hidden");
-        GameEvents.SendCustomGameEventToServer("rogue_shop_ui", { open: 1 });
-    } else {
-        overlay.AddClass("Hidden");
-        GameEvents.SendCustomGameEventToServer("rogue_shop_ui", { open: 0 });
-    }
-}
-
-function OnExtraShopClose(): void {
-    const overlay = $("#ExtraShopOverlay") as Panel;
-    if (overlay) overlay.AddClass("Hidden");
-    GameEvents.SendCustomGameEventToServer("rogue_shop_ui", { open: 0 });
-}
-
 // ---------------------------------------------------------------------------
 // Damage numbers
 // ---------------------------------------------------------------------------
@@ -838,9 +1008,7 @@ function ApplyExtraShopTable(raw: unknown): void {
     extraShopOwned = toList<RogueShopOwnedItem>(table.owned as unknown);
     extraShopRefreshCost = table.refreshCost !== undefined ? table.refreshCost : 120;
     extraShopRefreshesLeft = table.refreshesLeft !== undefined ? table.refreshesLeft : 0;
-    const overlay = $("#ExtraShopOverlay") as Panel;
-    if (overlay && !overlay.BHasClass("Hidden")) RenderExtraShop();
-    else UpdateExtraShopGold();
+    if (offerVisible && offerIsSupply) RenderSupplyShop();
 }
 
 CustomNetTables.SubscribeNetTableListener("rogue_hud", (_table, key, value) => {
@@ -876,10 +1044,8 @@ GameEvents.Subscribe("rogue_codex", data => {
 });
 GameEvents.Subscribe("rogue_extra_result", data => {
     const d = data as unknown as NetworkedData<RogueExtraResultEvent>;
-    const lbl = $("#ExtraShopMsg") as LabelPanel;
-    if (!lbl || !d) return;
-    lbl.text = d.text || "";
-    lbl.SetHasClass("Bad", !d.ok);
+    if (!d) return;
+    ShowSupplyShopMsg(d.text || "", !d.ok);
 });
 
 // Handshake: tell the server we are subscribed. It re-sends the live state/build/offer.

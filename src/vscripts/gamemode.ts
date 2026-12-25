@@ -3,7 +3,18 @@ import { UPGRADES, UpgradeDef, findUpgrade, upgradeEffectText, upgradeDesc, buil
 // Side-effect import: registers every modifier with LinkLuaModifier.
 import { fxAssassinateBeam, fireAssassinateBolt, consumeCritHit, scaleProcDamage } from "./modifiers/rogue_modifiers";
 import { Rng } from "./roguelike/rng";
-import { rollUpgradeOffer } from "./roguelike/draft";
+import {
+    MAX_SKILL_LEVEL,
+    MAX_SKILL_SLOTS,
+    OwnedSkill,
+    SKILLS,
+    SupplyOfferCard,
+    applySkillPick,
+    findSkill,
+    offerHasSkillCard,
+    ownedSkillLevel,
+    rollSupplyOffer,
+} from "./roguelike/skills";
 import { RunOmenDef, rollOmen } from "./roguelike/run_events";
 import { SHOP_ITEMS } from "./roguelike/shop_catalog";
 import { ShopRollItem } from "./roguelike/shop_meta";
@@ -470,11 +481,14 @@ export class GameMode {
     private chaseElapsed = 0;
     private autoAttackElapsed = 0;
     private freezeElapsed = 0;
-    private autoLearnElapsed = 0;
-    private autoLearnToast = false;
-    private shopHintShown = false;
-    /** HUD 装备库面板打开时也软暂停（客户端 rogue_shop_ui 通知）。 */
-    private extraShopOpen = false;
+    /** Random hero skills owned this run, in skill-bar slot order (max 4). */
+    private ownedSkills: OwnedSkill[] = [];
+    /** Consecutive supply offers that contained no skill card (pity counter). */
+    private skillDrought = 0;
+    /** Cards currently offered in the supply draft (server-side pick validation). */
+    private currentSupplyCards: SupplyOfferCard[] = [];
+    /** Wave number that generated the current supply draft (stable across rerolls). */
+    private supplyWave = 1;
     /** 本波随机货架（6 件） + 已售标记。 */
     private shopStock: ShopStockEntry[] = [];
     /** 本波已经手动刷新过几次。 */
@@ -572,6 +586,9 @@ export class GameMode {
         CustomGameEventManager.RegisterListener("rogue_pick", (_playerId, data) => {
             this.OnPick(data.id);
         });
+        CustomGameEventManager.RegisterListener("rogue_supply_confirm", (_playerId, data) => {
+            this.onSupplyConfirm(data.id, data.replaceId);
+        });
         CustomGameEventManager.RegisterListener("rogue_restart", () => {
             this.OnRestart();
         });
@@ -589,9 +606,6 @@ export class GameMode {
         });
         CustomGameEventManager.RegisterListener("rogue_shop_refresh", () => {
             this.onShopRefresh();
-        });
-        CustomGameEventManager.RegisterListener("rogue_shop_ui", (_playerId, data) => {
-            this.extraShopOpen = !!(data && (data.open as unknown as number) > 0);
         });
         CustomGameEventManager.RegisterListener("rogue_dash", () => {
             this.onDash();
@@ -640,11 +654,20 @@ export class GameMode {
         return out;
     }
 
+    /** Equipment trading is only allowed while the post-wave supply draft is open. */
+    private canUseSupplyShop(): boolean {
+        return this.started && !this.gameOver && this.offering && this.draftKind === "upgrade";
+    }
+
     /** Sell an owned item back at full price (no trap: cheap early buys can be swapped freely). */
     private onExtraSell(rawSlot: number): void {
         if (!this.started || this.gameOver) return;
         const hero = this.hero;
         if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+        if (!this.canUseSupplyShop()) {
+            this.extraShopResult(0, "只能在清完一波后的补给弹窗中回收装备");
+            return;
+        }
         const slot = Math.floor(Number(rawSlot));
         if (!(slot >= 0 && slot < SHOP_INVENTORY_SLOTS)) return;
         const item = hero.GetItemInSlot(slot);
@@ -710,8 +733,12 @@ export class GameMode {
         if (!this.started || this.gameOver) return;
         const hero = this.hero;
         if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+        if (!this.canUseSupplyShop()) {
+            this.extraShopResult(0, "只能在清完一波后的补给弹窗中刷新货架");
+            return;
+        }
         if (this.shopRefreshesThisWave >= SHOP_MAX_REFRESHES_PER_WAVE) {
-            this.extraShopResult(0, "本波刷新次数已用完（清完下一波会免费刷新）");
+            this.extraShopResult(0, "本波刷新次数已用完（下一波清完会免费刷新）");
             return;
         }
         const cost = this.getShopRefreshCost();
@@ -732,6 +759,10 @@ export class GameMode {
         if (!this.started || this.gameOver) return;
         const hero = this.hero;
         if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+        if (!this.canUseSupplyShop()) {
+            this.extraShopResult(0, "只能在清完一波后的补给弹窗中购买装备");
+            return;
+        }
         let entry: ShopStockEntry | undefined = undefined;
         for (const e of this.shopStock) {
             if (e.item.id === id) { entry = e; break; }
@@ -860,10 +891,14 @@ export class GameMode {
         if (hero.FindAbilityByName("ability_rogue_bolt") === undefined) hero.AddAbility("ability_rogue_bolt");
         hero.SetGold(0, false);
         this.heroId = defaultHero().id;
+        this.ownedSkills = [];
+        this.skillDrought = 0;
+        this.currentSupplyCards = [];
         const baseMod = findHero(this.heroId)?.baseModifier ?? "modifier_rogue_base";
         if (hero.FindModifierByName(baseMod) === undefined) {
             hero.AddNewModifier(hero, undefined, baseMod, {});
         }
+        this.resetHeroAbilities(hero);
         hero.CalculateStatBonus(true);
 
         this.removeNativeShop();
@@ -936,34 +971,21 @@ export class GameMode {
             return;
         }
 
+        // Random-skill run: no native ability points; skills only cost cooldowns,
+        // so keep the hero's (expanded) mana pool topped up.
+        if (hero.GetAbilityPoints() > 0) hero.SetAbilityPoints(0);
+        if (hero.GetMana() < hero.GetMaxMana()) hero.SetMana(hero.GetMaxMana());
+
         // The rock ring has no nav collision, so keep the hero in front of it.
         this.clampHeroToArena(hero);
 
-        // Draft / reward picks and browsing the extra shop are a real tactical
-        // pause: timers, spawns, hazard and enemy orders all freeze.
-        if (this.offering || this.openingPending || this.extraShopOpen) {
+        // Supply draft (upgrade + shop) is a real tactical pause: timers, spawns,
+        // hazard and enemy orders all freeze until the player presses 出发.
+        if (this.offering || this.openingPending) {
             this.freezeGameplayForOffer();
             return;
         }
         this.freezeElapsed = 0;
-
-        // Auto-learn: if the player leaves ability points unspent for 6s,
-        // spend them along a sensible Sniper order so new players never run
-        // around with 5 unspent points like the last playtest run did.
-        if (hero.GetAbilityPoints() > 0) {
-            this.autoLearnElapsed = (this.autoLearnElapsed ?? 0) + TICK;
-            if (this.autoLearnElapsed >= 6) {
-                this.autoLearnElapsed = 0;
-                if (this.autoLearnAbility(hero)) {
-                    if (!this.autoLearnToast) {
-                        this.autoLearnToast = true;
-                        this.toast("已自动学习技能（也可以点英雄旁「+」自己加点）");
-                    }
-                }
-            }
-        } else {
-            this.autoLearnElapsed = 0;
-        }
 
         this.runTime += TICK;
         this.waveClock += TICK;
@@ -986,7 +1008,9 @@ export class GameMode {
         this.autoAttackElapsed = (this.autoAttackElapsed ?? 0) + TICK;
         if (this.autoAttackElapsed >= 0.3) {
             this.autoAttackElapsed = 0;
-            if (!hero.IsAttacking() && !hero.IsMoving()) {
+            // Never interrupt a manual active skill cast/channel (e.g. Assassinate).
+            if (!hero.IsChanneling() && hero.GetCurrentActiveAbility() === undefined
+                && !hero.IsAttacking() && !hero.IsMoving()) {
                 // Only attack inside the hero's real range: the old +150 made
                 // the hero pick off creeps long before they could ever hit him.
                 const range = hero.Script_GetAttackRange();
@@ -1644,7 +1668,7 @@ export class GameMode {
     /** 通用主动技「闪避」：瞬间向后/远离最近敌人位移 380 码，并获得 0.5 秒 60% 减伤。 */
     private onDash(): void {
         if (!this.started || this.gameOver) return;
-        if (this.offering || this.openingPending || this.extraShopOpen) return;
+        if (this.offering || this.openingPending) return;
         const hero = this.hero;
         if (!hero || hero.IsNull() || !hero.IsAlive()) return;
         if (this.runTime < this.dashReadyAt) return;
@@ -1873,7 +1897,8 @@ export class GameMode {
                 if (tier === "mini") hero.ModifyGold(150, false, ModifyGoldReason.UNSPECIFIED);
                 if (tier === "final") hero.ModifyGold(300, false, ModifyGoldReason.UNSPECIFIED);
                 print(`[roguelike] boss ${info.bossName ?? ""} (${tier}) killed -> ${rewardCount} boss reward(s) queued`);
-                this.pumpNext();
+                // Boss loot, upgrade draft and the shop shelf are resolved in ONE
+                // post-wave pause — do not open a popup while the wave is still running.
             }
         }
 
@@ -2025,19 +2050,6 @@ export class GameMode {
             if (this.runContract && this.runContract.id === "contract_bulwark") {
                 hero.Heal(hero.GetMaxHealth() * 0.12, undefined);
             }
-            // First time the player can afford a 700g item and still owns
-            // nothing, point them at the 装备库 shelf (which pauses the game).
-            if (!this.shopHintShown && hero.GetGold() >= 700) {
-                let hasItem = false;
-                for (let slot = 0; slot < SHOP_INVENTORY_SLOTS; slot++) {
-                    const it = hero.GetItemInSlot(slot);
-                    if (it && !it.IsNull()) { hasItem = true; break; }
-                }
-                if (!hasItem) {
-                    this.shopHintShown = true;
-                    this.toast("金币够了：点击左上角「装备库」可暂停挑装备（每波免费刷新 6 件）");
-                }
-            }
         }
         if (hero && hero.IsAlive() && this.runOmen && (this.runOmen.waveHealPct ?? 0) > 0) {
             hero.Heal(hero.GetMaxHealth() * (this.runOmen.waveHealPct ?? 0) / 100, undefined);
@@ -2059,7 +2071,7 @@ export class GameMode {
         }
         if ((this.pendingOffers ?? 0) > 0) {
             this.pendingOffers -= 1;
-            this.offerUpgrade();
+            this.offerSupplyDraft(true);
         }
     }
 
@@ -2355,6 +2367,9 @@ export class GameMode {
         if (!hero) return;
         if (oldHero && !oldHero.IsNull()) oldHero.RemoveSelf();
         this.hero = hero;
+        this.ownedSkills = [];
+        this.skillDrought = 0;
+        this.currentSupplyCards = [];
         if (hero.FindAbilityByName("ability_rogue_bolt") === undefined) hero.AddAbility("ability_rogue_bolt");
         FindClearSpaceForUnit(hero, this.center, true);
         if (hero.FindModifierByName(def.baseModifier) === undefined) {
@@ -2389,11 +2404,30 @@ export class GameMode {
             const rerollable = this.draftKind === "upgrade" || this.draftKind === "boss";
             const canReroll = rerollable
                 && (cost === 0 || (hero !== undefined && hero.GetGold() >= cost));
+            const supply = this.draftKind === "upgrade";
+            const ownedSkills: RogueSkillSlot[] = [];
+            if (supply) {
+                for (const s of this.ownedSkills) {
+                    const def = findSkill(s.id);
+                    if (!def) continue;
+                    ownedSkills.push({
+                        id: def.id,
+                        name: def.name,
+                        level: s.level,
+                        maxLevel: MAX_SKILL_LEVEL,
+                        icon: def.icon,
+                        kind: def.kind,
+                        desc: def.desc,
+                    });
+                }
+            }
             CustomGameEventManager.Send_ServerToPlayer(player, "rogue_offer", {
                 count: this.offerOptions.length,
                 options: this.offerOptions,
                 rerollCost: rerollable ? cost : -1,
                 canReroll: canReroll ? 1 : 0,
+                supply: supply ? 1 : 0,
+                ownedSkills,
             });
         }
     }
@@ -2402,48 +2436,91 @@ export class GameMode {
         return this.upgradeLevels[id] ?? 0;
     }
 
-    private offerUpgrade(): void {
+    /**
+     * Post-wave supply draft: 3 cards mixing random skills and normal upgrades.
+     * The shop shelf is rendered alongside these cards by the HUD; picks are only
+     * committed when the player presses 出发 (rogue_supply_confirm).
+     */
+    private offerSupplyDraft(advanceDrought: boolean): void {
         if (this.gameOver) return;
         const hero = this.hero;
         if (!hero || !hero.IsAlive()) return;
 
-        // Pure weighted draft (rarity is a real weight: 5 / 3 / 2).
-        const picked = rollUpgradeOffer(this.upgradeLevels, 3, this.rng, this.runStyle ? this.runStyle.upgradeTags : [], this.heroId);
-        if (picked.length === 0) {
+        const favored = this.runStyle ? this.runStyle.upgradeTags : [];
+        if (advanceDrought) this.supplyWave = this.wave;
+        const cards = rollSupplyOffer({
+            upgradeLevels: this.upgradeLevels,
+            ownedSkills: this.ownedSkills,
+            heroId: this.heroId,
+            wave: this.supplyWave,
+            drought: this.skillDrought,
+            rng: this.rng,
+            favoredTags: favored,
+        });
+        if (cards.length === 0) {
             this.offering = false;
             this.offeredIds = [];
+            this.offerOptions = [];
+            this.currentSupplyCards = [];
             this.draftKind = "none";
             return;
+        }
+        if (advanceDrought) {
+            this.skillDrought = offerHasSkillCard(cards) ? 0 : this.skillDrought + 1;
         }
 
         const options: RogueOfferOption[] = [];
         const offered: string[] = [];
-        for (const def of picked) {
-            const cur = this.getUpgradeLevel(def.id);
-            options.push({
-                id: def.id,
-                name: def.name,
-                desc: upgradeDesc(def.id, cur + 1),
-                level: cur,
-                maxLevel: def.maxLevel,
-                rarity: def.rarity,
-                evolves: def.maxLevel > 1 && cur + 1 >= def.maxLevel,
-                icon: def.icon,
-                tags: def.tags,
-            });
-            offered.push(def.id);
+        for (const card of cards) {
+            if (card.kind === "skill" && card.skillDef) {
+                const def = card.skillDef;
+                options.push({
+                    id: def.id,
+                    name: def.name,
+                    desc: def.desc,
+                    level: card.level,
+                    maxLevel: MAX_SKILL_LEVEL,
+                    rarity: def.rarity,
+                    evolves: false,
+                    icon: def.icon,
+                    tags: card.tags,
+                    isSkill: 1,
+                    needsReplace: card.needsReplace ? 1 : 0,
+                });
+            } else if (card.upgradeDef) {
+                const def = card.upgradeDef;
+                const cur = this.getUpgradeLevel(def.id);
+                options.push({
+                    id: def.id,
+                    name: def.name,
+                    desc: upgradeDesc(def.id, cur + 1),
+                    level: cur,
+                    maxLevel: def.maxLevel,
+                    rarity: def.rarity,
+                    evolves: def.maxLevel > 1 && cur + 1 >= def.maxLevel,
+                    icon: def.icon,
+                    tags: def.tags,
+                });
+            }
+            offered.push(card.id);
         }
 
+        this.currentSupplyCards = cards;
         this.offeredIds = offered;
         this.offering = true;
         this.draftKind = "upgrade";
         this.offerOptions = options;
         this.sendOffer();
         this.publishState();
+        this.publishExtraShop();
     }
 
     private OnPick(id: string): void {
         if (!this.offering || this.gameOver) return;
+        if (this.draftKind === "upgrade") {
+            this.onSupplyConfirm(id, "");
+            return;
+        }
 
         let offered = false;
         for (const oid of this.offeredIds) {
@@ -2509,6 +2586,21 @@ export class GameMode {
 
         if (this.draftKind === "boss") {
             this.applyBossReward(id);
+            // Keep the SAME overlay open and advance inside it: next boss relic
+            // (final boss drops 2) → upgrade + shop supply → close. No double modal.
+            this.offeredIds = [];
+            this.offerOptions = [];
+            this.offering = false;
+            if ((this.pendingBossRewards ?? 0) > 0) {
+                this.pendingBossRewards -= 1;
+                this.offerBossReward();
+                return;
+            }
+            if ((this.pendingOffers ?? 0) > 0) {
+                this.pendingOffers -= 1;
+                this.offerSupplyDraft(true);
+                return;
+            }
             this.finishOffer();
             return;
         }
@@ -2547,6 +2639,64 @@ export class GameMode {
         this.finishOffer();
     }
 
+    /**
+     * Commit the selected supply card (rogue_supply_confirm from the 出发 button).
+     * Skill cards either fill a free slot, upgrade an owned skill, or replace a
+     * chosen slot when all 4 are full. Upgrades share the exact same card flow.
+     */
+    private onSupplyConfirm(rawId: string, rawReplaceId?: string): void {
+        if (!this.offering || this.gameOver || this.draftKind !== "upgrade") return;
+        const hero = this.hero;
+        if (!hero || hero.IsNull() || !hero.IsAlive()) return;
+        const id = rawId ?? "";
+        let offered = false;
+        for (const oid of this.offeredIds) {
+            if (oid === id) { offered = true; break; }
+        }
+        if (!offered) return;
+        let card: SupplyOfferCard | undefined = undefined;
+        for (const c of this.currentSupplyCards) {
+            if (c.id === id) { card = c; break; }
+        }
+        if (!card) return;
+
+        if (card.kind === "skill") {
+            const def = card.skillDef ?? findSkill(id);
+            if (!def) return;
+            const cur = ownedSkillLevel(this.ownedSkills, def.id);
+            if (cur >= MAX_SKILL_LEVEL) return;
+            if (cur === 0 && this.ownedSkills.length >= MAX_SKILL_SLOTS) {
+                const replaceId = rawReplaceId ?? "";
+                if (!replaceId || !this.ownedSkills.some(s => s.id === replaceId)) {
+                    this.toast("技能槽已满：请先选择要替换的技能");
+                    return;
+                }
+                this.ownedSkills = applySkillPick(this.ownedSkills, def.id, replaceId);
+                print(`[roguelike] skill replaced ${replaceId} -> ${def.id}`);
+            } else {
+                this.ownedSkills = applySkillPick(this.ownedSkills, def.id);
+                print(`[roguelike] skill picked ${def.id} (slots=${this.ownedSkills.length})`);
+            }
+            this.syncSkillsToHero(hero);
+            this.publishBuild(true);
+            const newLv = ownedSkillLevel(this.ownedSkills, def.id);
+            if (newLv > 1) this.toast(`技能升级：${def.name} Lv${newLv - 1} → Lv${newLv}`);
+            else this.toast(`获得技能：${def.name}（${def.kind === "active" ? "主动" : "被动"}）`);
+        } else {
+            const def = findUpgrade(id);
+            if (!def) return;
+            const cur = this.getUpgradeLevel(id);
+            if (cur >= def.maxLevel) return;
+            const next = cur + 1;
+            this.upgradeLevels[id] = next;
+            this.applyUpgrade(def, next);
+            EmitSoundOn("Hero_Sniper.TakeAim.Cast", hero);
+            print(`[roguelike] picked ${id} -> Lv${next}`);
+            if (next >= def.maxLevel) this.toast(`进化：${def.name} 已达 Lv${def.maxLevel}！`);
+        }
+        this.finishOffer();
+    }
+
     /** 开局流派赠送一件纯正面初始装备（直接进 0..5 物品栏）。 */
     private grantStartingItem(itemId: string): boolean {
         const hero = this.hero;
@@ -2574,6 +2724,7 @@ export class GameMode {
         this.offering = false;
         this.offeredIds = [];
         this.offerOptions = [];
+        this.currentSupplyCards = [];
         this.draftKind = "none";
         const player = PlayerResource.GetPlayer(PLAYER_ID);
         if (player) CustomGameEventManager.Send_ServerToPlayer(player, "rogue_offer_clear", {});
@@ -2642,7 +2793,7 @@ export class GameMode {
         this.rerollsUsed += 1;
         print(`[roguelike] reroll cost=${cost} used=${this.rerollsUsed}`);
         if (this.draftKind === "boss") this.offerBossReward();
-        else this.offerUpgrade();
+        else this.offerSupplyDraft(false);
     }
 
     /** HUD finished subscribing: re-send current state/offer (replaces the 2s polling). */
@@ -2654,6 +2805,23 @@ export class GameMode {
         const player = PlayerResource.GetPlayer(PLAYER_ID);
         if (!player) return;
         const codex = buildCodex();
+        for (const def of SKILLS) {
+            const tags: string[] = [];
+            if (def.hero === this.heroId) tags.push("本命");
+            tags.push(def.kind === "active" ? "主动" : "被动");
+            for (const t of def.tags) {
+                if (tags.indexOf(t) < 0) tags.push(t);
+            }
+            codex.push({
+                id: def.id,
+                name: def.name,
+                desc: def.desc,
+                icon: def.icon,
+                rarity: def.rarity,
+                tags,
+                maxLevel: MAX_SKILL_LEVEL,
+            });
+        }
         CustomGameEventManager.Send_ServerToPlayer(player, "rogue_codex", {
             count: codex.length,
             entries: codex,
@@ -2811,6 +2979,7 @@ export class GameMode {
         hero.RespawnHero(false, false);
         FindClearSpaceForUnit(hero, this.center, true);
         this.reapplyPermanentModifiers(hero);
+        this.syncSkillsToHero(hero);
         if (this.heroId === "phantom_assassin") this.applyPaArcanaLook(hero, true, true);
         hero.SetHealth(hero.GetMaxHealth());
         hero.SetMana(hero.GetMaxMana());
@@ -2860,6 +3029,9 @@ export class GameMode {
         this.hazardPos = undefined;
         this.potionBought = {};
         this.upgradeLevels = {};
+        this.ownedSkills = [];
+        this.skillDrought = 0;
+        this.currentSupplyCards = [];
         this.kills = 0;
         this.wave = 1;
         this.waveSpawned = 0;
@@ -2878,10 +3050,6 @@ export class GameMode {
         this.rerollsUsed = 0;
         this.runSeed = Math.floor((GetSystemTimeMS() + Math.random() * 1000000) % 2000000000) + 1;
         this.rng = new Rng(this.runSeed);
-        this.autoLearnElapsed = 0;
-        this.autoLearnToast = false;
-        this.shopHintShown = false;
-        this.extraShopOpen = false;
         this.runStyle = undefined;
         this.difficulty = defaultDifficulty();
         this.shopStock = [];
@@ -2939,82 +3107,72 @@ export class GameMode {
     }
 
     /**
-     * Spend one unspent ability point following the hero's per-level skill plan
-     * (skillOrder[i] is the skill for the player's i-th point; "" reserves the
-     * point for a talent). If the planned skill is locked (ultimate before
-     * level 6/12/18), fall back to any unmaxed planned skill, then to talents.
-     */
-    private abilityPointsSpent(hero: CDOTA_BaseNPC_Hero, hdef: HeroDef): number {
-        const planned: Record<string, boolean> = {};
-        for (const name of hdef.skillOrder) {
-            if (name !== "") planned[name] = true;
-        }
-        let spent = 0;
-        const count = hero.GetAbilityCount();
-        for (let i = 0; i < count; i++) {
-            const ab = hero.GetAbilityByIndex(i);
-            if (!ab) continue;
-            const name = ab.GetAbilityName();
-            if (planned[name] || name.indexOf("special_bonus") === 0) {
-                spent += ab.GetLevel();
-            }
-        }
-        return spent;
-    }
-
-    private autoLearnAbility(hero: CDOTA_BaseNPC_Hero): boolean {
-        const hdef = findHero(this.heroId) ?? defaultHero();
-        const order = hdef.skillOrder;
-        const spent = this.abilityPointsSpent(hero, hdef);
-        if (spent < order.length && order[spent] !== "") {
-            const ab = hero.FindAbilityByName(order[spent]);
-            if (ab && ab.GetLevel() < ab.GetMaxLevel()) {
-                const before = ab.GetLevel();
-                hero.UpgradeAbility(ab);
-                if (ab.GetLevel() > before) return true;
-            }
-        }
-        // Fallback: spend the point on any planned basic skill that is not maxed
-        // (e.g. ult locked until level 6/12/18), then on level-up talents.
-        for (const name of order) {
-            if (name === "") continue;
-            const ab = hero.FindAbilityByName(name);
-            if (ab && ab.GetLevel() < ab.GetMaxLevel()) {
-                const before = ab.GetLevel();
-                hero.UpgradeAbility(ab);
-                if (ab.GetLevel() > before) return true;
-            }
-        }
-        const count = hero.GetAbilityCount();
-        for (let i = 0; i < count; i++) {
-            const ab = hero.GetAbilityByIndex(i);
-            if (ab && ab.GetAbilityName().indexOf("special_bonus") >= 0 && ab.GetLevel() < 1) {
-                const before = ab.GetLevel();
-                hero.UpgradeAbility(ab);
-                if (ab.GetLevel() > before) return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * ReplaceHeroWith gives a level-1 hero but its ability levels (and unspent
-     * ability points) carry over from the previous run — reset them here.
-     * The innate "Keen Scope" stays at level 1.
+     * Random-skill run: strip EVERY native hero ability (and talent/skill points)
+     * and rebuild the bar from the acquired random skills, in slot order.
+     * `ability_rogue_bolt` stays as a hidden projectile helper for passive procs.
      */
     private resetHeroAbilities(hero: CDOTA_BaseNPC_Hero): void {
-        const hdef = findHero(this.heroId) ?? defaultHero();
+        this.syncSkillsToHero(hero);
+    }
+
+    private syncSkillsToHero(hero: CDOTA_BaseNPC_Hero): void {
+        if (!hero || hero.IsNull()) return;
+
+        const allowed: Record<string, boolean> = {};
+        for (const s of this.ownedSkills) {
+            const def = findSkill(s.id);
+            if (def) allowed[def.abilityName] = true;
+        }
+
+        // Rebuild the whole ability bar so owned skills land in slots 0..3
+        // (hotkeys Q / W / E / R) and nothing native remains visible.
+        const names: string[] = [];
         const count = hero.GetAbilityCount();
         for (let i = 0; i < count; i++) {
             const ab = hero.GetAbilityByIndex(i);
             if (!ab) continue;
-            const name = ab.GetAbilityName();
-            const isBasic = hdef.skillOrder.indexOf(name) >= 0;
-            const isTalent = name.indexOf("special_bonus") >= 0;
-            if (!isBasic && !isTalent) continue;
-            if (ab.GetLevel() > 0) ab.SetLevel(0);
+            names.push(ab.GetAbilityName());
         }
-        hero.SetAbilityPoints(1);
+        for (const name of names) {
+            hero.RemoveAbility(name);
+        }
+
+        // Engine-refused leftovers (some innate/talent abilities): hide + zero them.
+        const count2 = hero.GetAbilityCount();
+        for (let i = 0; i < count2; i++) {
+            const ab = hero.GetAbilityByIndex(i);
+            if (!ab) continue;
+            const name = ab.GetAbilityName();
+            if (name === "ability_rogue_bolt") {
+                ab.SetHidden(true);
+                continue;
+            }
+            if (!allowed[name]) {
+                ab.SetLevel(0);
+                ab.SetHidden(true);
+            }
+        }
+
+        for (const s of this.ownedSkills) {
+            const def = findSkill(s.id);
+            if (!def) continue;
+            let ab = hero.FindAbilityByName(def.abilityName);
+            if (!ab) ab = hero.AddAbility(def.abilityName);
+            if (!ab) continue;
+            ab.SetHidden(false);
+            const lv = Math.max(1, Math.min(MAX_SKILL_LEVEL, s.level));
+            ab.SetLevel(lv);
+            ab.EndCooldown();
+        }
+
+        // Hidden projectile helper goes LAST so it never steals a hotkey slot.
+        let bolt = hero.FindAbilityByName("ability_rogue_bolt");
+        if (bolt === undefined) bolt = hero.AddAbility("ability_rogue_bolt");
+        if (bolt !== undefined) bolt.SetHidden(true);
+
+        hero.SetAbilityPoints(0);
+        hero.SetMana(hero.GetMaxMana());
+        hero.CalculateStatBonus(true);
     }
 
     /** Removes every item the hero carries (used by OnRestart to reset a run). */
@@ -3032,6 +3190,24 @@ export class GameMode {
         const owned: RogueHudUpgrade[] = [];
         const levels = this.upgradeLevels ?? {};
         const heroRef = this.hero;
+        // Random skills first, so the build panel mirrors the skill bar order.
+        for (const s of this.ownedSkills) {
+            const def = findSkill(s.id);
+            if (!def) continue;
+            const tags: string[] = [];
+            if (def.hero === this.heroId) tags.push("本命");
+            tags.push(def.kind === "active" ? "主动" : "被动");
+            owned.push({
+                id: def.id,
+                name: def.name,
+                level: s.level,
+                rarity: def.rarity,
+                desc: def.desc,
+                icon: def.icon,
+                effect: "技能 · " + (def.kind === "active" ? "主动" : "被动"),
+                tags,
+            });
+        }
         for (const def of UPGRADES) {
             const lv = levels[def.id] ?? 0;
             if (lv > 0) {
@@ -3132,12 +3308,17 @@ export class GameMode {
     public Reload(): void {
         print("[roguelike] script reloaded");
         if (this.hero) {
+            this.syncSkillsToHero(this.hero);
             // keep the current modifier levels in sync after code changes
             for (const def of UPGRADES) {
                 const lvl = this.getUpgradeLevel(def.id);
                 const existing = this.hero.FindModifierByName(def.modifier);
                 if (existing) existing.SetStackCount(lvl);
             }
+        }
+        if (this.offering && this.draftKind === "upgrade") {
+            // Rebuild the supply options against the reloaded skill definitions.
+            this.offerSupplyDraft(false);
         }
         this.publishBuild(true);
         this.publishState();

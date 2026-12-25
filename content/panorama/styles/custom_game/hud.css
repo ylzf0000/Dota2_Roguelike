@@ -927,3 +927,458 @@
 }
 
 
+
+/* ------------------------------------------------------------------ */
+/* Session 64: merged post-wave supply modal (draft + in-modal shop)   */
+/* ------------------------------------------------------------------ */
+
+.OfferBody {
+    width: 100%;
+    flow-children: right;
+    horizontal-align: center;
+    margin-top: 6px;
+}
+.OfferLeft {
+    width: 100%;
+    flow-children: down;
+    horizontal-align: center;
+}
+.OfferOverlay.SupplyMode .OfferDock {
+    width: 1516px;
+    margin-bottom: 8px;
+    padding: 14px 28px 12px 28px;
+}
+.OfferOverlay.SupplyMode .OfferOrnament { width: 720px; }
+.OfferOverlay.SupplyMode .OfferLeft { width: 724px; }
+.OfferOverlay.SupplyMode .OfferCards { margin-top: 2px; }
+.OfferOverlay.SupplyMode.Count3 .OfferCard {
+    width: 228px;
+    min-height: 384px;
+    margin: 0px 5px 0px 5px;
+    padding: 12px 10px 10px 10px;
+}
+.OfferOverlay.SupplyMode .OfferCard .CardIconFrame { width: 70px; height: 70px; }
+.OfferOverlay.SupplyMode .OfferCard .CardIcon { width: 58px; height: 58px; }
+.OfferOverlay.SupplyMode .OfferCard .CardName { font-size: 20px; }
+.OfferOverlay.SupplyMode .OfferCard .CardDesc { font-size: 12.5px; line-height: 135%; margin-top: 6px; }
+.OfferOverlay.SupplyMode .OfferCard .CardDivider { margin: 8px 0px 7px 0px; }
+.OfferOverlay.SupplyMode .OfferCard .CardTag { font-size: 10px; padding: 1px 5px 1px 5px; margin: 0px 2px 0px 2px; }
+.OfferOverlay.SupplyMode .OfferCard .CardLevel { font-size: 12px; }
+.OfferActions {
+    width: 100%;
+    height: 50px;
+    horizontal-align: center;
+    margin-top: 4px;
+}
+.RerollButton {
+    margin-top: 4px;
+    height: 40px;
+}
+.OfferOverlay.SupplyMode .RerollButton { width: 220px; }
+
+/* skill cards stand apart from normal upgrades */
+.OfferCard.CardTypeSkill {
+    border-top-color: #49d9c0;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#17393d), to(#0a1419));
+}
+.OfferCard.CardTypeSkill .CardRarity { color: #7df3dc; }
+.OfferCard.CardTypeSkill.OwnSkill {
+    border-top-color: #ffd76a;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#3d321b), to(#171207));
+}
+.OfferCard.CardTypeSkill.OwnSkill .CardRarity { color: #ffe08a; }
+.OfferCard.Selected {
+    border: 2px solid #ffd76a;
+    border-top: 3px solid #fff0bf;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#3c4d63), to(#192433));
+    box-shadow: 0px 0px 22px 5px rgba(255, 208, 102, 0.45);
+    transform: scale3d(1.025, 1.025, 1);
+}
+.OfferCard.CardTypeSkill.Selected {
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#28514f), to(#12201f));
+}
+.OfferCard.CardTypeSkill.OwnSkill.Selected {
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#584522), to(#21180a));
+}
+.CardSelectHint {
+    width: 100%;
+    margin-top: 8px;
+    horizontal-align: center;
+    text-align: center;
+    font-size: 12px;
+    color: #8fa6c6;
+}
+.OfferCard.Selected .CardSelectHint {
+    color: #ffe08a;
+    font-weight: bold;
+}
+
+/* right side: in-modal shelf */
+.SupplyRight {
+    width: 720px;
+    flow-children: down;
+    margin-left: 18px;
+    padding-left: 18px;
+    border-left: 1px solid rgba(224, 190, 120, 0.2);
+}
+.SupplyRight.Hidden { visibility: collapse; }
+.SupplyHeaderRow {
+    width: 100%;
+    height: 42px;
+    flow-children: right;
+    margin-bottom: 8px;
+}
+.SupplyHeading {
+    width: 180px;
+    vertical-align: center;
+    font-size: 20px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: #f3d89d;
+    text-shadow: 0px 1px 4px #000000;
+}
+.SupplyGold {
+    width: fill-parent-flow(1);
+    vertical-align: center;
+    horizontal-align: right;
+    text-align: right;
+    margin-right: 12px;
+    font-size: 19px;
+    font-weight: bold;
+    color: #ffe08a;
+}
+.SupplyRefreshButton {
+    width: 214px;
+    height: 36px;
+    vertical-align: center;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#3c2e18), to(#1a1308));
+    border: 1px solid rgba(232, 199, 123, 0.62);
+    border-radius: 18px;
+}
+.SupplyRefreshButton:hover {
+    border-color: #ffe9b8;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#5b4522), to(#261a0a));
+}
+.SupplyRefreshButton.Disabled { saturation: 0.2; opacity: 0.45; }
+.SupplyRefreshButton Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 14px;
+    font-weight: bold;
+    color: #ffe4a8;
+}
+.SupplyShelf {
+    width: 100%;
+    height: 368px;
+    flow-children: down;
+}
+.SupplyShelfRow {
+    width: 100%;
+    flow-children: right;
+    horizontal-align: center;
+    margin-bottom: 8px;
+}
+.SupplyShelfCard {
+    width: 228px;
+    height: 174px;
+    margin: 0px 5px 0px 5px;
+    padding: 9px 10px 8px 10px;
+    flow-children: down;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#1c2a3f), to(#0c121c));
+    border: 1px solid rgba(120, 150, 190, 0.28);
+    border-top: 2px solid rgba(224, 190, 120, 0.58);
+    border-radius: 9px;
+    transition-property: transform, border-color, background-color;
+    transition-duration: 0.12s;
+}
+.SupplyShelfCard:hover {
+    transform: scale3d(1.025, 1.025, 1);
+    border-color: #ffe09a;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#2a3e5b), to(#121c2b));
+}
+.SupplyShelfCard.CantAfford { saturation: 0.3; opacity: 0.5; }
+.SupplyShelfCard.BagFull { saturation: 0.45; opacity: 0.62; }
+.SupplyShelfCard.SoldOut { saturation: 0.15; opacity: 0.28; }
+.SupplyShelfCard.SoldOut:hover { transform: none; border-color: rgba(120, 150, 190, 0.28); }
+.ShelfCardTop {
+    width: 100%;
+    height: 58px;
+    flow-children: right;
+}
+.ShelfCardIcon {
+    width: 48px;
+    height: 48px;
+    margin-right: 8px;
+    vertical-align: center;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 6px;
+}
+.ShelfCardTitleBox {
+    width: fill-parent-flow(1);
+    height: 100%;
+    flow-children: down;
+}
+.ShelfCardName {
+    width: 100%;
+    font-size: 14px;
+    font-weight: bold;
+    color: #f4f8ff;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: 3px;
+}
+.ShelfCardMeta {
+    width: 100%;
+    font-size: 10.5px;
+    color: #8fb9d9;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: 1px;
+}
+.ShelfCardTags {
+    width: 100%;
+    height: 36px;
+    margin-top: 5px;
+    font-size: 11px;
+    color: #aebfd4;
+    line-height: 135%;
+}
+.ShelfCardBottom {
+    width: 100%;
+    height: 38px;
+    margin-top: 3px;
+    padding-top: 4px;
+    flow-children: right;
+    border-top: 1px solid rgba(224, 190, 120, 0.16);
+}
+.ShelfCardPrice {
+    vertical-align: center;
+    font-size: 20px;
+    font-weight: bold;
+    color: #ffe08a;
+    text-shadow: 0px 1px 3px #000000;
+}
+.ShelfCardState {
+    width: fill-parent-flow(1);
+    vertical-align: center;
+    horizontal-align: right;
+    text-align: right;
+    font-size: 11.5px;
+    color: #9cb4d1;
+}
+.ShelfCardState.Bad { color: #ff9f8f; }
+.ShelfCardState.Good { color: #a9e7ff; }
+.SupplyShopMsg {
+    width: 100%;
+    height: 24px;
+    margin-top: 1px;
+    font-size: 13px;
+    color: #9fe3b8;
+    horizontal-align: left;
+}
+.SupplyShopMsg.Bad { color: #ff8a8a; }
+
+/* bottom: 6-slot inventory + confirm */
+.SupplyBottom {
+    width: 100%;
+    flow-children: right;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(224, 190, 120, 0.22);
+}
+.SupplyBottom.Hidden { visibility: collapse; }
+.SupplyOwnedWrap {
+    width: 938px;
+    flow-children: down;
+}
+.SupplyOwnedTitle {
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: #a9bdd4;
+    margin-bottom: 5px;
+}
+.SupplyOwned {
+    width: 100%;
+    height: 64px;
+    flow-children: right;
+}
+.OwnedSlot {
+    width: 151px;
+    height: 62px;
+    margin-right: 6px;
+    padding: 5px 6px 5px 6px;
+    flow-children: right;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#1c2a3f), to(#0d141f));
+    border: 1px solid rgba(130, 160, 200, 0.35);
+    border-radius: 7px;
+}
+.OwnedSlot:hover {
+    border-color: #ffe09a;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#314664), to(#172336));
+}
+.OwnedSlot.Empty {
+    background-color: rgba(10, 16, 25, 0.55);
+    border: 1px solid rgba(90, 110, 140, 0.22);
+}
+.OwnedSlot.Empty:hover {
+    border-color: rgba(90, 110, 140, 0.22);
+    background-color: rgba(10, 16, 25, 0.55);
+}
+.OwnedSlotIcon {
+    width: 38px;
+    height: 38px;
+    margin-right: 6px;
+    vertical-align: center;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 4px;
+}
+.OwnedSlotBody {
+    width: fill-parent-flow(1);
+    flow-children: down;
+    vertical-align: center;
+}
+.OwnedSlotName {
+    width: 100%;
+    font-size: 11px;
+    color: #e4edf9;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.OwnedSlotSell {
+    font-size: 11px;
+    color: #ffd76a;
+    margin-top: 3px;
+}
+.OwnedEmptyLabel {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 11px;
+    color: #63758d;
+}
+.SupplyConfirmWrap {
+    width: fill-parent-flow(1);
+    flow-children: down;
+    horizontal-align: right;
+    margin-left: 18px;
+    padding-left: 18px;
+    border-left: 1px solid rgba(224, 190, 120, 0.18);
+}
+.SupplyConfirmHint {
+    width: 100%;
+    horizontal-align: right;
+    text-align: right;
+    font-size: 12px;
+    color: #a9bdd4;
+    margin-bottom: 6px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.SupplyConfirmButton {
+    width: 220px;
+    height: 52px;
+    horizontal-align: right;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#ffe9a8), to(#cf8f1d));
+    border: 2px solid #fff3ca;
+    border-radius: 26px;
+    box-shadow: 0px 4px 16px 3px rgba(0, 0, 0, 0.55);
+    transition-property: transform, border-color;
+    transition-duration: 0.12s;
+}
+.SupplyConfirmButton:hover {
+    transform: scale3d(1.035, 1.035, 1);
+    border-color: #ffffff;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#fff3c4), to(#e2a329));
+}
+.SupplyConfirmButton.Disabled {
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#5a4b33), to(#33291b));
+    border-color: #806a45;
+    box-shadow: none;
+    saturation: 0.75;
+    opacity: 0.9;
+}
+.SupplyConfirmButton.Disabled Label { color: #b9a37b; }
+.SupplyConfirmButton.Disabled:hover { transform: none; }
+.SupplyConfirmButton Label {
+    horizontal-align: center;
+    vertical-align: center;
+    font-size: 22px;
+    font-weight: bold;
+    letter-spacing: 5px;
+    color: #201405;
+}
+.SupplyFootnote {
+    width: 100%;
+    horizontal-align: center;
+    text-align: center;
+    font-size: 12px;
+    color: #7f93ad;
+    margin-top: 8px;
+}
+.SupplyFootnote.Hidden { visibility: collapse; }
+
+/* replace-skill chooser (only when 4 slots are full) */
+.ReplaceRow {
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px 10px 9px 10px;
+    flow-children: down;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(rgba(46, 35, 18, 0.92)), to(rgba(20, 14, 7, 0.92)));
+    border: 1px solid rgba(255, 215, 106, 0.42);
+    border-radius: 9px;
+}
+.ReplaceRow.Hidden { visibility: collapse; }
+.ReplaceTitle {
+    width: 100%;
+    horizontal-align: center;
+    text-align: center;
+    font-size: 12px;
+    color: #ffe3a6;
+    margin-bottom: 5px;
+}
+.ReplaceList {
+    width: 100%;
+    flow-children: right;
+    horizontal-align: center;
+}
+.ReplaceCard {
+    width: 162px;
+    height: 50px;
+    margin: 0px 4px 0px 4px;
+    padding: 4px 6px 4px 6px;
+    flow-children: right;
+    background-color: rgba(18, 26, 40, 0.94);
+    border: 1px solid rgba(120, 150, 190, 0.4);
+    border-radius: 6px;
+}
+.ReplaceCard:hover {
+    border-color: #ffe09a;
+    background-color: rgba(36, 50, 72, 0.96);
+}
+.ReplaceCard.Selected {
+    border: 2px solid #ffd76a;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#4c3a1a), to(#1d1508));
+}
+.ReplaceIcon {
+    width: 38px;
+    height: 38px;
+    vertical-align: center;
+    margin-right: 6px;
+    border-radius: 4px;
+}
+.ReplaceBody {
+    width: fill-parent-flow(1);
+    flow-children: down;
+    vertical-align: center;
+}
+.ReplaceName {
+    width: 100%;
+    font-size: 12.5px;
+    color: #f1f6ff;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ReplaceLv {
+    font-size: 10.5px;
+    color: #ffd76a;
+    margin-top: 2px;
+}

@@ -1,16 +1,17 @@
 # STATUS — 开发状态记录
 
-> 最后更新：2026-12-25（当前版本 1.0.6 + Session 63 试玩 bug 修复；最新记录见文末「Session 63」，上文 Session 1–62 为历史口径）
+> 最后更新：2026-12-25（当前版本 1.0.6 + Session 64 随机技能/战后补给重做；最新记录见文末「Session 64」，上文 Session 1–63 为历史口径）
 > 接手请看 [AGENTS.md](AGENTS.md)（AI 工作区指令，含环境/流程/踩坑）；用户向说明看 [README.md](README.md)。
 
-## 当前状态（2026-12-24，Session 62 收口）
+## 当前状态（2026-12-25，Session 64 收口）
 
 - **Steam 创意工坊已公开：ID `3858675797`，当前版本 `1.0.6`**（链接与发布记录见 `docs/workshop/README.md`）；2026-12-24 22:43 已更新三英雄主视觉封面（2730x1536，`docs/workshop/preview.png`，源文件备份 `cover_three_heroes.png`）。**未经用户许可不得再上传工坊**。
 - **可玩内容**：三名英雄——狙击手（远程，3 流派）、剑圣（近战，3 流派）、幻影刺客（近战，4 流派：撒币飞刀 / 暗影突袭 / 魅影硬刚 / 玻璃大炮）；开局顺序 难度（普通/困难/噩梦）→ 英雄 → 流派 → 本局契约（3 选 1）。共 27 个强化（含 9 个独特强化，5 级满级进化）；10 条每局环境词条全部纯正面；所有装备/词条/契约均无任何负面效果。
-- **战斗与规则**：20 波数据化波次表（21 波起无尽）、每 5 波 Boss（W10 小 Boss / W20 总 Boss）、18 个放原版 Dota 技能的英雄精英、13 种中立怪、自爆/冲刺/飞行/炮台原型；清完一波三选一强化并软暂停；通用闪避（6s CD）；三条命保护且复活后完整恢复构筑（`reapplyPermanentModifiers`）；自动加点兜底。
-- **经济与装备**：唯一入口为黑金风「装备库」面板（原生 F4 商店已移除）；每波刷新 6 件纯正面货架（120 件精选池），120 金手动刷新每波 1 次，6 格可用物品栏（槽 0..5），已装备原价回收；只读全量图鉴 347 件。
+- **随机技能（Session 64）**：开局 0 原生技能（自动普攻 + 闪避 + 流派被动保留）；36 技能池 = 12 本命（权重 ×3）+ 24 精选通用；主动手动 / 被动自动，只受冷却限制；4 技能槽、重复升级最高 Lv.4、满槽新技能需选择替换。
+- **战斗与补给**：20 波数据化波次表（21 波起无尽）、每 5 波 Boss（W10 小 Boss / W20 总 Boss）、18 个放原版 Dota 技能的英雄精英、13 种中立怪、自爆/冲刺/飞行/炮台原型；清完一波只暂停一次弹出「战后补给」大弹窗：技能/强化三选一（共用卡位，点选可改选）+ 当波 6 件货架 + 6 格原价出售 + 刷新货架，点「出发」才结算；Boss 遗物→强化补给在同一停顿连续处理。通用闪避（6s CD）；三条命保护且复活后完整恢复构筑（`reapplyPermanentModifiers`）。
+- **经济与装备**：购买唯一入口为「战后补给」弹窗内货架（原生 F4 商店、左上「装备库」按钮与独立商店面板已移除）；每波刷新 6 件纯正面货架（120 件精选池；已剔除无法 CreateItem 的 ofrenda 3 条），120 金手动刷新每波 1 次（黄金契约 60 金），6 格可用物品栏（槽 0..5），满 6 格/金币不足货架置灰，底部 6 格点击原价出售；左上「图鉴」保留只读全量图鉴 347 件。
 - **地图/画面**：半径 2000 的圆形竞技场（岩环、边缘装饰、不再用色块拼贴地面，小地图坐标已修正）；黑金风 HUD 与卡片 UI；狙击手穿亚达兰封锁舰传说饰品；幻影刺客完整装配官方至宝（`pa_arcana.vmdl` 身体 + `pa_arcana_weapons.vmdl` 专属双弧刃 + 官方刃焰/全身余烬粒子，默认蓝刃橙火；默认 wearable 中保留 `phantom_assassin_helmet.vmdl` 作为头/脸网格，只删武器/飞刀/肩/披风 4 件）。
-- **工程状态**：`npm run build` 与 `npm test`（30/30）在 Session 63 已通过并在实机验证 PA 头部/复活、Boss 尸体清理与升级属性刷新；仓库在 `D:\Github\Dota2_Roguelike`，已推送 GitHub `main`：<https://github.com/ylzf0000/Dota2_Roguelike>。当前用户要自己玩游戏：**不要启动/attach 游戏、不要 build 或编译地图，除非用户明确要求**。
+- **工程状态**：`npm run build` 与 `npm test`（38/38）在 Session 64 通过并完成实机验证；仓库在 `D:\Github\Dota2_Roguelike`，已推送 GitHub `main`：<https://github.com/ylzf0000/Dota2_Roguelike>。用户要自己玩游戏时：**不要启动/attach 游戏、不要 build 或编译地图，除非用户明确要求**。
 
 ## 已完成功能
 
@@ -653,3 +654,13 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **英雄尸体不消失**：`CreateUnitByName` 生成的英雄类敌人（Boss / 英雄精英）死亡后不会自动清尸。修复：`onEntityKilled` 移除敌人后调用 `scheduleCorpseCleanup()`，普通单位 0.8s、Boss/英雄精英 1.2s 后 `RemoveSelf()`；`clearEnemiesNoReward()` 在 `Kill` 后立即 `RemoveSelf()`（onGameOver/restart）。实机召唤 Axe Boss 并击杀：0.3s 尸体仍在，约 1.6s 后 `IsNull() == true`。
 - **强化属性不刷新到属性面板**：`applyUpgrade` 在 modifier 重挂/`SetStackCount(level)` 后没有强制重算属性；同时给 `addRelic`、`applyPotion`、`rollRunOmen`、`contract_bulwark`、`reapplyPermanentModifiers`、基础 modifier 挂载（StartGame/switchHeroForDraft/OnRestart）及 `modifier_rogue_whirlwind_spin` / `modifier_rogue_pa_ambush_buff` 的加栈后补 `hero.CalculateStatBonus(true)`。实机验证：`applyUpgrade(attackspeed, Lv2)` → 攻速 1.874 次/秒、stack=2；`applyUpgrade(health, Lv3)` → maxHP 941→1319、stack=3；面板 HP/攻速/伤害显示与实际一致。注：暴击/吸血/溅射/连锁/灼烧/射程等原生面板本来不展示的机制数值，仍显示在左上「已选强化」列表与卡片文案中。
 - **验证与提交**：`npm run build` 通过，`npm test` 30/30；实机测试后已关闭本地 Dota 2（`dota2` 无进程）并恢复 `dota_camera_distance 1200`；未上传创意工坊（仍为 1.0.6）。
+
+## Session 64 — 随机技能池 + 合并「战后补给」大弹窗（2026-12-25）
+
+- **需求口径（用户确认）**：① 开局删除英雄全部原生技能，靠清怪抽取技能（全英雄精选池 + 本命高权重）；② 清怪后的三选一与购买装备合并到同一个弹窗，删除左上「装备库」按钮，当时没买只能等下一波；③ 弹窗保留刷新功能，可花金币刷新。
+- **随机技能（`src/vscripts/roguelike/skills.ts` + `tests/skills.test.cjs`）**：36 技能池 = 12 本命（狙击手/剑圣/幻影刺客各 4，权重 ×3）+ 24 跨英雄精选（12 主动/12 被动，含稀有度与流派标签加权）；开局 `ownedSkills=[]`，删掉自动加点/技能点，只保留自动普攻、闪避、流派被动、契约与词条。主动技能手动 Q/W/E/R（只受冷却；每 tick 回满蓝量所以不靠蓝耗卡手），被动自动。4 技能槽、重复升级最高 Lv.4、满槽抽新技能必须选替换（新技能 Lv.1）；技能卡概率：W1 必出 ≥1 张，W2+ 20% 0 张 / 40% 1 张 / 40% 2 张（最多 2 张且至少 1 张普通强化），连续 2 波无技能卡下波保底 1 张。
+- **战后补给统一弹窗（`gamemode.ts` + `hud.ts/xml/css`）**：清完一波只暂停一次——左侧三选一（技能卡/强化卡共用卡位，点击仅选中可改选，满槽显示替换行）、右侧当波 6 件货架/金币/刷新货架（120 金，黄金契约 60 金，每波 1 次）、底部 6 格已装备（点击原价出售）；点「出发」才结算并关窗进下一波，未买货架关窗作废；无倒计时；强化重抽（免费/100 金）与货架刷新分开标注。Boss 波：击败 Boss 掉落的遗物 → 强化补给 → 货架在同一次停顿里连续处理（`pendingBossRewards` 优先于 `pendingOffers`，同一 overlay 不闪关）。删除 HUD「装备库」按钮与独立商店面板；左上「图鉴」保留只读全量 347 件。
+- **兼容改造**：旧依赖原生技能的强化/流派改为不依赖原生技能，或变成抽到对应技能后才出现的专属强化；开局流派保留为不占槽的被动骨架。
+- **实机验证（VConsole + 真实鼠标/键盘）**：难度→PA→撒币匕首→嗜血契约完整开局，`ownedSkills=0`、仅隐藏 `ability_rogue_bolt`；补给弹窗验证选卡高亮/改选、买 505 金道具入包、底部原价出售、刷新 120 金、点「出发」结算；选中技能卡（盛宴）→`ownedSkills` 4 槽与英雄能力栏一致（`tiny_craggy_exterior/slardar_bash/phantom_assassin_coup_de_grace/life_stealer_feast` 均 lv1 非隐藏）；满 4 槽抽新技能显示替换行，选 `崎岖外表` → 确认后 `ownedSkills` 第 1 位变为 `skill_slark_pounce`，英雄 Q 技能同步变为 `slark_pounce`；真实按键 Q+左键施放成功（进入 14.6s 冷却）；清波后自然弹补给；6 格满时第 6 件货架置灰「背包已满·先出售」+ 红字「6 格装备栏已满：先回收一件再买」，`onExtraBuy` 拒绝且不扣钱；模拟 `pendingBossRewards=1` + `onWaveCleared()`：Boss 遗物 `draftKind=boss` → 选遗物后同一停顿直接进入 `draftKind=upgrade` 补给，`pendingOffers` 正确清零。
+- **实机发现并修复的 bug**：① `onSupplyConfirm` 中 `String(rawId ?? "")` 被 TSTL 编译成全局 `String(nil, rawId or "")`，点「出发」静默失败卡「正在结算…」→ 改为 `const id = rawId ?? ""`；② 货架随机到 `item_ofrenda`/`item_ofrenda_shovel`（Dota 当前 items.txt 的占位条目，`CreateItem` 返回 nil，点购买报「该装备当前无法购买」）→ 从 `extra_shop_data.ts`/`shop_meta.ts` 删除 3 条 ofrenda 并重生成 `rogue_shop_overrides.txt`（149 条）；③ 英雄选择文案去掉「自带 XX 技能」，改为「开局无技能，清怪抽取技能与强化」；④ `.SupplyConfirmButton.Disabled` 改为深棕金边可读样式；选中提示补全「已选「X」· 点「出发」结算并进入下一波」/替换提示。
+- **构建/测试**：`npm test` **38/38**；`npm run build` 通过；`scripts/_tmp_vc.mjs` 测试后删除；测试用 Dota 2 已关闭。**注意**：实机 addon 的 `content/` 不是仓库 junction（只有 `game/` 是），改 `hud.xml/css/js` 后必须手动复制到 `D:\SteamLibrary\steamapps\common\dota 2 beta\content\dota_addons\dota_roguelike\` 对应目录才生效。未提交/未 push（见本次收口 commit）；未上传创意工坊（仍为 1.0.6）。

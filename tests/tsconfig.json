@@ -25,6 +25,7 @@
     "../src/vscripts/roguelike/styles.ts",
     "../src/vscripts/roguelike/difficulty.ts",
     "../src/vscripts/roguelike/heroes.ts",
-    "../src/vscripts/roguelike/contracts.ts"
+    "../src/vscripts/roguelike/contracts.ts",
+    "../src/vscripts/roguelike/skills.ts"
   ]
 }

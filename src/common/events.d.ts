@@ -11,6 +11,8 @@ interface CustomGameEventDeclarations {
     rogue_offer: RogueOfferEvent;
     rogue_offer_clear: RogueOfferClearEvent;
     rogue_pick: RoguePickEvent;
+    /** 战后补给弹窗点「出发」：提交选中的强化/技能（可附带要替换的技能 id） */
+    rogue_supply_confirm: RogueSupplyConfirmEvent;
     rogue_restart: RogueRestartEvent;
     /** server -> HUD：短提示（横幅） */
     rogue_toast: RogueToastEvent;
@@ -30,17 +32,12 @@ interface CustomGameEventDeclarations {
     rogue_shop_refresh: RogueShopRefreshEvent;
     /** server -> HUD 装备库面板：购买 / 刷新结果提示 */
     rogue_extra_result: RogueExtraResultEvent;
-    /** HUD 装备库面板打开/关闭 -> server：打开时软暂停游戏 */
-    rogue_shop_ui: RogueShopUiEvent;
-    /** HUD 闪避按钮 -> server：位移 + 短暂减伤 */
+        /** HUD 闪避按钮 -> server：位移 + 短暂减伤 */
     rogue_dash: RogueDashEvent;
 }
 
 interface RogueDashEvent {}
 
-interface RogueShopUiEvent {
-    open: number;
-}
 
 interface RogueExtraBuyEvent {
     id: string;
@@ -172,6 +169,20 @@ interface RogueOfferOption {
     evolves: boolean;
     icon: string;
     tags: string[];
+    /** 1 when this card is a random hero skill (active or passive). */
+    isSkill?: number;
+    /** 1 when a new skill card would replace one of 4 full slots. */
+    needsReplace?: number;
+}
+
+interface RogueSkillSlot {
+    id: string;
+    name: string;
+    level: number;
+    maxLevel: number;
+    icon: string;
+    kind: string;
+    desc: string;
 }
 
 interface RogueOfferEvent {
@@ -180,6 +191,15 @@ interface RogueOfferEvent {
     /** 0 when this draft's reroll is free. */
     rerollCost: number;
     canReroll: number;
+    /** 1 for the post-wave supply draft (upgrade cards + shop shelf in one modal). */
+    supply?: number;
+    /** Current 4 skill slots (only sent for the supply draft; drives replace chooser). */
+    ownedSkills?: RogueSkillSlot[];
+}
+
+interface RogueSupplyConfirmEvent {
+    id: string;
+    replaceId?: string;
 }
 
 interface RogueOfferClearEvent {}

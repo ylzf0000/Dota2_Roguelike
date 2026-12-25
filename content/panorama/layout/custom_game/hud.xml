@@ -39,9 +39,6 @@
         <Button id="CodexButton" class="QuickRestartButton MenuButton CodexButton" hittest="true" onactivate="OnCodexClicked()">
             <Label text="图鉴" />
         </Button>
-        <Button id="ExtraShopButton" class="QuickRestartButton MenuButton ExtraShopButton" hittest="true" onactivate="OnExtraShopClicked()">
-            <Label text="装备库" />
-        </Button>
         <Button id="DashButton" class="DashButton" hittest="true" onactivate="OnDashClicked()">
             <Label id="DashLabel" text="闪避" />
         </Button>
@@ -54,7 +51,7 @@
 
         <Label id="BannerLabel" class="BannerLabel" text="" />
 
-        <!-- Upgrade offer: centered card draft over a dimmed backdrop -->
+        <!-- Draft / post-wave supply modal: upgrade cards + in-modal shop shelf -->
         <Panel id="OfferOverlay" class="OfferOverlay Hidden" hittest="true">
             <Panel class="OfferBackdrop" hittest="false" />
             <Panel id="OfferDock" class="OfferDock" hittest="true">
@@ -64,10 +61,44 @@
                     <Label id="OfferSub" class="OfferSub" text="已暂停 · 点击卡片选择" />
                     <Panel class="OfferOrnament" />
                 </Panel>
-                <Panel id="OfferCards" class="OfferCards" />
-                <Button id="RerollButton" class="RerollButton" onactivate="OnRerollClicked()">
-                    <Label id="RerollLabel" text="重抽" />
-                </Button>
+                <Panel id="OfferBody" class="OfferBody">
+                    <Panel id="OfferLeft" class="OfferLeft">
+                        <Panel id="OfferCards" class="OfferCards" />
+                        <Panel id="OfferActions" class="OfferActions">
+                            <Button id="RerollButton" class="RerollButton" onactivate="OnRerollClicked()">
+                                <Label id="RerollLabel" text="重抽" />
+                            </Button>
+                        </Panel>
+                        <Panel id="ReplaceRow" class="ReplaceRow Hidden" hittest="true">
+                            <Label id="ReplaceTitle" class="ReplaceTitle" text="技能槽已满 · 选择要替换的技能（新技能从 Lv.1 开始）" />
+                            <Panel id="ReplaceList" class="ReplaceList" />
+                        </Panel>
+                    </Panel>
+                    <Panel id="SupplyRight" class="SupplyRight Hidden" hittest="true">
+                        <Panel class="SupplyHeaderRow">
+                            <Label class="SupplyHeading" text="本波货架" />
+                            <Label id="SupplyGold" class="SupplyGold" text="金币 0" />
+                            <Button id="SupplyRefreshButton" class="SupplyRefreshButton" hittest="true" onactivate="OnSupplyRefresh()">
+                                <Label id="SupplyRefreshLabel" text="刷新货架" />
+                            </Button>
+                        </Panel>
+                        <Panel id="SupplyShelf" class="SupplyShelf" />
+                        <Label id="SupplyShopMsg" class="SupplyShopMsg" text="" />
+                    </Panel>
+                </Panel>
+                <Panel id="SupplyBottom" class="SupplyBottom Hidden" hittest="true">
+                    <Panel class="SupplyOwnedWrap">
+                        <Label class="SupplyOwnedTitle" text="已装备 · 6 格 · 点击原价出售" />
+                        <Panel id="SupplyOwned" class="SupplyOwned" />
+                    </Panel>
+                    <Panel class="SupplyConfirmWrap">
+                        <Label id="SupplyConfirmHint" class="SupplyConfirmHint" text="先选择一张强化卡" />
+                        <Button id="SupplyConfirmButton" class="SupplyConfirmButton Disabled" hittest="true" onactivate="OnSupplyConfirmClicked()">
+                            <Label text="出发" />
+                        </Button>
+                    </Panel>
+                </Panel>
+                <Label id="SupplyFootnote" class="SupplyFootnote Hidden" text="点「出发」结算强化并进入下一波 · 未购买的货架本波作废" />
             </Panel>
         </Panel>
 
@@ -94,50 +125,12 @@
             </Panel>
         </Panel>
 
-        <!-- Codex: every upgrade, sent by the server via rogue_codex -->
+        <!-- Codex: every upgrade + random skill, sent by the server via rogue_codex -->
         <Panel id="CodexOverlay" class="InfoOverlay Hidden" hittest="true">
             <Panel class="InfoFrame CodexFrame">
-                <Label class="InfoTitle" text="强化图鉴" />
+                <Label class="InfoTitle" text="强化 · 技能图鉴" />
                 <Panel id="CodexList" class="CodexList" />
                 <Button class="CloseButton" onactivate="OnCodexClose()">
-                    <Label text="关闭" />
-                </Button>
-            </Panel>
-        </Panel>
-
-        <!-- Extra shop: per-wave 6-item randomized shelf + read-only catalog -->
-        <Panel id="ExtraShopOverlay" class="InfoOverlay Hidden" hittest="true">
-            <Panel class="InfoFrame ExtraShopFrame">
-                <Label id="ExtraShopTitle" class="InfoTitle" text="装备库 · 本波货架" />
-                <Panel class="ExtraShopTopRow">
-                    <Label id="ExtraShopGold" class="ExtraShopGold" text="金币：0" />
-                    <Label id="ExtraShopStockInfo" class="ExtraShopStockInfo" text="每清完一波免费刷新 6 件 · 6 格装备栏 · 全部纯正面装备" />
-                    <Button id="ExtraShopRefreshButton" class="ExtraShopTopButton" hittest="true" onactivate="OnExtraShopRefresh()">
-                        <Label id="ExtraShopRefreshLabel" text="刷新 50 金" />
-                    </Button>
-                    <Button id="ExtraShopCodexButton" class="ExtraShopTopButton" hittest="true" onactivate="OnExtraShopCodexToggle()">
-                        <Label id="ExtraShopCodexLabel" text="全部装备图鉴" />
-                    </Button>
-                </Panel>
-                <Panel id="ExtraShopTabs" class="ExtraShopTabs Hidden">
-                    <Button id="ExtraTabBasic" class="ExtraShopTab" hittest="true" onactivate="OnExtraShopTab('basic')">
-                        <Label id="ExtraTabBasicLabel" text="基础装备" />
-                    </Button>
-                    <Button id="ExtraTabNeutral" class="ExtraShopTab" hittest="true" onactivate="OnExtraShopTab('neutral')">
-                        <Label id="ExtraTabNeutralLabel" text="中立装备" />
-                    </Button>
-                    <Button id="ExtraTabEvent" class="ExtraShopTab" hittest="true" onactivate="OnExtraShopTab('event')">
-                        <Label id="ExtraTabEventLabel" text="活动装备" />
-                    </Button>
-                    <Button id="ExtraTabCustom" class="ExtraShopTab" hittest="true" onactivate="OnExtraShopTab('custom')">
-                        <Label id="ExtraTabCustomLabel" text="自创装备" />
-                    </Button>
-                </Panel>
-                <Panel id="ExtraShopOwned" class="ExtraShopOwned Hidden" />
-                <Panel id="ExtraShopGrid" class="ExtraShopGrid" />
-                <Label id="ExtraShopMsg" class="ExtraShopMsg" text="" />
-                <Label id="ExtraShopHint" class="ExtraShopHint" text="左键购买 · 悬停查看装备说明 · 金币不足的卡片会变暗" />
-                <Button class="CloseButton" hittest="true" onactivate="OnExtraShopClose()">
                     <Label text="关闭" />
                 </Button>
             </Panel>

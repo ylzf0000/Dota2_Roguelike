@@ -113,11 +113,16 @@ export class modifier_rogue_base extends BaseModifier {
             ModifierFunction.PREATTACK_BONUS_DAMAGE,
             ModifierFunction.PHYSICAL_ARMOR_BONUS,
             ModifierFunction.HEALTH_REGEN_CONSTANT,
+            ModifierFunction.MANA_BONUS,
+            ModifierFunction.MANA_REGEN_CONSTANT,
         ];
     }
     GetModifierPreAttack_BonusDamage(): number { return 15; }
     GetModifierPhysicalArmorBonus(): number { return 2; }
     GetModifierHealthRegenConstant(): number { return 3; }
+    // Random skills only cost cooldowns: huge mana pool lets every native ability cast freely.
+    GetModifierManaBonus(): number { return 5000; }
+    GetModifierConstantManaRegen(): number { return 500; }
 }
 
 /**
@@ -134,12 +139,16 @@ export class modifier_rogue_base_melee extends BaseModifier {
             ModifierFunction.HEALTH_REGEN_CONSTANT,
             ModifierFunction.HEALTH_BONUS,
             ModifierFunction.ON_ATTACK_LANDED,
+            ModifierFunction.MANA_BONUS,
+            ModifierFunction.MANA_REGEN_CONSTANT,
         ];
     }
     GetModifierPreAttack_BonusDamage(): number { return 20; }
     GetModifierPhysicalArmorBonus(): number { return 4; }
     GetModifierHealthRegenConstant(): number { return 4; }
     GetModifierHealthBonus(): number { return 250; }
+    GetModifierManaBonus(): number { return 5000; }
+    GetModifierConstantManaRegen(): number { return 500; }
     OnAttackLanded(event: ModifierAttackEvent): void {
         if (!IsServer()) return;
         const parent = this.GetParent();
@@ -163,6 +172,8 @@ export class modifier_rogue_base_assassin extends BaseModifier {
             ModifierFunction.HEALTH_REGEN_CONSTANT,
             ModifierFunction.HEALTH_BONUS,
             ModifierFunction.EVASION_CONSTANT,
+            ModifierFunction.MANA_BONUS,
+            ModifierFunction.MANA_REGEN_CONSTANT,
         ];
     }
     GetModifierPreAttack_BonusDamage(): number { return 16; }
@@ -170,6 +181,8 @@ export class modifier_rogue_base_assassin extends BaseModifier {
     GetModifierHealthRegenConstant(): number { return 4; }
     GetModifierHealthBonus(): number { return 180; }
     GetModifierEvasion_Constant(_event: ModifierAttackEvent): number { return 8; }
+    GetModifierManaBonus(): number { return 5000; }
+    GetModifierConstantManaRegen(): number { return 500; }
 }
 
 /** True while a draft / shop panel is open (gameplay is frozen, so procs must not tick). */
@@ -177,10 +190,9 @@ function isDraftPaused(): boolean {
     const addon = GameRules.Addon as unknown as {
         offering?: boolean;
         openingPending?: boolean;
-        extraShopOpen?: boolean;
     };
     if (!addon) return false;
-    return addon.offering === true || addon.openingPending === true || addon.extraShopOpen === true;
+    return addon.offering === true || addon.openingPending === true;
 }
 
 /** 铁壁契约：最大生命 +15%（由升级数值固化，不可移除的纯增益）。 */
@@ -500,19 +512,6 @@ export class modifier_rogue_creep extends BaseModifier {
 // Unique opening-draft modifiers (max level 1, only from the opening draft)
 // ---------------------------------------------------------------------------
 
-/**
- * Value of a native hero ability, for the passive procs:
- *  - ability learned (level > 0): its special value at that level
- *  - not learned: half of the level-1 value
- */
-function abilityScaledValue(hero: CDOTA_BaseNPC_Hero, abilityName: string, key: string): number {
-    const ability = hero.FindAbilityByName(abilityName);
-    if (!ability) return 0;
-    const lvl = ability.GetLevel();
-    if (lvl > 0) return ability.GetLevelSpecialValueFor(key, lvl);
-    return ability.GetLevelSpecialValueFor(key, 1) * 0.5;
-}
-
 /** 从 from 向 to 打一道「暗杀」弹道（暗杀技能自己的那一整套粒子）。范围处决的每个目标都会各来一发。 */
 /** 被动暗杀的追踪弹：通过隐藏技能 ability_rogue_bolt 的 OnProjectileHit_ExtraData 在命中那一刻结算伤害。 */
 export function fireAssassinateBolt(hero: CDOTA_BaseNPC_Hero, target: CDOTA_BaseNPC, dmg: number): void {
@@ -581,11 +580,9 @@ export class modifier_rogue_u_shrapnel extends BaseModifier {
             ParticleManager.DestroyParticle(fx, false);
             ParticleManager.ReleaseParticleIndex(fx);
         });
-        // Numbers follow the hero's own native Shrapnel ability (learned level;
-        // if not learned → half of the level-1 value).
-        const hero = parent as CDOTA_BaseNPC_Hero;
-        const dmg = abilityScaledValue(hero, "sniper_shrapnel", "shrapnel_damage") * v.dmgMult;
-        const radius = (abilityScaledValue(hero, "sniper_shrapnel", "radius") || 400) * v.radiusMult;
+        // 独立数值（不依赖英雄是否抽到原生榴霰弹技能），随独特强化等级成长。
+        const dmg = v.baseDamage * v.dmgMult;
+        const radius = v.baseRadius * v.radiusMult;
         // 持续伤害：0 / 0.5 / 1.0 / 1.5 / 2.0 秒 共 5 跳（之前只有第一下）。
         const tickCount = 5;
         for (let i = 0; i < tickCount; i++) {
@@ -637,7 +634,7 @@ export class modifier_rogue_u_assassinate extends BaseModifier {
         EmitSoundOn("Hero_Sniper.AssassinateDamage", target);
         ScreenShake(pos, 22, 100, 0.4, 3000, 0, true);
         const hero = parent as CDOTA_BaseNPC_Hero;
-        const dmg = abilityScaledValue(hero, "sniper_assassinate", "damage") * v.dmgMult;
+        const dmg = v.baseDamage * v.dmgMult;
         // 用追踪弹（ProjectileManager.CreateTrackingProjectile + 隐藏技能 ability_rogue_bolt 的
         // OnProjectileHit_ExtraData）→ 伤害只在弹道真正命中目标的那一刻结算（目标逃跑也会追上）。
         const procDmg = scaleProcDamage(hero, dmg);

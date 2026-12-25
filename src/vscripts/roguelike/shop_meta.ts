@@ -82,8 +82,7 @@ const TAG_GROUPS: { tag: string; ids: string[] }[] = [
             "radiance", "cloak_of_flames", "meteor_hammer", "shivas_guard",
             "dagon", "ethereal_blade", "bloodstone", "octarine_core", "kaya",
             "kaya_and_sange", "yasha_and_kaya", "veil_of_discord", "flayers_bota",
-            "pyrrhic_cloak", "searing_signet", "ofrenda", "ofrenda_shovel",
-            "ofrenda_pledge", "muertas_gun", "rogue_flame_cloak", "phoenix_ash",
+            "pyrrhic_cloak", "searing_signet", "muertas_gun", "rogue_flame_cloak", "phoenix_ash",
             "dandelion_amulet", "vile_phial",
         ],
     },
@@ -171,7 +170,7 @@ const CURATED_POOL_SHORTS: string[] = [
     "blades_of_attack", "gloves", "boots", "wind_lace", "ring_of_regen", "magic_wand",
     "bracer", "wraith_band", "circlet", "belt_of_strength", "chainmail", "orb_of_frost",
     "blight_stone", "orb_of_venom", "quelling_blade", "ring_of_health", "vampire_fangs",
-    "chipped_vest", "shawl", "ofrenda", "ofrenda_shovel", "rogue_bless_box",
+    "chipped_vest", "shawl", "rogue_bless_box",
     "philosophers_stone", "grove_bow", "bullwhip",
     // T2 (~30): first real mechanics
     "claymore", "broadsword", "ogre_axe", "quarterstaff", "blitz_knuckles", "power_treads",

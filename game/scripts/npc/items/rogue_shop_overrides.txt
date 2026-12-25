@@ -1197,28 +1197,4 @@
 		"ItemIsNeutralActiveDrop"	"0"
 		"ItemIsNeutralPassiveDrop"	"0"
 	}
-	"item_ofrenda"
-	{
-		"ItemCost"				"400"
-		"ItemPurchasable"		"1"
-		"ItemSellable"			"1"
-		"ItemIsNeutralActiveDrop"	"0"
-		"ItemIsNeutralPassiveDrop"	"0"
-	}
-	"item_ofrenda_shovel"
-	{
-		"ItemCost"				"600"
-		"ItemPurchasable"		"1"
-		"ItemSellable"			"1"
-		"ItemIsNeutralActiveDrop"	"0"
-		"ItemIsNeutralPassiveDrop"	"0"
-	}
-	"item_ofrenda_pledge"
-	{
-		"ItemCost"				"400"
-		"ItemPurchasable"		"1"
-		"ItemSellable"			"1"
-		"ItemIsNeutralActiveDrop"	"0"
-		"ItemIsNeutralPassiveDrop"	"0"
-	}
 }
