@@ -1,6 +1,6 @@
 # STATUS — 开发状态记录
 
-> 最后更新：2026-12-25（当前版本 1.0.6 + Session 64 随机技能/战后补给重做；最新记录见文末「Session 64」，上文 Session 1–63 为历史口径）
+> 最后更新：2026-12-25（当前版本 1.0.6 + Session 64 随机技能/战后补给重做 + Session 65 自然游玩验证；最新记录见文末「Session 65」，上文 Session 1–63 为历史口径）
 > 接手请看 [AGENTS.md](AGENTS.md)（AI 工作区指令，含环境/流程/踩坑）；用户向说明看 [README.md](README.md)。
 
 ## 当前状态（2026-12-25，Session 64 收口）
@@ -664,3 +664,15 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **实机验证（VConsole + 真实鼠标/键盘）**：难度→PA→撒币匕首→嗜血契约完整开局，`ownedSkills=0`、仅隐藏 `ability_rogue_bolt`；补给弹窗验证选卡高亮/改选、买 505 金道具入包、底部原价出售、刷新 120 金、点「出发」结算；选中技能卡（盛宴）→`ownedSkills` 4 槽与英雄能力栏一致（`tiny_craggy_exterior/slardar_bash/phantom_assassin_coup_de_grace/life_stealer_feast` 均 lv1 非隐藏）；满 4 槽抽新技能显示替换行，选 `崎岖外表` → 确认后 `ownedSkills` 第 1 位变为 `skill_slark_pounce`，英雄 Q 技能同步变为 `slark_pounce`；真实按键 Q+左键施放成功（进入 14.6s 冷却）；清波后自然弹补给；6 格满时第 6 件货架置灰「背包已满·先出售」+ 红字「6 格装备栏已满：先回收一件再买」，`onExtraBuy` 拒绝且不扣钱；模拟 `pendingBossRewards=1` + `onWaveCleared()`：Boss 遗物 `draftKind=boss` → 选遗物后同一停顿直接进入 `draftKind=upgrade` 补给，`pendingOffers` 正确清零。
 - **实机发现并修复的 bug**：① `onSupplyConfirm` 中 `String(rawId ?? "")` 被 TSTL 编译成全局 `String(nil, rawId or "")`，点「出发」静默失败卡「正在结算…」→ 改为 `const id = rawId ?? ""`；② 货架随机到 `item_ofrenda`/`item_ofrenda_shovel`（Dota 当前 items.txt 的占位条目，`CreateItem` 返回 nil，点购买报「该装备当前无法购买」）→ 从 `extra_shop_data.ts`/`shop_meta.ts` 删除 3 条 ofrenda 并重生成 `rogue_shop_overrides.txt`（149 条）；③ 英雄选择文案去掉「自带 XX 技能」，改为「开局无技能，清怪抽取技能与强化」；④ `.SupplyConfirmButton.Disabled` 改为深棕金边可读样式；选中提示补全「已选「X」· 点「出发」结算并进入下一波」/替换提示。
 - **构建/测试**：`npm test` **38/38**；`npm run build` 通过；`scripts/_tmp_vc.mjs` 测试后删除；测试用 Dota 2 已关闭。**注意**：实机 addon 的 `content/` 不是仓库 junction（只有 `game/` 是），改 `hud.xml/css/js` 后必须手动复制到 `D:\SteamLibrary\steamapps\common\dota 2 beta\content\dota_addons\dota_roguelike\` 对应目录才生效。已提交并推送 `396db67 feat: random skill pool and unified post-wave supply draft` 到 `origin/main`；未上传创意工坊（仍为 1.0.6）。
+
+## Session 65 — 自然游玩验证（2026-12-25）
+
+- **目标**：用户要求「自己多玩一玩，多体验下有没有问题」。用真实波次/战后补给流程自动游玩（VConsole + 自建 bot 操作真实弹窗接口；重开一局用真实鼠标点击结算页按钮），不直接改数值/不注入技能。**本轮未改游戏代码**。
+- **幻影刺客 · 撒币飞刀（普通 / 嗜血契约）**：从 W4 真实补给继续到 W10 阵亡（7:40、338 杀、17 级、3 命耗尽）。自然抽到 4 技能：`legion_commander_moment_of_courage`、`juggernaut_blade_dance`、`phantom_assassin_immaterial`、`axe_berserkers_call`；强化 `attackspeed` 升到 Lv2、`crit` Lv1、`unique_pa_dagger` Lv1；W5 斧王 Boss → W6 遗物 `reward_relic_as`；W8 起掉命并复活成功，构筑/技能保留；W10 为小Boss 莉娜 + 精英裂魂人（60 怪）阵亡；结算页数据与构筑列表完整，「再来一局」真实点击后回到难度三选一。
+- **幻影刺客 · 暗影突袭（普通 / 嗜血契约）**：到 W8 阵亡（5:49、231 杀、14 级）。开局正确获得 `style_pa_ambush` + 相位鞋；W2–W5 自然获得 `phantom_assassin_phantom_strike`、`chaos_knight_chaos_strike`、`antimage_blink`、`slardar_bash`；闪烁冷却实测 7.6s 递减；W5 斧王击杀后遗物卷轴使 `unique_pa_ambush` 升 Lv2；W7 掉命复活正常；W8 小Boss/精英夹击阵亡。
+- **幻影刺客 · 魅影硬刚（普通 / 嗜血契约）**：170 秒打到 W12 仍存活（8:14、453+ 杀、21 级、3 命余 2、HP 2566/2595）。自然触发 **3 次满 4 槽替换**：`skill_antimage_blink → skill_phantom_assassin_immaterial`、`skill_legion_commander_moment_of_courage → skill_life_stealer_feast`、`skill_life_stealer_feast → skill_axe_berserkers_call`；`ownedSkills` 与英雄能力栏逐个一致，主动技实际施放 22 次；6 格满后自然卖旧买新 4 次（1200 先锋盾→4000 大件等）；W10 小Boss 莉娜击杀掉 `reward_relic_regen`；W12 3 精英并战。
+- **剑圣 · 旋风战体（普通 / 嗜血契约）**：到 W7 仍存活、3 命全在（2:45、169 杀、12 级）。W2–W6 自然获 4 技能并自然替换 1 次（`legion_commander_moment_of_courage → crystal_maiden_crystal_nova`），主动技施放 22 次；W5 斧王 → `reward_relic_armor`；6 格满卖旧买新 2 次；W6 水晶室女精英正常击杀。**注**：测试中一次「W2 水晶室女卡住」定位为测试 bot 错误（近战停在 179 码、大于剑圣 150 攻击距离，不触发自动普攻）；把 bot 停距改为真实攻击距离-20 后正常，不是游戏 bug。
+- **结论**：本轮自然游玩未发现新的服务端脚本错误、卡死、UI 空白、构筑丢失或纯负面词条；`evalErr=0`，无 `[evalerr]`/Lua error。核心链路（随机技能/技能升级/满槽替换/HUD 技能同步/主动施放/Boss 遗物→补给连续草稿/死亡复活/6 格满卖旧买新/小Boss/英雄精英原生技能/重开一局）均通过。
+- **平衡观察（未改动，待用户决定）**：普通难度 W8–W10（50→60 怪、2 精英 → 小Boss+精英）对脆皮近战压力陡增，撒币飞刀/暗影突袭 bot 在 W8–W10 耗尽 3 命，而魅影硬刚可到 W12+；bot 不会走位/躲技能，真人表现会更好，暂不直接改数值。
+- **未覆盖**：玻璃大炮流派、狙击手、困难/噩梦难度、手动刷新货架（bot 优先买装未触发）本 session 未自然跑到；Session 64 已点测刷新等。
+- **清理**：测试用 Dota 2 已关闭，未上传创意工坊。
