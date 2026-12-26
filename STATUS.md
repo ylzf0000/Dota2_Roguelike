@@ -1,6 +1,6 @@
 # STATUS — 开发状态记录
 
-> 最后更新：2026-12-26 下午（当前版本 1.1.0 已上传工坊；Session 67 修复正常模式下的尸体残留 ERROR/巨型武器、PA 原版镰刀与刀焰飘空问题，**本地已修、尚未上传**；最新记录见文末「Session 67」，上文 Session 1–66 为历史口径）
+> 最后更新：2026-12-26 下午（当前版本 **1.1.1 已上传工坊**（15:10 原地更新 3858675797）；Session 67 修复正常模式下的尸体残留 ERROR/巨型武器、PA 原版镰刀与刀焰飘空问题，已实机验证并上传；最新记录见文末「Session 67」，上文 Session 1–66 为历史口径）
 > 接手请看 [AGENTS.md](AGENTS.md)（AI 工作区指令，含环境/流程/踩坑）；用户向说明看 [README.md](README.md)。
 
 ## 当前状态（2026-12-26，Session 66 收口）
@@ -701,4 +701,5 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **根因 ③ 刀焰在空气里**：官方 `pa_arcana_blade_ambient_a/b.vpcf` 通过 `m_nSnapshotControlPoint = 6` 从 **CP6 实体模型的骨骼**读快照（`pa_arcana_weapon_a/b.vsnap`），我们从未设 CP6 → 快照无来源，火焰塌成刀旁一团。**修复 ③**：`PA_ARCANA_SNAPSHOT_CP6 = true`：刀焰 CP6 = `this.paWeaponProp`（`pa_arcana_weapons.vmdl`），全身 ambient CP6 = 英雄（官方配置里的 `parent`）；CP0/CP4 仍由 0.03s 循环手动跟随 `attach_attack1/2`。正常模式实测火焰贴着双弧刃随挥刀移动（橙色 style 2）。若某版本火焰消失，把常量改回 `false` 即回退旧方案。
 - **验证**：`npm test` 42/42、`npx tsc --noEmit`（vscripts/panorama）通过、`npm run build` 通过；tools 模式 A/B（关闭修复杀斯温 → 巨剑残留；开启修复 → 无残留）；**正常模式**（`-console -insecure -vconport 29000`，无 sv_cheats）：`mcp_eval` 仍可用，选 PA → `wearables=1(helmet) errors=0 weaponProps=1`；杀斯温精英 → 尸体消失后地面无残留；截图确认至宝身体 + 双弧刃 + 刀焰。
 - **调试经验（已同步到 AGENTS.md）**：正常模式 DebugSDK 可用；自绘 HUD 卡片不吃合成点击（原生齿轮可以）→ 用 Lua `OnPick`；手写 Lua `Entities:FindAllBy*` 用冒号；`mcp_eval` ≤ 500 字符；双击 F1 拉回镜头，弹窗开着时先关弹窗。
-- **状态**：本地已提交推送；**尚未上传创意工坊**（需用户授权后用 Workshop Manager 原地更新 3858675797）。
+- **上传 1.1.1（2026-12-26 15:10，用户授权「更新吧」）**：`game/addoninfo.txt` 版本 `1.1.0 → 1.1.1`；Workshop Manager 原地更新条目 `3858675797`（标题/封面/描述不变，changelog = 1.1.1 四条修复，公开）；成功提示「物品已成功更新至 Steam 创意工坊！」，publish_data 15:10:07（staging vpk 7,791,266 bytes）、Steam API 15:10:16 确认 `result=1`、`visibility=0`、`file_size=7,791,459`、`desc_len=1555`；VPK 开包确认 `addonversion=1.1.1`、`gamemode.lua` 含 `removeChildProps`/`sweepVisualGarbage`/`PA_ARCANA_SNAPSHOT_CP6`/`dota_clientside_wearables`、`hud.vjs_c` 含 `dota_clientside_wearables` 与 `stretch-to-fit-preserve-aspect`、4 件 `item_rogue_*` 仍在。
+- **状态**：已提交推送并上传创意工坊（1.1.1）；测试用 Dota 2 已关闭。

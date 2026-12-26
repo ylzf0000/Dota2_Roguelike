@@ -2,7 +2,7 @@
 
 一个基于 **Dota 2 Workshop Tools**（TypeScript → Lua / Panorama UI）的自定义游戏：自动攻击、波次刷怪、开局选难度/英雄/流派/契约、**开局无原生技能·清波抽技能**（36 技能池 / 4 槽 / Lv4）、清完一波弹出 **战后补给大弹窗**（技能×强化三选一 + 当波 6 件货架 + 6 格原价出售）、27 强化与满级进化、20 波 + 无尽、每 5 波 Boss、三条命保护与死亡重开。
 
-**Steam 创意工坊**：<https://steamcommunity.com/sharedfiles/filedetails/?id=3858675797>（公开，当前 addonversion `1.1.0`，2026-12-26 已发布「神话进阶」；完整发布记录见 [docs/workshop/README.md](docs/workshop/README.md)）。
+**Steam 创意工坊**：<https://steamcommunity.com/sharedfiles/filedetails/?id=3858675797>（公开，当前 addonversion `1.1.1`，2026-12-26 已发布「神话进阶」及 1.1.1 实机修复；完整发布记录见 [docs/workshop/README.md](docs/workshop/README.md)）。
 
 <p>
   <img src="docs/screenshots/upgrade-pick.jpg" width="49%" alt="升级三选一" />
