@@ -82,12 +82,20 @@ const PA_ARCANA_MODEL = "models/heroes/phantom_assassin/pa_arcana.vmdl";
 const PA_ARCANA_WEAPON_MODEL = "models/heroes/phantom_assassin/pa_arcana_weapons.vmdl";
 const PA_ARCANA_IDLE_SEQ = "arcana_idle";
 /** Base PA wearable entities to remove; keep the stock head/face model so PA is not headless. */
+const PA_STOCK_HEAD_MODEL = "models/heroes/phantom_assassin/phantom_assassin_helmet.vmdl";
 const PA_STOCK_WEARABLE_MODELS = [
     "models/heroes/phantom_assassin/phantom_assassin_weapon.vmdl",
     "models/heroes/phantom_assassin/phantom_assassin_daggers.vmdl",
     "models/heroes/phantom_assassin/phantom_assassin_shoulders.vmdl",
     "models/heroes/phantom_assassin/phantom_assassin_cape.vmdl",
 ];
+/**
+ * The official blade/ambient systems read their bone snapshot from CP6
+ * (m_nSnapshotControlPoint = 6): the weapon model for the blades, the hero for the
+ * body. Without it the snapshot has no source and the fire collapses into a blob
+ * beside the blade (what the player saw in a normal, non-tools game).
+ */
+const PA_ARCANA_SNAPSHOT_CP6 = true;
 
 /** Replicated convars that turn off the client-side player-loadout wearables layer. */
 interface ConVarApi {
@@ -1157,6 +1165,7 @@ export class GameMode {
         this.chaseElapsed = (this.chaseElapsed ?? 0) + TICK;
         if (this.chaseElapsed >= 0.5) {
             this.chaseElapsed = 0;
+            this.sweepVisualGarbage();
             const heroPos = hero.GetAbsOrigin();
             for (const info of this.enemies) {
                 const unit = info.unit;
@@ -1960,6 +1969,13 @@ export class GameMode {
 
         const info = this.enemies[idx];
         this.enemies.splice(idx, 1);
+        if (info.boss || info.heroElite) {
+            // The client builds its death ragdoll from the unit's current wearables,
+            // and those clientside weapon pieces survive the later RemoveSelf()
+            // (giant swords / ERROR models left on the ground). Strip them now,
+            // before the client snapshots the corpse.
+            this.removeChildProps(killed);
+        }
         if (info.boss) {
             this.bossActive = false;
             this.bossName = "";
@@ -2025,6 +2041,8 @@ export class GameMode {
         if (!unit || unit.IsNull()) return;
         Timers.CreateTimer(isHeroUnit ? 1.2 : 0.8, () => {
             if (unit && !unit.IsNull() && !unit.IsAlive()) {
+                // Wearables are bonemerged children: they are NOT deleted with the unit.
+                this.removeChildProps(unit);
                 unit.RemoveSelf();
             }
         });
@@ -2128,7 +2146,9 @@ export class GameMode {
             if (unit && !unit.IsNull()) {
                 unit.RemoveModifierByName("modifier_stunned");
                 unit.Kill(undefined, undefined);
-                // Hero-class units leave a persistent corpse unless removed explicitly.
+                // Hero-class units leave a persistent corpse unless removed explicitly,
+                // and their wearables would be orphaned by the removal.
+                this.removeChildProps(unit);
                 unit.RemoveSelf();
             }
         }
@@ -2324,13 +2344,35 @@ export class GameMode {
             this.paWeaponProp.RemoveSelf();
         }
         this.paWeaponProp = undefined;
+        // A prop whose parent hero was replaced/removed is orphaned in place
+        // (Source 2 un-parents children instead of deleting them) — sweep stragglers.
+        this.removeOrphanPaWeaponProps();
+    }
+
+    /** Deletes every Arcana weapon prop that is no longer bonemerged to the current hero. */
+    private removeOrphanPaWeaponProps(): void {
+        const hero = this.hero;
+        const heroIdx = hero && !hero.IsNull() ? hero.entindex() : -1;
+        for (const ent of Entities.FindAllByModel(PA_ARCANA_WEAPON_MODEL)) {
+            if (!ent || ent.IsNull()) continue;
+            if (ent === this.paWeaponProp) continue;
+            const parent = ent.GetMoveParent();
+            const parentIdx = parent && !parent.IsNull() ? parent.entindex() : -1;
+            if (parentIdx !== heroIdx || heroIdx < 0) {
+                print(`[roguelike] removed orphan arcana weapon prop ${ent.entindex()} (parent=${parentIdx})`);
+                ent.RemoveSelf();
+            }
+        }
     }
 
     /**
      * ReplaceHeroWith bypasses npc_heroes_custom.txt, so the engine still
      * spawns base PA's default dota_item_wearable entities (stock scythe,
-     * daggers, helmet, shoulders, cape). Remove them so only the Arcana body
-     * and the official Arcana blades are rendered.
+     * daggers, helmet, shoulders, cape) — and in a normal (non-tools) game the
+     * player's own loadout as well, sometimes a second or two after the hero
+     * appears. Remove everything except the head/face mesh:
+     *  - fixed stock model list (also catches parentless stragglers),
+     *  - any wearable whose move parent is our hero and whose model is not the head.
      */
     private removePaStockWearables(): void {
         for (const model of PA_STOCK_WEARABLE_MODELS) {
@@ -2340,7 +2382,67 @@ export class GameMode {
                 if (ent && !ent.IsNull()) ent.RemoveSelf();
             }
         }
+        const hero = this.hero;
+        if (!hero || hero.IsNull()) return;
+        const heroIdx = hero.entindex();
+        for (const ent of Entities.FindAllByClassname("dota_item_wearable")) {
+            if (!ent || ent.IsNull()) continue;
+            const parent = ent.GetMoveParent();
+            if (!parent || parent.IsNull() || parent.entindex() !== heroIdx) continue;
+            if (ent.GetModelName() === PA_STOCK_HEAD_MODEL) continue;
+            print(`[roguelike] removed stray wearable ${ent.GetModelName()} on PA`);
+            ent.RemoveSelf();
+        }
     }
+
+    /**
+     * Source 2 does NOT delete bonemerged children when their parent unit is
+     * removed: a dead hero elite's sword (dota_item_wearable) and other child
+     * props stay behind as giant floating weapons / ERROR models on the ground.
+     * Delete the children explicitly before removing the unit.
+     */
+    private removeChildProps(unit: CDOTA_BaseNPC): void {
+        let child = unit.FirstMoveChild();
+        let guard = 0;
+        while (child !== undefined && child !== null && guard < 64) {
+            guard++;
+            const next = child.NextMovePeer();
+            const cls = child.GetClassname();
+            if (cls === "dota_item_wearable" || cls === "prop_dynamic") {
+                child.RemoveSelf();
+            }
+            child = next;
+        }
+    }
+
+    /**
+     * Periodic visual hygiene (twice a second): orphaned wearables/props left by
+     * removed enemy heroes, the engine's own error-model placeholders, and late
+     * default wearables on the Arcana PA.
+     */
+    private sweepVisualGarbage(): void {
+        for (const ent of Entities.FindAllByClassname("dota_item_wearable")) {
+            if (!ent || ent.IsNull()) continue;
+            const parent = ent.GetMoveParent();
+            if (!parent || parent.IsNull()) {
+                print(`[roguelike] removed orphan wearable ${ent.GetModelName()} ${ent.entindex()}`);
+                ent.RemoveSelf();
+            }
+        }
+        this.removeOrphanPaWeaponProps();
+        const errors = Entities.FindAllByModel("models/error.vmdl");
+        for (const ent of errors) {
+            if (!ent || ent.IsNull()) continue;
+            const key = ent.entindex();
+            if (this.reportedErrorModels[key] === true) continue;
+            this.reportedErrorModels[key] = true;
+            const parent = ent.GetMoveParent();
+            const p = ent.GetAbsOrigin();
+            print(`[roguelike] ERROR model on ${ent.GetClassname()} #${key} parent=${parent && !parent.IsNull() ? parent.GetClassname() : "none"} at ${p.x},${p.y},${p.z}`);
+        }
+        if (this.heroId === "phantom_assassin") this.removePaStockWearables();
+    }
+    private reportedErrorModels: Record<number, boolean> = {};
 
     /** Spawns the official Arcana weapon model and bone-merges it onto the hero. */
     private spawnPaArcanaWeapon(hero: CDOTA_BaseNPC_Hero): void {
@@ -2392,6 +2494,13 @@ export class GameMode {
             const id = ParticleManager.CreateParticle(path, ParticleAttachment.WORLDORIGIN, undefined);
             if (id === undefined || id === 0) return;
             ParticleManager.SetParticleControl(id, 26, Vector(100, 0, 0));
+            // Official semantics: CP6 = the weapon item entity whose bones feed the snapshot.
+            if (PA_ARCANA_SNAPSHOT_CP6 && this.paWeaponProp && !this.paWeaponProp.IsNull()) {
+                ParticleManager.SetParticleControlEnt(
+                    id, 6, this.paWeaponProp, ParticleAttachment.ABSORIGIN_FOLLOW, "",
+                    this.paWeaponProp.GetAbsOrigin(), true,
+                );
+            }
             this.setOfficialArcanaTransform(id, hero, attach);
             this.paOfficialParticles.push({ id, attach });
         };
@@ -2425,6 +2534,12 @@ export class GameMode {
                 att,
                 hero.GetAbsOrigin(),
                 true
+            );
+        }
+        // Official config: CP6 = "parent" (the hero) feeds the body snapshot (pa_arcana.vsnap).
+        if (PA_ARCANA_SNAPSHOT_CP6) {
+            ParticleManager.SetParticleControlEnt(
+                id, 6, hero, ParticleAttachment.ABSORIGIN_FOLLOW, "", hero.GetAbsOrigin(), true,
             );
         }
         this.paAmbientParticle = id;
@@ -2490,6 +2605,10 @@ export class GameMode {
         hero.SetHealth(hero.GetMaxHealth());
         hero.SetGold(0, false);
         this.resetHeroAbilities(hero);
+        // Client-side wearables cannot be removed by server scripts; ask the
+        // client (again — Precache may be too early for the replicated convar)
+        // to render them server-side so the sweep below can delete the stock ones.
+        suppressClientsideWearables();
         if (def.heroName === "npc_dota_hero_phantom_assassin") {
             this.applyPaArcanaLook(hero, true);
         } else {

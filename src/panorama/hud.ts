@@ -1070,3 +1070,14 @@ GameEvents.Subscribe("rogue_extra_result", data => {
 
 // Handshake: tell the server we are subscribed. It re-sends the live state/build/offer.
 GameEvents.SendCustomGameEventToServer("rogue_client_ready", {});
+
+// The Arcana PA look is assembled from server scripts, which can only delete
+// SERVER-side wearables. Ask the client to render the player's wearables
+// server-side (dota_clientside_wearables 0) so the stock scythe/player loadout
+// can be swept away instead of stacking on the Arcana blades.
+try {
+    (Game as any).RunConsoleCommand("dota_clientside_wearables", "0");
+    (Game as any).RunConsoleCommand("dota_wearables_clientside", "0");
+} catch (_e) {
+    // convar not available on this build
+}

@@ -1,6 +1,6 @@
 # STATUS — 开发状态记录
 
-> 最后更新：2026-12-26（当前版本 1.1.0 + Session 66 神话进阶/图标修复，已上传工坊；最新记录见文末「Session 66」，上文 Session 1–65 为历史口径）
+> 最后更新：2026-12-26 下午（当前版本 1.1.0 已上传工坊；Session 67 修复正常模式下的尸体残留 ERROR/巨型武器、PA 原版镰刀与刀焰飘空问题，**本地已修、尚未上传**；最新记录见文末「Session 67」，上文 Session 1–66 为历史口径）
 > 接手请看 [AGENTS.md](AGENTS.md)（AI 工作区指令，含环境/流程/踩坑）；用户向说明看 [README.md](README.md)。
 
 ## 当前状态（2026-12-26，Session 66 收口）
@@ -691,3 +691,14 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **测试与实机验证**：`npm test` **42/42**（新增 `tests/recipes.test.cjs` 4 项：配方/价格/池外校验、资格与多配方、货架注入替换且不重复、少卡货架；`tests/tsconfig.json` include `recipes.ts`；`package.json` test 加 `tests/recipes.test.cjs`）；`npm run build` 通过；`npx tsc --noEmit` vscripts/panorama 通过。实机（VConsole + 真实 reload）：4 件 `CreateItem` 成功且价格 6600/8900/7100/8400、modifier 全部挂上；三叉戟力量/敏捷 35/43→55/63（+20）；日冕辉耀 `OnIntervalThink` 对 550 血小兵 550→450（100 魔法）；Sange+Yasha+Kaya 入包实际合成散夜对剑+慧光，货架保底出三叉戟合成卡；满 6 格背包 3 配方卡同时注入，依次合成 30000→27500 金，背包变 3 件神装、3 张卡 `sold=true`；实际 `onExtraBuy('item_rogue_sun_radiance')` 走通扣 800 金；合成卡 UI 截图确认（金边、点击合成、组件文本）；图标修复后截图确认比例正常。
 - **文档/收口**：README（神话进阶说明、图鉴 348、自创 9、精选 121）、`docs/rules.md`（Session 66 配方/效果/自动合成坑）、`AGENTS.md` 顶部 Session 66 增量。
 - **已上传创意工坊（用户授权，2026-12-26 12:35；1.0.6 → 1.1.0）**：Workshop Manager 原地更新条目 `3858675797`，标题不变，描述改为随机技能/战后补给/348 图鉴/4 件神话进阶版，changelog 5 条，重新选择 `docs/workshop/preview.png`；成功窗「物品已成功更新至 Steam 创意工坊！」；publish_data 12:35:19（staging vpk 7,785,806 bytes），Steam API 12:35:49 确认 result=1 / visibility=0 / file_size=7,785,999 / desc_len=1555；开包核对 VPK 内 `addonversion=1.1.0`、`recipes.lua`、4 件自定义物品、`hud.vjs_c` 含 `stretch-to-fit-preserve-aspect`/`RecipeCard`、中英文描述均已更新。测试用 Dota 2 已关闭；本轮改动已提交并推送 `origin/main`。
+
+## Session 67（2026-12-26 下午）—— 正常模式实机问题：地上 ERROR / 残留巨型武器 / PA 镰刀与刀焰
+
+- **用户反馈**：用 Steam 正常模式（非 tools）玩 1.1.0，截图显示：地上有橙色 `ERROR` 模型、一把巨型武器插在地面；PA 一只手仍是原版大镰刀，火焰飘在刀身外的空气里。
+- **根因 ① 尸体残留（ERROR + 巨型武器）**：英雄精英/Boss 是 `CreateUnitByName` 出来的 Dota 英雄，死亡瞬间客户端会按其 **serverside `dota_item_wearable`**（斯温 14 件，含 `sven_sword`）生成客户端 ragdoll；随后 `scheduleCorpseCleanup` 的 `RemoveSelf()` 只删服务器单位，客户端 ragdoll 里的武器/饰品留在原地（巨型剑/斧 = “木板”），个别客户端模型缺失的即显示 `models/error.vmdl`。tools 模式与正常模式都能复现（杀斯温精英 → 1.2s 后尸体消失、巨剑仍在）。
+- **修复 ①**：`onEntityKilled` 对 `boss/heroElite` **立即 `removeChildProps(killed)`**（`FirstMoveChild/NextMovePeer` 遍历删 `dota_item_wearable`/`prop_dynamic` 子实体，在客户端快照尸体前剥掉饰品）；`scheduleCorpseCleanup` 与 `clearEnemiesNoReward` 删单位前再调一次；新增 `sweepVisualGarbage()`（onTick 0.5s）：删无父 `dota_item_wearable`、删孤儿至宝武器 prop（`removeOrphanPaWeaponProps`）、`models/error.vmdl` 看门狗打印 `[roguelike] ERROR model on <class> #idx parent=… at x,y,z`、PA 时重跑 `removePaStockWearables()`。
+- **根因 ② PA 原版镰刀**：默认饰品在正常模式会**晚于 0.8s** 才生成（Steam 经济系统异步），原 0.05/0.3/0.8s 三次清扫漏掉。**修复 ②**：`removePaStockWearables()` = 固定 4 件 + 删掉所有挂在玩家英雄上、模型 ≠ `phantom_assassin_helmet.vmdl` 的 `dota_item_wearable`（含玩家自己穿的 PA 饰品），并由 sweep 每 0.5s 重跑；`switchHeroForDraft` 再调 `suppressClientsideWearables()`；`hud.ts` 启动时 `Game.RunConsoleCommand("dota_clientside_wearables","0")`（客户端兜底）。正常模式实测 `dota_clientside_wearables=false`，PA 身上只剩头盔 1 件。
+- **根因 ③ 刀焰在空气里**：官方 `pa_arcana_blade_ambient_a/b.vpcf` 通过 `m_nSnapshotControlPoint = 6` 从 **CP6 实体模型的骨骼**读快照（`pa_arcana_weapon_a/b.vsnap`），我们从未设 CP6 → 快照无来源，火焰塌成刀旁一团。**修复 ③**：`PA_ARCANA_SNAPSHOT_CP6 = true`：刀焰 CP6 = `this.paWeaponProp`（`pa_arcana_weapons.vmdl`），全身 ambient CP6 = 英雄（官方配置里的 `parent`）；CP0/CP4 仍由 0.03s 循环手动跟随 `attach_attack1/2`。正常模式实测火焰贴着双弧刃随挥刀移动（橙色 style 2）。若某版本火焰消失，把常量改回 `false` 即回退旧方案。
+- **验证**：`npm test` 42/42、`npx tsc --noEmit`（vscripts/panorama）通过、`npm run build` 通过；tools 模式 A/B（关闭修复杀斯温 → 巨剑残留；开启修复 → 无残留）；**正常模式**（`-console -insecure -vconport 29000`，无 sv_cheats）：`mcp_eval` 仍可用，选 PA → `wearables=1(helmet) errors=0 weaponProps=1`；杀斯温精英 → 尸体消失后地面无残留；截图确认至宝身体 + 双弧刃 + 刀焰。
+- **调试经验（已同步到 AGENTS.md）**：正常模式 DebugSDK 可用；自绘 HUD 卡片不吃合成点击（原生齿轮可以）→ 用 Lua `OnPick`；手写 Lua `Entities:FindAllBy*` 用冒号；`mcp_eval` ≤ 500 字符；双击 F1 拉回镜头，弹窗开着时先关弹窗。
+- **状态**：本地已提交推送；**尚未上传创意工坊**（需用户授权后用 Workshop Manager 原地更新 3858675797）。
