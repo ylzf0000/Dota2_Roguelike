@@ -1,17 +1,17 @@
 # STATUS — 开发状态记录
 
-> 最后更新：2026-12-25（当前版本 1.0.6 + Session 64 随机技能/战后补给重做 + Session 65 自然游玩验证；最新记录见文末「Session 65」，上文 Session 1–63 为历史口径）
+> 最后更新：2026-12-26（当前版本 1.1.0 + Session 66 神话进阶/图标修复，已上传工坊；最新记录见文末「Session 66」，上文 Session 1–65 为历史口径）
 > 接手请看 [AGENTS.md](AGENTS.md)（AI 工作区指令，含环境/流程/踩坑）；用户向说明看 [README.md](README.md)。
 
-## 当前状态（2026-12-25，Session 64 收口）
+## 当前状态（2026-12-26，Session 66 收口）
 
-- **Steam 创意工坊已公开：ID `3858675797`，当前版本 `1.0.6`**（链接与发布记录见 `docs/workshop/README.md`）；2026-12-24 22:43 已更新三英雄主视觉封面（2730x1536，`docs/workshop/preview.png`，源文件备份 `cover_three_heroes.png`）。**未经用户许可不得再上传工坊**。
+- **Steam 创意工坊已公开：ID `3858675797`，当前版本 `1.1.0`**（2026-12-26 12:35 已上传，链接与发布记录见 `docs/workshop/README.md`）；封面为三英雄主视觉（2730x1536，`docs/workshop/preview.png`，源文件备份 `cover_three_heroes.png`）。**未经用户许可不得再上传工坊**。
 - **可玩内容**：三名英雄——狙击手（远程，3 流派）、剑圣（近战，3 流派）、幻影刺客（近战，4 流派：撒币飞刀 / 暗影突袭 / 魅影硬刚 / 玻璃大炮）；开局顺序 难度（普通/困难/噩梦）→ 英雄 → 流派 → 本局契约（3 选 1）。共 27 个强化（含 9 个独特强化，5 级满级进化）；10 条每局环境词条全部纯正面；所有装备/词条/契约均无任何负面效果。
 - **随机技能（Session 64）**：开局 0 原生技能（自动普攻 + 闪避 + 流派被动保留）；36 技能池 = 12 本命（权重 ×3）+ 24 精选通用；主动手动 / 被动自动，只受冷却限制；4 技能槽、重复升级最高 Lv.4、满槽新技能需选择替换。
 - **战斗与补给**：20 波数据化波次表（21 波起无尽）、每 5 波 Boss（W10 小 Boss / W20 总 Boss）、18 个放原版 Dota 技能的英雄精英、13 种中立怪、自爆/冲刺/飞行/炮台原型；清完一波只暂停一次弹出「战后补给」大弹窗：技能/强化三选一（共用卡位，点选可改选）+ 当波 6 件货架 + 6 格原价出售 + 刷新货架，点「出发」才结算；Boss 遗物→强化补给在同一停顿连续处理。通用闪避（6s CD）；三条命保护且复活后完整恢复构筑（`reapplyPermanentModifiers`）。
-- **经济与装备**：购买唯一入口为「战后补给」弹窗内货架（原生 F4 商店、左上「装备库」按钮与独立商店面板已移除）；每波刷新 6 件纯正面货架（120 件精选池；已剔除无法 CreateItem 的 ofrenda 3 条），120 金手动刷新每波 1 次（黄金契约 60 金），6 格可用物品栏（槽 0..5），满 6 格/金币不足货架置灰，底部 6 格点击原价出售；左上「图鉴」保留只读全量图鉴 347 件。
+- **经济与装备**：购买唯一入口为「战后补给」弹窗内货架（原生 F4 商店、左上「装备库」按钮与独立商店面板已移除）；每波刷新 6 件纯正面货架（121 件精选池；已剔除无法 CreateItem 的 ofrenda 3 条），120 金手动刷新每波 1 次（黄金契约 60 金），6 格可用物品栏（槽 0..5），满 6 格/金币不足货架置灰，底部 6 格点击原价出售；左上「图鉴」保留只读全量图鉴 348 件；4 件原创神话进阶神装（三叉戟 / 日冕辉耀 / 狂战斧·血怒 / 星陨巨炮）通过凑齐组件后的金色保底配方卡合成。
 - **地图/画面**：半径 2000 的圆形竞技场（岩环、边缘装饰、不再用色块拼贴地面，小地图坐标已修正）；黑金风 HUD 与卡片 UI；狙击手穿亚达兰封锁舰传说饰品；幻影刺客完整装配官方至宝（`pa_arcana.vmdl` 身体 + `pa_arcana_weapons.vmdl` 专属双弧刃 + 官方刃焰/全身余烬粒子，默认蓝刃橙火；默认 wearable 中保留 `phantom_assassin_helmet.vmdl` 作为头/脸网格，只删武器/飞刀/肩/披风 4 件）。
-- **工程状态**：`npm run build` 与 `npm test`（38/38）在 Session 64 通过并完成实机验证；仓库在 `D:\Github\Dota2_Roguelike`，已推送 GitHub `main`：<https://github.com/ylzf0000/Dota2_Roguelike>。用户要自己玩游戏时：**不要启动/attach 游戏、不要 build 或编译地图，除非用户明确要求**。
+- **工程状态**：`npm run build` 与 `npm test`（42/42）在 Session 66 通过并完成实机验证；仓库在 `D:\Github\Dota2_Roguelike`，已推送 GitHub `main`：<https://github.com/ylzf0000/Dota2_Roguelike>。用户要自己玩游戏时：**不要启动/attach 游戏、不要 build 或编译地图，除非用户明确要求**。
 
 ## 已完成功能
 
@@ -689,4 +689,5 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **Dota 自动合成坑（实机踩到并修）**：① `CreateItem('item_sange') + item_yasha` 在 `AddItem` 时被引擎自动合成 `item_sange_and_yasha`，原配方永远凑不齐 → 三叉戟改为「散夜对剑 + 慧光」；② `item_relic + item_demon_edge` 自动合成 `item_rapier`（圣剑），会同时抢走日冕辉耀与狂战斧·血怒的组件 → 血怒改为「狂战斧 + 回音战刃」（3900+2700+500=7100 不变）。6 个组件同时入包已实测不再发生自动合成。
 - **图标变形修复（用户反馈）**：根因是 Dota 物品图标源图为 88×64（宽扁），技能图标为正方形，而 HUD 的 `Image` 面板默认 `stretch` 且 `ShelfCardIcon 48×48` / `OwnedSlotIcon 38×38` 把物品图标塞进方框拉扁。修复：`hud.ts` 新增 `setIconScaling(img)` 调用 Panorama API `Image.SetScaling("stretch-to-fit-preserve-aspect")`，应用到 `ShelfCardIcon`、`OwnedSlotIcon`、`CardIcon`、`BuildIcon`、`CodexIcon`、`ReplaceIcon` 全部 6 处图标；`ShelfCardIcon` 改 66×48（贴合 88:64）、`OwnedSlotIcon` 改 44×32。实机截图确认货架、合成卡（日冕辉耀）、底部装备槽（辉耀/圣者遗物）图标比例正常。
 - **测试与实机验证**：`npm test` **42/42**（新增 `tests/recipes.test.cjs` 4 项：配方/价格/池外校验、资格与多配方、货架注入替换且不重复、少卡货架；`tests/tsconfig.json` include `recipes.ts`；`package.json` test 加 `tests/recipes.test.cjs`）；`npm run build` 通过；`npx tsc --noEmit` vscripts/panorama 通过。实机（VConsole + 真实 reload）：4 件 `CreateItem` 成功且价格 6600/8900/7100/8400、modifier 全部挂上；三叉戟力量/敏捷 35/43→55/63（+20）；日冕辉耀 `OnIntervalThink` 对 550 血小兵 550→450（100 魔法）；Sange+Yasha+Kaya 入包实际合成散夜对剑+慧光，货架保底出三叉戟合成卡；满 6 格背包 3 配方卡同时注入，依次合成 30000→27500 金，背包变 3 件神装、3 张卡 `sold=true`；实际 `onExtraBuy('item_rogue_sun_radiance')` 走通扣 800 金；合成卡 UI 截图确认（金边、点击合成、组件文本）；图标修复后截图确认比例正常。
-- **文档/收口**：README（神话进阶说明、图鉴 348、自创 9、精选 121）、`docs/rules.md`（Session 66 配方/效果/自动合成坑）、`AGENTS.md` 顶部 Session 66 增量；**未上传创意工坊（仍 1.0.6）**；测试用 Dota 2 已关闭；本轮改动已提交并推送 `origin/main`（见下条提交）。
+- **文档/收口**：README（神话进阶说明、图鉴 348、自创 9、精选 121）、`docs/rules.md`（Session 66 配方/效果/自动合成坑）、`AGENTS.md` 顶部 Session 66 增量。
+- **已上传创意工坊（用户授权，2026-12-26 12:35；1.0.6 → 1.1.0）**：Workshop Manager 原地更新条目 `3858675797`，标题不变，描述改为随机技能/战后补给/348 图鉴/4 件神话进阶版，changelog 5 条，重新选择 `docs/workshop/preview.png`；成功窗「物品已成功更新至 Steam 创意工坊！」；publish_data 12:35:19（staging vpk 7,785,806 bytes），Steam API 12:35:49 确认 result=1 / visibility=0 / file_size=7,785,999 / desc_len=1555；开包核对 VPK 内 `addonversion=1.1.0`、`recipes.lua`、4 件自定义物品、`hud.vjs_c` 含 `stretch-to-fit-preserve-aspect`/`RecipeCard`、中英文描述均已更新。测试用 Dota 2 已关闭；本轮改动已提交并推送 `origin/main`。

@@ -9,17 +9,18 @@
 >
 > **Session 58 口径**：商店 2.0（每波 6 件随机纯正面货架、全量只读图鉴 347 件、流派/已选强化标签加权、已装备原价回收）；开局先选**难度**再选**流派**；环境词条**全部纯正面**（用户硬偏好：装备/词条不得有任何负面效果）；规则见 [docs/rules.md](docs/rules.md)，详见文末「Session 58」。
 >
-> **Session 64 口径（最新，覆盖前文所有旧描述）**：当前版本 **1.0.6**，Steam 创意工坊公开条目 `3858675797`（最新封面 2026-12-24 22:43 上传，三英雄主视觉 `docs/workshop/preview.png` / `cover_three_heroes.png`）。
+> **Session 64 口径**：当前版本 **1.1.0**，Steam 创意工坊公开条目 `3858675797`（1.1.0 于 2026-12-26 12:35 上传；封面仍为 2026-12-24 22:43 三英雄主视觉 `docs/workshop/preview.png` / `cover_three_heroes.png`）。
 > - **三英雄**：狙击手（远程，3 流派）、剑圣（近战，3 流派）、幻影刺客（近战，4 流派：撒币飞刀/暗影突袭/魅影硬刚/玻璃大炮）；开局顺序 **难度（普通/困难/噩梦）→ 英雄 → 流派 → 本局契约（3 选 1）**。共 **27 强化**（9 独特、5 级进化）、10 条纯正面环境词条、3 契约；所有装备/词条/契约**绝无负面效果**。
 > - **随机技能 + 战后补给（Session 64）**：开局 **0 原生技能**（删自带 4 技能/技能点，只保留自动普攻/闪避/流派被动/契约/词条）；36 技能池 = 12 本命（权重 ×3）+ 24 精选通用；主动 Q/W/E/R 手动、被动自动、只受冷却（每 tick 回满蓝）；**4 槽、Lv.4 上限、满槽需替换**；技能卡 W1 必出、W2+ 40%~50%、连续 2 波无技能下波保底。清完一波只暂停一次弹出 **「战后补给」大弹窗**：三选一（技能/强化共用卡位，点选可改选）+ 当波 6 件货架 + 6 格原价出售 + 刷新货架，点「出发」结算；**左上「装备库」按钮/面板已删**（左上仅重开/规则/图鉴），原生 F4 商店仍移除；Boss 遗物→补给→货架同一停顿连续处理（`pendingBossRewards` → `pendingOffers`）。
 > - **地图/画面**：半径 2000 圆形竞技场（岩环 + 边缘装饰；**禁止再用 setTileset/setWater 画色块**）；小地图 `pos_x -3000 pos_y 3000 scale 5.8594`。HUD/选卡/补给弹窗为黑金风；狙击手穿亚达兰封锁舰传说饰品；**幻影刺客官方至宝** = `pa_arcana.vmdl` 身体 + 运行时 `spawnPaArcanaWeapon()` 绑定 `pa_arcana_weapons.vmdl` + 官方刃焰/全身余烬粒子（默认蓝刃橙火；保留 `phantom_assassin_helmet.vmdl` 头网格）。
 > - **验证状态**：`npm run build` OK，`npm test` **38/38**（Session 64）；实机走通随机技能、4 槽替换、主动技能 Q 施放、满 6 格置灰、Boss 遗物→补给续接。**未经用户许可不得上传工坊**；**用户要自己玩游戏时不要启动/attach 游戏、不要 build 或 map_compile**。详见文末「Session 64 增量」。
 >
-> **Session 66 增量（最新，覆盖前文旧描述）**：新增 **4 件原创「神话进阶」神装 + 配方合成系统**（`recipes.ts` / `extra_shop_data.ts` / `shop_meta.ts` / `rogue_custom_items.txt` / `rogue_modifiers.ts` / `gamemode.ts` / `hud.ts` / `hud.css`）：
+> **Session 66 增量（最新口径）**：当前版本 **1.1.0**（2026-12-26 12:35 用户授权上传，Steam 创意工坊公开条目 `3858675797`）。新增 **4 件原创「神话进阶」神装 + 配方合成系统**（`recipes.ts` / `extra_shop_data.ts` / `shop_meta.ts` / `rogue_custom_items.txt` / `rogue_modifiers.ts` / `gamemode.ts` / `hud.ts` / `hud.css`）：
 > - 配方：三叉戟 = 散夜对剑 + 慧光 + 600（6600）；日冕辉耀 = 辉耀 + 圣者遗物 + 800（8900）；狂战斧·血怒 = 狂战斧 + 回音战刃 + 500（7100）；星陨巨炮 = 大炮 + 水晶剑 + 1200（8400）。全部纯正面；`CURATED_POOL_SHORTS` 增补 `relic`（121 件），4 件神装不进随机池。
 > - **Dota 自动合成坑（实测）**：`item_sange + item_yasha → item_sange_and_yasha`；`item_relic + item_demon_edge → item_rapier`。配方必须避开会被引擎自动吃掉的跨组件组合（所以三叉戟写「散夜对剑 + 慧光」，血怒写「狂战斧 + 回音战刃」）。
 > - 流程：`rollShopStockNow` 末尾用 `injectRecipeCards` 把最贵未售普通卡替换成金色【可合成】卡；普通购买后 `refreshRecipeCardsInStock()` 立即补卡；`onExtraBuy` 遇 `entry.recipe` 调 `craftMythicItem`（扣金币、收组件、`CreateItem + AddItem`，结果落到槽 0..5 才提交，否则回滚组件）；`eligibleMythicRecipes` 已持有同名神装时不再出卡。6 格满包合成 2→1 已实测可成。
-> - HUD：`hud.ts` 所有图标 `Image` 统一 `SetScaling("stretch-to-fit-preserve-aspect")`（Dota 物品图标是 88×64，原先塞进 48×48/38×38 方框会被拉扁）；`ShelfCardIcon` 66×48、`OwnedSlotIcon` 44×32；合成卡 `.RecipeCard` 金边 + “神话进阶 · 可合成” + 组件文本。`npm test` **42/42**（新增 `tests/recipes.test.cjs`）；`npm run build` 通过；实机验证 4 件物品加载/modifier 挂载、三叉戟全属性 +20、日冕辉耀 tick 100 伤害、三叉戟与 3 件神装满包合成、真实 `onExtraBuy` 路径与合成卡 UI 截图。**未上传创意工坊（仍 1.0.6）**，待用户决定是否发布。
+> - HUD：`hud.ts` 所有图标 `Image` 统一 `SetScaling("stretch-to-fit-preserve-aspect")`（Dota 物品图标是 88×64，原先塞进 48×48/38×38 方框会被拉扁）；`ShelfCardIcon` 66×48、`OwnedSlotIcon` 44×32；合成卡 `.RecipeCard` 金边 + “神话进阶 · 可合成” + 组件文本。`npm test` **42/42**（新增 `tests/recipes.test.cjs`）；`npm run build` 通过；实机验证 4 件物品加载/modifier 挂载、三叉戟全属性 +20、日冕辉耀 tick 100 伤害、三叉戟与 3 件神装满包合成、真实 `onExtraBuy` 路径与合成卡 UI 截图。
+> - **已上传创意工坊 1.1.0（2026-12-26 12:35，用户授权）**：条目 `3858675797` 原地更新；描述改为随机技能/战后补给/348 图鉴/4 神话进阶版（1555 字），changelog 5 条，重新选择 `docs/workshop/preview.png`；成功窗确认，publish_data 12:35:19，Steam API 12:35:49 确认 result=1/visibility=0/file_size=7,785,999；VPK 开包确认 `addonversion=1.1.0`、`recipes.lua`、4 件自定义物品、`hud.vjs_c` 缩放修复与合成卡均在包内。**仍须记住：未经用户许可不得上传工坊。**
 
 ## 0. 一句话
 
