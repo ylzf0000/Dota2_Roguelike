@@ -30,5 +30,13 @@
 		"DOTA_Tooltip_Ability_item_rogue_mjolnir_true_Description"	"<h1>Passive: Chain Lightning</h1>+35 attack damage and +35 attack speed. Attacks have a 25% chance to cast chain lightning at up to 4 targets for 110 magic damage each."
 		"DOTA_Tooltip_Ability_item_rogue_bless_box"					"Blessing Box"
 		"DOTA_Tooltip_Ability_item_rogue_bless_box_Description"		"<h1>Consumable: Mystery Gift</h1>Gain one random permanent bonus: +20 damage / +15 attack speed / +200 max health / +4 armor / +2 health regen per second, or +150 gold. Bonuses stack."
+		"DOTA_Tooltip_Ability_item_rogue_trident"					"Trident"
+		"DOTA_Tooltip_Ability_item_rogue_trident_Description"		"<h1>Mythic Ascension - Passive: Tri-Element Verdict</h1>+20 to all attributes, +35 attack speed, +12% move speed and +25% spell damage. Every 5th basic attack triggers Tri-Element Verdict, dealing 300 physical and 300 magical damage to enemies within 500 range of the target."
+		"DOTA_Tooltip_Ability_item_rogue_sun_radiance"				"Sun Radiance"
+		"DOTA_Tooltip_Ability_item_rogue_sun_radiance_Description"	"<h1>Mythic Ascension - Passive: Solar Eclipse</h1>+100 attack damage and +20% evasion. Every second, deals 100 magical damage to enemies within 900 range. Every 8 seconds, enter a 3-second Solar Eclipse: burn damage is doubled and you restore 2% of max health per second."
+		"DOTA_Tooltip_Ability_item_rogue_blood_fury"				"Blood Fury"
+		"DOTA_Tooltip_Ability_item_rogue_blood_fury_Description"	"<h1>Mythic Ascension - Passive: Blood Fury Cleave</h1>+85 attack damage and +15 health regen per second. Basic attacks cleave enemies within 800 range for 85% damage. Every 4th basic attack unleashes Blood Fury Slash, dealing 180 physical damage within 650 range and restoring 8% of max health."
+		"DOTA_Tooltip_Ability_item_rogue_star_cannon"				"Starfall Cannon"
+		"DOTA_Tooltip_Ability_item_rogue_star_cannon_Description"	"<h1>Mythic Ascension - Passive: Meteor Critical</h1>+120 attack damage. Attacks have a 35% chance to deal 350% critical damage; critical hits splash 60% damage to other enemies within 450 range of the target."
 	}
 }

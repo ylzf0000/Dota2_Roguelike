@@ -160,7 +160,7 @@ const ROLLABLE_BY_SHORT: Record<string, boolean> = {};
 for (const short of NON_ROLLABLE) ROLLABLE_BY_SHORT[short] = false;
 
 /**
- * Curated shelf pool (Session 59): ~110 hand-picked, clearly readable
+ * Curated shelf pool (Session 59, extended Session 66 with Sacred Relic for Sun Radiance): ~121 hand-picked, clearly readable
  * pure-positive items.  The full 347-item catalog stays available in the
  * read-only 图鉴; only these enter the 6-card shelf so every card is a real
  * decision instead of a random stat-stick lottery.
@@ -183,7 +183,7 @@ const CURATED_POOL_SHORTS: string[] = [
     // T3 (~28): build-defining mid game
     "blink", "hand_of_midas", "force_staff", "meteor_hammer", "maelstrom", "basher",
     "lesser_crit", "desolator", "orchid", "echo_sabre", "sange", "yasha", "kaya",
-    "hyperstone", "demon_edge", "reaver", "aether_lens", "cyclone", "blade_mail",
+    "hyperstone", "demon_edge", "relic", "reaver", "aether_lens", "cyclone", "blade_mail",
     "aeon_disk", "soul_booster", "invis_sword", "heavens_halberd", "mage_slayer",
     "witch_blade", "giant_maul", "rippers_lash", "searing_signet", "dandelion_amulet",
     "flayers_bota", "rogue_flame_cloak", "rogue_giant_ring",
@@ -206,6 +206,10 @@ const CUSTOM_TAGS: Record<string, string[]> = {
     rogue_giant_ring: [SHOP_TAG_CRIT, SHOP_TAG_TANK],
     rogue_mjolnir_true: [SHOP_TAG_BARRAGE],
     rogue_bless_box: [SHOP_TAG_ECON, SHOP_TAG_SKILL],
+    rogue_trident: [SHOP_TAG_CRIT, SHOP_TAG_SKILL, SHOP_TAG_BARRAGE],
+    rogue_sun_radiance: [SHOP_TAG_BURN, SHOP_TAG_TANK],
+    rogue_blood_fury: [SHOP_TAG_CRIT, SHOP_TAG_TANK, SHOP_TAG_BARRAGE],
+    rogue_star_cannon: [SHOP_TAG_CRIT, SHOP_TAG_BARRAGE],
 };
 
 export function shopTierForCost(cost: number): number {

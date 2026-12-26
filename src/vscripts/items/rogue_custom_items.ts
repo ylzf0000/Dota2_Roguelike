@@ -8,6 +8,10 @@ import { BaseItem, registerAbility } from "../lib/dota_ts_adapter";
 //   item_rogue_giant_ring    巨人戒指   主动：6 秒内 +40% 最大生命 / +30 攻击 / +8 护甲
 //   item_rogue_mjolnir_true  雷神之锤·真 被动：25% 概率连锁闪电 4 目标 110 伤害
 //   item_rogue_bless_box     福佑礼盒   消耗品：随机获得一项永久小加成
+//   item_rogue_trident       三叉戟     神话进阶：三色裁决（每 5 次普攻范围爆发）
+//   item_rogue_sun_radiance  日冕辉耀   神话进阶：日蚀光环（持续灼烧 + 周期日蚀回血）
+//   item_rogue_blood_fury    狂战斧·血怒 神话进阶：顺劈 + 每 4 次普攻血怒斩
+//   item_rogue_star_cannon   星陨巨炮   神话进阶：高倍暴击 + 暴击溅射
 //
 // KV 定义在 game/scripts/npc/items/rogue_custom_items.txt（由 npc_items_custom.txt #base）。
 // 对应的 modifier 全部放在 modifiers/rogue_modifiers.ts —— 游廊（非 tools）没有 debug 库，
@@ -50,6 +54,34 @@ export class item_rogue_giant_ring extends BaseItem {
 export class item_rogue_mjolnir_true extends BaseItem {
     GetIntrinsicModifierName(): string {
         return "modifier_rogue_item_mjolnir_true";
+    }
+}
+
+@registerAbility()
+export class item_rogue_trident extends BaseItem {
+    GetIntrinsicModifierName(): string {
+        return "modifier_rogue_item_trident";
+    }
+}
+
+@registerAbility()
+export class item_rogue_sun_radiance extends BaseItem {
+    GetIntrinsicModifierName(): string {
+        return "modifier_rogue_item_sun_radiance";
+    }
+}
+
+@registerAbility()
+export class item_rogue_blood_fury extends BaseItem {
+    GetIntrinsicModifierName(): string {
+        return "modifier_rogue_item_blood_fury";
+    }
+}
+
+@registerAbility()
+export class item_rogue_star_cannon extends BaseItem {
+    GetIntrinsicModifierName(): string {
+        return "modifier_rogue_item_star_cannon";
     }
 }
 

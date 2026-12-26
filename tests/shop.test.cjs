@@ -15,7 +15,7 @@ test("shop catalog: unified list has all categories and rollable pool is pure-po
   assert.ok(Shop.SHOP_ITEMS.length >= 300);
   const cats = new Set(Shop.SHOP_ITEMS.map(i => i.cat));
   for (const c of ["basic", "neutral", "event", "custom"]) assert.ok(cats.has(c), "missing cat " + c);
-  assert.ok(pool.length >= 90 && pool.length <= 120, "curated roll pool should be 90..120: " + pool.length);
+  assert.ok(pool.length >= 90 && pool.length <= 125, "curated roll pool should be 90..125: " + pool.length);
 
   const ids = new Set(pool.map(i => i.id));
   // Known self-harm / utility items never appear on the shelf.

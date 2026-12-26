@@ -19,6 +19,7 @@ import { RunOmenDef, rollOmen } from "./roguelike/run_events";
 import { SHOP_ITEMS } from "./roguelike/shop_catalog";
 import { ShopRollItem } from "./roguelike/shop_meta";
 import { buildShopPool, favoredShopTags, rollShopStock } from "./roguelike/shop_roll";
+import { MythicRecipe, findMythicRecipe, injectRecipeCards } from "./roguelike/recipes";
 import { RUN_STYLES, RunStyleDef, findRunStyleByUnique, stylesForHero } from "./roguelike/styles";
 import { HEROES, HeroDef, defaultHero, findHero } from "./roguelike/heroes";
 import { RUN_CONTRACTS, RunContractDef, findContract } from "./roguelike/contracts";
@@ -376,6 +377,8 @@ interface PendingPopup {
 interface ShopStockEntry {
     item: ShopRollItem;
     sold: boolean;
+    /** 非空 = 这张卡是「神话进阶」合成卡（消耗组件 + 金币，占 1 格）。 */
+    recipe?: MythicRecipe;
 }
 
 /** 每波货架件数 / 手动刷新价格 / 每波手动刷新上限（S59: 收紧机会成本）。 */
@@ -624,6 +627,8 @@ export class GameMode {
                 tier: e.item.tier,
                 tags: e.item.tags,
                 sold: e.sold ? 1 : 0,
+                recipe: e.recipe ? 1 : 0,
+                needText: e.recipe ? e.recipe.needText : "",
             });
         }
         const owned = this.ownedShopItems();
@@ -692,15 +697,34 @@ export class GameMode {
         hero.RemoveItem(item);
         hero.SetGold(hero.GetGold() + cost, false);
         const raw = id.indexOf("item_") === 0 ? id.substring(5) : id;
+        const mythic = findMythicRecipe(id);
+        const label = mythic ? mythic.name : raw;
         this.publishExtraShop();
         this.publishState();
-        this.extraShopResult(1, `已回收【${raw}】，全额返还 ${cost} 金币`);
+        this.extraShopResult(1, `已回收【${label}】，全额返还 ${cost} 金币`);
         print(`[roguelike] sold slot=${slot} ${id} +${cost}g`);
     }
 
     private getShopPool(): ShopRollItem[] {
         if (!this.shopPool) this.shopPool = buildShopPool();
         return this.shopPool;
+    }
+
+    /** 读取 0..5 主物品栏的 item id 列表。 */
+    private ownedShopItemIds(): string[] {
+        const hero = this.hero;
+        const ids: string[] = [];
+        if (!hero || hero.IsNull()) return ids;
+        for (let slot = 0; slot < SHOP_INVENTORY_SLOTS; slot++) {
+            const item = hero.GetItemInSlot(slot);
+            if (item && !item.IsNull()) ids.push(item.GetName());
+        }
+        return ids;
+    }
+
+    /** 刚买了组件后，把新凑齐的配方立刻补成货架上的【可合成】卡（替换最贵的未售卡）。 */
+    private refreshRecipeCardsInStock(): number {
+        return injectRecipeCards(this.shopStock, this.ownedShopItemIds());
     }
 
     /** 为 `forWave` 重roll一整排随机货架（纯正面池 + 流派/强化标签轻加权）。 */
@@ -714,13 +738,17 @@ export class GameMode {
         const favored = favoredShopTags(styleTags, this.upgradeLevels ?? {});
         const picked = rollShopStock(this.getShopPool(), forWave, SHOP_STOCK_SIZE, budgetGold, this.rng, favored);
         this.shopStock = [];
-        const names: string[] = [];
         for (const it of picked) {
             this.shopStock.push({ item: it, sold: false });
-            const raw = it.id.indexOf("item_") === 0 ? it.id.substring(5) : it.id;
-            names.push(raw);
         }
-        print(`[roguelike] shop stock wave=${forWave} gold=${gold} items=${names.join(",")}`);
+        // Session 66: 凑齐组件的配方保底替换货架上最贵的一张普通卡，成为【可合成】卡。
+        const recipeCards = injectRecipeCards(this.shopStock, this.ownedShopItemIds());
+        const names: string[] = [];
+        for (const e of this.shopStock) {
+            const raw = e.item.id.indexOf("item_") === 0 ? e.item.id.substring(5) : e.item.id;
+            names.push(e.recipe ? `recipe:${raw}` : raw);
+        }
+        print(`[roguelike] shop stock wave=${forWave} gold=${gold} items=${names.join(",")} recipes=${recipeCards}`);
         this.publishExtraShop();
     }
 
@@ -777,6 +805,12 @@ export class GameMode {
         }
         const def = entry.item;
 
+        // 神话进阶合成卡：消耗组件 + 金币合成 1 件神装（占 1 格，背包满也能合）。
+        if (entry.recipe) {
+            this.craftMythicItem(entry, hero);
+            return;
+        }
+
         const gold = hero.GetGold();
         if (gold < def.cost) {
             this.extraShopResult(0, `金币不足：需要 ${def.cost} 金币（当前 ${gold}）`);
@@ -812,8 +846,85 @@ export class GameMode {
         }
         hero.SetGold(gold - def.cost, false);
         entry.sold = true;
-        print(`[roguelike] shop buy ${def.id} cost=${def.cost} gold ${gold}->${hero.GetGold()}`);
+        // 若这件装备刚好凑齐了某个神话配方，立刻把对应的【可合成】卡补进货架。
+        const injectedAfterBuy = this.refreshRecipeCardsInStock();
+        print(`[roguelike] shop buy ${def.id} cost=${def.cost} gold ${gold}->${hero.GetGold()} recipeCards+=${injectedAfterBuy}`);
         this.extraShopResult(1, `购买成功 · 花费 ${def.cost} 金币，剩余 ${hero.GetGold()}`);
+        this.publishExtraShop();
+        this.publishState();
+    }
+
+    /** 从 0..5 主物品栏里找出配方需要的组件（按件数计；缺件返回 undefined）。 */
+    private collectRecipeItems(hero: CDOTA_BaseNPC_Hero, recipe: MythicRecipe): CDOTA_Item[] | undefined {
+        const need: Record<string, number> = {};
+        for (const id of recipe.ingredientIds) need[id] = (need[id] ?? 0) + 1;
+        const picked: CDOTA_Item[] = [];
+        for (let slot = 0; slot < SHOP_INVENTORY_SLOTS; slot++) {
+            const item = hero.GetItemInSlot(slot);
+            if (!item || item.IsNull()) continue;
+            const itemId = item.GetName();
+            const left = need[itemId] ?? 0;
+            if (left <= 0) continue;
+            need[itemId] = left - 1;
+            picked.push(item);
+        }
+        for (const id of recipe.ingredientIds) {
+            if ((need[id] ?? 0) > 0) return undefined;
+        }
+        return picked;
+    }
+
+    /** 合成失败时把刚消耗的组件原样发回背包（纯回滚用，正常流程不会走到）。 */
+    private restoreRecipeIngredients(hero: CDOTA_BaseNPC_Hero, recipe: MythicRecipe): void {
+        for (const id of recipe.ingredientIds) {
+            const item = CreateItem(id, undefined, hero);
+            if (item && !item.IsNull()) hero.AddItem(item);
+        }
+    }
+
+    /**
+     * 神话进阶合成：校验金币/组件 → 删除组件 → 放入神装（占 1 格）→ 扣金币。
+     * 背包满也能合：2→1 或 3→1 天然腾出格子；若引擎把结果塞到 6 格以外则回滚组件。
+     */
+    private craftMythicItem(entry: ShopStockEntry, hero: CDOTA_BaseNPC_Hero): void {
+        const recipe = entry.recipe;
+        if (!recipe) return;
+        const gold = hero.GetGold();
+        if (gold < recipe.cost) {
+            this.extraShopResult(0, `金币不足：合成【${recipe.name}】需要 ${recipe.cost} 金币（当前 ${gold}）`);
+            return;
+        }
+        const items = this.collectRecipeItems(hero, recipe);
+        if (!items) {
+            this.extraShopResult(0, `组件不齐：需要 ${recipe.needText}`);
+            return;
+        }
+        for (const it of items) hero.RemoveItem(it);
+
+        const result = CreateItem(recipe.resultId, undefined, hero);
+        if (!result || result.IsNull()) {
+            this.restoreRecipeIngredients(hero, recipe);
+            this.publishExtraShop();
+            this.publishState();
+            this.extraShopResult(0, "该神装当前无法合成，组件已退回");
+            return;
+        }
+        hero.AddItem(result);
+        const landed = result.GetItemSlot() as unknown as number;
+        if (landed < 0 || landed >= SHOP_INVENTORY_SLOTS) {
+            hero.RemoveItem(result);
+            this.restoreRecipeIngredients(hero, recipe);
+            this.publishExtraShop();
+            this.publishState();
+            print(`[roguelike] craft reject ${recipe.resultId}: landed in slot ${landed}, restored components`);
+            this.extraShopResult(0, "该神装无法放进 6 格物品栏，组件已退回");
+            return;
+        }
+        hero.SetGold(gold - recipe.cost, false);
+        hero.CalculateStatBonus(true);
+        entry.sold = true;
+        print(`[roguelike] craft ${recipe.resultId} cost=${recipe.cost} gold ${gold}->${hero.GetGold()}`);
+        this.extraShopResult(1, `合成成功：【${recipe.name}】 · 花费 ${recipe.cost} 金币，剩余 ${hero.GetGold()}`);
         this.publishExtraShop();
         this.publishState();
     }

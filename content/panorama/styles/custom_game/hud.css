@@ -1100,13 +1100,26 @@
 .SupplyShelfCard.BagFull { saturation: 0.45; opacity: 0.62; }
 .SupplyShelfCard.SoldOut { saturation: 0.15; opacity: 0.28; }
 .SupplyShelfCard.SoldOut:hover { transform: none; border-color: rgba(120, 150, 190, 0.28); }
+.SupplyShelfCard.RecipeCard {
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#3b2c12), to(#171006));
+    border: 2px solid rgba(255, 211, 107, 0.92);
+}
+.SupplyShelfCard.RecipeCard:hover {
+    border-color: #fff2c4;
+    background-color: gradient(linear, 0% 0%, 0% 100%, from(#4d3a17), to(#1f1509));
+}
+.SupplyShelfCard.RecipeCard .ShelfCardMeta { color: #ffe08a; }
+.ShelfCardTags.RecipeNeed {
+    color: #ffe8b8;
+    font-weight: bold;
+}
 .ShelfCardTop {
     width: 100%;
     height: 58px;
     flow-children: right;
 }
 .ShelfCardIcon {
-    width: 48px;
+    width: 66px;
     height: 48px;
     margin-right: 8px;
     vertical-align: center;
@@ -1225,8 +1238,8 @@
     background-color: rgba(10, 16, 25, 0.55);
 }
 .OwnedSlotIcon {
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 32px;
     margin-right: 6px;
     vertical-align: center;
     border: 1px solid rgba(255, 255, 255, 0.16);

@@ -1592,6 +1592,290 @@ export class modifier_rogue_item_mjolnir_true extends BaseModifier {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Session 66: 神话进阶装备（物品与配方见 roguelike/recipes.ts）
+// 四件神装都是纯正面被动，由配方合成获得，不进入随机货架池。
+// ---------------------------------------------------------------------------
+
+/** 复用已 precache 的狙击手爆炸粒子做一次小型命中反馈。 */
+function popItemExplosionFx(target: CDOTA_BaseNPC): void {
+    if (!target || target.IsNull()) return;
+    const fx = ParticleManager.CreateParticle(
+        "particles/units/heroes/hero_sniper/sniper_base_attack_explosion.vpcf",
+        ParticleAttachment.ABSORIGIN_FOLLOW,
+        target,
+    );
+    Timers.CreateTimer(0.75, () => {
+        ParticleManager.DestroyParticle(fx, false);
+        ParticleManager.ReleaseParticleIndex(fx);
+    });
+}
+
+@registerModifier()
+export class modifier_rogue_item_trident extends BaseModifier {
+    private attacks = 0;
+
+    IsHidden(): boolean { return true; }
+    IsDebuff(): boolean { return false; }
+    IsPurgable(): boolean { return false; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [
+            ModifierFunction.STATS_STRENGTH_BONUS,
+            ModifierFunction.STATS_AGILITY_BONUS,
+            ModifierFunction.STATS_INTELLECT_BONUS,
+            ModifierFunction.ATTACKSPEED_BONUS_CONSTANT,
+            ModifierFunction.MOVESPEED_BONUS_PERCENTAGE,
+            ModifierFunction.SPELL_AMPLIFY_PERCENTAGE,
+            ModifierFunction.ON_ATTACK_LANDED,
+        ];
+    }
+    GetModifierBonusStats_Strength(): number { return 20; }
+    GetModifierBonusStats_Agility(): number { return 20; }
+    GetModifierBonusStats_Intellect(): number { return 20; }
+    GetModifierAttackSpeedBonus_Constant(): number { return 35; }
+    GetModifierMoveSpeedBonus_Percentage(): number { return 12; }
+    GetModifierSpellAmplify_Percentage(_event: ModifierAttackEvent): number { return 25; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer() || isSplitArrow()) return;
+        const parent = this.GetParent();
+        if (!parent || parent.IsNull() || event.attacker !== parent) return;
+        this.attacks += 1;
+        if (this.attacks < 5) return;
+        this.attacks = 0;
+        const target = event.target;
+        if (!target || target.IsNull()) return;
+        const enemies = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            target.GetAbsOrigin(),
+            undefined,
+            500,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.ANY,
+            false,
+        );
+        let hits = 0;
+        for (const enemy of enemies) {
+            if (!enemy || enemy.IsNull() || !enemy.IsAlive()) continue;
+            hits += 1;
+            ApplyDamage({
+                victim: enemy,
+                attacker: parent,
+                damage: scaleProcDamage(parent, 300),
+                damage_type: DamageTypes.PHYSICAL,
+            });
+            ApplyDamage({
+                victim: enemy,
+                attacker: parent,
+                damage: scaleProcDamage(parent, 300),
+                damage_type: DamageTypes.MAGICAL,
+            });
+        }
+        if (hits > 0) {
+            popItemExplosionFx(target);
+            EmitSoundOn("Hero_PhantomAssassin.CoupDeGrace", parent);
+        }
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_item_sun_radiance extends BaseModifier {
+    private ticks = 0;
+    private eclipseTicks = 0;
+
+    IsHidden(): boolean { return true; }
+    IsDebuff(): boolean { return false; }
+    IsPurgable(): boolean { return false; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [ModifierFunction.PREATTACK_BONUS_DAMAGE, ModifierFunction.EVASION_CONSTANT];
+    }
+    GetModifierPreAttack_BonusDamage(): number { return 100; }
+    GetModifierEvasion_Constant(_event: ModifierAttackEvent): number { return 20; }
+    OnCreated(): void {
+        if (IsServer()) this.StartIntervalThink(1.0);
+    }
+    OnIntervalThink(): void {
+        if (!IsServer()) return;
+        const parent = this.GetParent();
+        if (!parent || parent.IsNull() || !parent.IsAlive()) return;
+        const eclipse = this.eclipseTicks > 0;
+        const enemies = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            parent.GetAbsOrigin(),
+            undefined,
+            900,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.ANY,
+            false,
+        );
+        const dmg = eclipse ? 200 : 100;
+        for (const enemy of enemies) {
+            if (!enemy || enemy.IsNull() || !enemy.IsAlive()) continue;
+            ApplyDamage({ victim: enemy, attacker: parent, damage: dmg, damage_type: DamageTypes.MAGICAL });
+        }
+        if (eclipse) {
+            parent.Heal(parent.GetMaxHealth() * 0.02, undefined);
+            this.eclipseTicks -= 1;
+        }
+        this.ticks += 1;
+        if (this.ticks >= 8) {
+            this.ticks = 0;
+            this.eclipseTicks = 3;
+            popItemExplosionFx(parent);
+        }
+    }
+}
+
+@registerModifier()
+export class modifier_rogue_item_blood_fury extends BaseModifier {
+    private attacks = 0;
+
+    IsHidden(): boolean { return true; }
+    IsDebuff(): boolean { return false; }
+    IsPurgable(): boolean { return false; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [
+            ModifierFunction.PREATTACK_BONUS_DAMAGE,
+            ModifierFunction.HEALTH_REGEN_CONSTANT,
+            ModifierFunction.ON_ATTACK_LANDED,
+        ];
+    }
+    GetModifierPreAttack_BonusDamage(): number { return 85; }
+    GetModifierHealthRegenConstant(): number { return 15; }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer() || isSplitArrow()) return;
+        const parent = this.GetParent();
+        if (!parent || parent.IsNull() || event.attacker !== parent) return;
+        const target = event.target;
+        if (!target || target.IsNull()) return;
+        const origin = target.GetAbsOrigin();
+
+        // 普攻顺劈：目标周围 800 范围 85% 物理伤害（主目标不重复结算）。
+        const cleave = attackDamageFor(event.damage) * 0.85;
+        if (cleave > 0) {
+            const enemies = FindUnitsInRadius(
+                parent.GetTeamNumber(),
+                origin,
+                undefined,
+                800,
+                UnitTargetTeam.ENEMY,
+                UnitTargetType.BASIC | UnitTargetType.HERO,
+                UnitTargetFlags.NONE,
+                FindOrder.ANY,
+                false,
+            );
+            for (const enemy of enemies) {
+                if (!enemy || enemy.IsNull() || !enemy.IsAlive() || enemy === target) continue;
+                ApplyDamage({
+                    victim: enemy,
+                    attacker: parent,
+                    damage: scaleProcDamage(parent, cleave),
+                    damage_type: DamageTypes.PHYSICAL,
+                });
+            }
+        }
+
+        this.attacks += 1;
+        if (this.attacks < 4) return;
+        this.attacks = 0;
+        const around = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            origin,
+            undefined,
+            650,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.ANY,
+            false,
+        );
+        for (const enemy of around) {
+            if (!enemy || enemy.IsNull() || !enemy.IsAlive()) continue;
+            ApplyDamage({
+                victim: enemy,
+                attacker: parent,
+                damage: scaleProcDamage(parent, 180),
+                damage_type: DamageTypes.PHYSICAL,
+            });
+        }
+        if (parent.IsAlive()) parent.Heal(parent.GetMaxHealth() * 0.08, undefined);
+        popItemExplosionFx(target);
+        EmitSoundOn("Hero_Juggernaut.BladeFuryStart", parent);
+    }
+}
+
+let lastStarCritTarget: number | undefined;
+let lastStarCritTime = -100;
+
+@registerModifier()
+export class modifier_rogue_item_star_cannon extends BaseModifier {
+    IsHidden(): boolean { return true; }
+    IsDebuff(): boolean { return false; }
+    IsPurgable(): boolean { return false; }
+    DeclareFunctions(): ModifierFunction[] {
+        return [
+            ModifierFunction.PREATTACK_BONUS_DAMAGE,
+            ModifierFunction.PREATTACK_CRITICALSTRIKE,
+            ModifierFunction.ON_ATTACK_LANDED,
+        ];
+    }
+    GetModifierPreAttack_BonusDamage(): number { return 120; }
+    GetModifierPreAttack_CriticalStrike(event: ModifierAttackEvent): number {
+        if (!IsServer() || isSplitArrow()) return 0;
+        const parent = this.GetParent();
+        if (!parent || parent.IsNull() || event.attacker !== parent) return 0;
+        if (RandomInt(1, 100) > 35) return 0;
+        const target = event.target;
+        if (target && !target.IsNull()) {
+            lastStarCritTarget = target.GetEntityIndex();
+            lastStarCritTime = GameRules.GetGameTime();
+            // 复用全局暴击反馈标记：伤害飘字也显示为暴击。
+            lastCritTarget = lastStarCritTarget;
+            lastCritTime = lastStarCritTime;
+        }
+        EmitSoundOn("Hero_Sniper.HeadShot", parent);
+        return 3.5;
+    }
+    OnAttackLanded(event: ModifierAttackEvent): void {
+        if (!IsServer() || isSplitArrow()) return;
+        const parent = this.GetParent();
+        if (!parent || parent.IsNull() || event.attacker !== parent) return;
+        const target = event.target;
+        if (!target || target.IsNull()) return;
+        if (lastStarCritTarget === undefined || target.GetEntityIndex() !== lastStarCritTarget) return;
+        if (GameRules.GetGameTime() - lastStarCritTime > 0.5) return;
+        lastStarCritTarget = undefined;
+        const splash = attackDamageFor(event.damage) * 0.6;
+        if (splash <= 0) return;
+        const enemies = FindUnitsInRadius(
+            parent.GetTeamNumber(),
+            target.GetAbsOrigin(),
+            undefined,
+            450,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC | UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.ANY,
+            false,
+        );
+        let hits = 0;
+        for (const enemy of enemies) {
+            if (!enemy || enemy.IsNull() || !enemy.IsAlive() || enemy === target) continue;
+            hits += 1;
+            ApplyDamage({
+                victim: enemy,
+                attacker: parent,
+                damage: scaleProcDamage(parent, splash),
+                damage_type: DamageTypes.PHYSICAL,
+            });
+        }
+        if (hits > 0) popItemExplosionFx(target);
+    }
+}
+
 // --- 福佑礼盒的永久小加成（可叠加，stack = 层数） ---------------------------
 
 @registerModifier()

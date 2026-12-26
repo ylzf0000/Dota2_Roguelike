@@ -49,6 +49,11 @@ try {
 
 // Camera is NOT locked anymore: the player can move the view freely.
 
+/** 统一图标等比缩放：物品图标是 88×64、技能图标是正方形，避免被方框拉扁。 */
+function setIconScaling(img: ImagePanel): void {
+    (img as unknown as { SetScaling(s: string): void }).SetScaling("stretch-to-fit-preserve-aspect");
+}
+
 function toArray<T>(obj: Record<number, T> | undefined): T[] {
     const result: T[] = [];
     if (!obj) return result;
@@ -217,6 +222,7 @@ function OnBuild(build: RogueHudBuild): void {
             if (up.icon) {
                 const img = $.CreatePanel("Image", row, "") as ImagePanel;
                 img.AddClass("BuildIcon");
+                setIconScaling(img);
                 img.SetImage(up.icon);
             }
             const nameLabel = $.CreatePanel("Label", row, "") as LabelPanel;
@@ -264,7 +270,7 @@ let selectedReplaceId: string | undefined = undefined;
 let confirmPending = false;
 let offerCardPanels: Record<string, Panel> = {};
 let offerCardHints: Record<string, LabelPanel> = {};
-let supplyShelfCards: { cost: number; panel: Panel; stateLbl: LabelPanel; sold: boolean }[] = [];
+let supplyShelfCards: { cost: number; panel: Panel; stateLbl: LabelPanel; sold: boolean; recipe: boolean }[] = [];
 
 function UpdateRerollAffordability(): void {
     const btn = $("#RerollButton") as Button;
@@ -352,6 +358,7 @@ function RenderReplaceChoices(): void {
         if (s.icon) {
             const icon = $.CreatePanel("Image", btn, "") as ImagePanel;
             icon.AddClass("ReplaceIcon");
+            setIconScaling(icon);
             icon.SetImage(s.icon);
         }
         const body = $.CreatePanel("Panel", btn, "") as Panel;
@@ -513,6 +520,7 @@ function ShowOffer(data: NetworkedData<RogueOfferEvent>): void {
             frame.AddClass("CardIconFrame");
             const icon = $.CreatePanel("Image", frame, "") as ImagePanel;
             icon.AddClass("CardIcon");
+            setIconScaling(icon);
             icon.SetImage(opt.icon);
         }
         const divider = $.CreatePanel("Panel", card, "") as Panel;
@@ -714,6 +722,7 @@ function RenderCodex(): void {
         if (e.icon) {
             const img = $.CreatePanel("Image", row, "") as ImagePanel;
             img.AddClass("CodexIcon");
+            setIconScaling(img);
             img.SetImage(e.icon);
         }
         const body = $.CreatePanel("Panel", row, "") as Panel;
@@ -813,24 +822,26 @@ function UpdateSupplyShopUI(): void {
             c.panel.SetHasClass("SoldOut", true);
             c.panel.SetHasClass("CantAfford", false);
             c.panel.SetHasClass("BagFull", false);
-            c.stateLbl.text = "已购买";
+            c.stateLbl.text = c.recipe ? "已合成" : "已购买";
             c.stateLbl.SetHasClass("Bad", false);
             c.stateLbl.SetHasClass("Good", true);
             continue;
         }
         const cant = gold < c.cost;
+        // 合成卡消耗 2~3 件组件换 1 件神装，净腾格子，所以背包满也能合。
+        const bagBlocked = !c.recipe && bagFull;
         c.panel.SetHasClass("CantAfford", cant);
-        c.panel.SetHasClass("BagFull", !cant && bagFull);
+        c.panel.SetHasClass("BagFull", !cant && bagBlocked);
         c.stateLbl.RemoveClass("Bad");
         c.stateLbl.RemoveClass("Good");
         if (cant) {
             c.stateLbl.text = "金币不足";
             c.stateLbl.AddClass("Bad");
-        } else if (bagFull) {
+        } else if (bagBlocked) {
             c.stateLbl.text = "背包已满 · 先出售";
             c.stateLbl.AddClass("Bad");
         } else {
-            c.stateLbl.text = "点击购买";
+            c.stateLbl.text = c.recipe ? "点击合成" : "点击购买";
         }
     }
 }
@@ -856,16 +867,19 @@ function RenderSupplyShop(): void {
             }
             const it = extraShopStock[i];
             const sold = !!it.sold;
+            const isRecipe = !!it.recipe;
             const itemId = it.id;
 
             const card = $.CreatePanel("Button", row as Panel, "") as Button;
             card.AddClass("SupplyShelfCard");
+            if (isRecipe) card.AddClass("RecipeCard");
             if (sold) card.AddClass("SoldOut");
 
             const top = $.CreatePanel("Panel", card, "") as Panel;
             top.AddClass("ShelfCardTop");
             const img = $.CreatePanel("Image", top, "") as ImagePanel;
             img.AddClass("ShelfCardIcon");
+            setIconScaling(img);
             img.SetImage("s2r://panorama/images/items/" + it.icon + "_png.vtex");
 
             const titleBox = $.CreatePanel("Panel", top, "") as Panel;
@@ -876,27 +890,32 @@ function RenderSupplyShop(): void {
             const meta = $.CreatePanel("Label", titleBox, "") as LabelPanel;
             meta.AddClass("ShelfCardMeta");
             const catName = SHOP_CAT_NAMES[it.cat] || "装备";
-            meta.text = it.tier ? catName + " · 等阶 " + it.tier : catName;
+            meta.text = isRecipe ? "神话进阶 · 可合成" : (it.tier ? catName + " · 等阶 " + it.tier : catName);
 
             const tagsLbl = $.CreatePanel("Label", card, "") as LabelPanel;
             tagsLbl.AddClass("ShelfCardTags");
             const tagList: string[] = [];
-            if (it.tags) {
-                for (const t of toList<string>(it.tags as unknown)) {
-                    if (tagList.length >= 3) break;
-                    tagList.push("" + t);
+            if (isRecipe) {
+                tagsLbl.AddClass("RecipeNeed");
+                tagsLbl.text = it.needText || "组件齐全";
+            } else {
+                if (it.tags) {
+                    for (const t of toList<string>(it.tags as unknown)) {
+                        if (tagList.length >= 3) break;
+                        tagList.push("" + t);
+                    }
                 }
+                tagsLbl.text = tagList.length > 0 ? tagList.join(" · ") : "纯正面装备";
             }
-            tagsLbl.text = tagList.length > 0 ? tagList.join(" · ") : "纯正面装备";
 
             const bottom = $.CreatePanel("Panel", card, "") as Panel;
             bottom.AddClass("ShelfCardBottom");
             const price = $.CreatePanel("Label", bottom, "") as LabelPanel;
             price.AddClass("ShelfCardPrice");
-            price.text = sold ? "已购" : "" + it.cost;
+            price.text = sold ? (isRecipe ? "已合" : "已购") : "" + it.cost;
             const state = $.CreatePanel("Label", bottom, "") as LabelPanel;
             state.AddClass("ShelfCardState");
-            state.text = sold ? "已购买" : "点击购买";
+            state.text = sold ? (isRecipe ? "已合成" : "已购买") : (isRecipe ? "点击合成" : "点击购买");
 
             card.SetPanelEvent("onmouseover", () => {
                 $.DispatchEvent("DOTAShowAbilityTooltip", card, itemId);
@@ -907,7 +926,7 @@ function RenderSupplyShop(): void {
             if (!sold) {
                 card.SetPanelEvent("onactivate", () => BuyExtraItem(itemId));
             }
-            supplyShelfCards.push({ cost: it.cost, panel: card, stateLbl: state, sold });
+            supplyShelfCards.push({ cost: it.cost, panel: card, stateLbl: state, sold, recipe: isRecipe });
         }
     }
 
@@ -934,6 +953,7 @@ function RenderSupplyShop(): void {
         if (def) {
             const icon = $.CreatePanel("Image", chip, "") as ImagePanel;
             icon.AddClass("OwnedSlotIcon");
+            setIconScaling(icon);
             icon.SetImage("s2r://panorama/images/items/" + def.icon + "_png.vtex");
         }
         const body = $.CreatePanel("Panel", chip, "") as Panel;

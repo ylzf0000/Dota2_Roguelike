@@ -676,3 +676,17 @@ pm run build:panorama(tsc→hud.js) 不够；tools 模式热重载能读源文�
 - **平衡观察（未改动，待用户决定）**：普通难度 W8–W10（50→60 怪、2 精英 → 小Boss+精英）对脆皮近战压力陡增，撒币飞刀/暗影突袭 bot 在 W8–W10 耗尽 3 命，而魅影硬刚可到 W12+；bot 不会走位/躲技能，真人表现会更好，暂不直接改数值。
 - **未覆盖**：玻璃大炮流派、狙击手、困难/噩梦难度、手动刷新货架（bot 优先买装未触发）本 session 未自然跑到；Session 64 已点测刷新等。
 - **清理**：测试用 Dota 2 已关闭，未上传创意工坊。
+## Session 66 — 原创神话进阶装备（4 件）+ 合成卡系统 + 图标等比修复（2026-12-26）
+
+- **用户需求**：希望在现有装备体系里加入原创装备（三叉戟、高级/日冕辉耀、可继续合成的狂战斧等），确认方案后「开搞」。硬约束仍是所有装备/强化/配方纯正面、无任何负面效果。
+- **4 件神话进阶（`recipes.ts` / `extra_shop_data.ts` / `shop_meta.ts` / `rogue_custom_items.txt` / `rogue_custom_items.ts` / `rogue_modifiers.ts` / addon 中英文描述）**：
+  - 三叉戟 `item_rogue_trident` 6600 = 散夜对剑 4000 + 慧光 2000 + 600：全属性 +20、攻速 +35、移速 +12%、技能伤害 +25%；每第 5 次普攻触发三色裁决，目标 500 范围 300 物理 + 300 魔法。
+  - 日冕辉耀 `item_rogue_sun_radiance` 8900 = 辉耀 4700 + 圣者遗物 3400 + 800：攻击 +100、闪避 +20%；每秒 900 范围 100 魔法；每 8 秒进入 3 秒日蚀（每秒 200 魔法并回复 2% 最大生命）。
+  - 狂战斧·血怒 `item_rogue_blood_fury` 7100 = 狂战斧 3900 + 回音战刃 2700 + 500：攻击 +85、回血 +15/秒；普攻对目标 800 范围 85% 顺劈（主目标不重复）；每第 4 次普攻对 650 范围 180 物理并回复 8% 最大生命。
+  - 星陨巨炮 `item_rogue_star_cannon` 8400 = 大炮 5200 + 水晶剑 2000 + 1200：攻击 +120；35% 概率 350% 暴击；暴击时对目标 450 范围其他敌人 60% 物理溅射。
+  - `CURATED_POOL_SHORTS` T3 补入 `relic`（精选池约 121 件，`tests/shop.test.cjs` 上限断言 90..125）；4 件神装不进随机池，只通过配方合成；目录总数 348（基础 190 / 中立 120 / 活动 29 / 自创 9）。
+- **配方合成机制（`gamemode.ts` / `hud.ts` / `hud.css`）**：`rollShopStockNow` 末尾 `injectRecipeCards` 把货架最贵未售普通卡替换成金色合成卡（不重复注入）；普通购买成功后 `refreshRecipeCardsInStock()` 立即把凑齐的配方补卡；`onExtraBuy` 遇 `entry.recipe` 走 `craftMythicItem`（校验金币 → 收组件 → RemoveItem → CreateItem+AddItem → 校验槽位 0..5 → 扣手续费 → 标记已售）；结果落槽 ≥6 时回滚组件；6 格满包 2→1 可合。`eligibleMythicRecipes` 已持有同名神装时不再出卡，避免重复合成浪费金币。HUD 合成卡金边、`神话进阶 · 可合成`、组件文本、`点击合成`，复用卖店/原价回收逻辑（回收显示配方中文名）。
+- **Dota 自动合成坑（实机踩到并修）**：① `CreateItem('item_sange') + item_yasha` 在 `AddItem` 时被引擎自动合成 `item_sange_and_yasha`，原配方永远凑不齐 → 三叉戟改为「散夜对剑 + 慧光」；② `item_relic + item_demon_edge` 自动合成 `item_rapier`（圣剑），会同时抢走日冕辉耀与狂战斧·血怒的组件 → 血怒改为「狂战斧 + 回音战刃」（3900+2700+500=7100 不变）。6 个组件同时入包已实测不再发生自动合成。
+- **图标变形修复（用户反馈）**：根因是 Dota 物品图标源图为 88×64（宽扁），技能图标为正方形，而 HUD 的 `Image` 面板默认 `stretch` 且 `ShelfCardIcon 48×48` / `OwnedSlotIcon 38×38` 把物品图标塞进方框拉扁。修复：`hud.ts` 新增 `setIconScaling(img)` 调用 Panorama API `Image.SetScaling("stretch-to-fit-preserve-aspect")`，应用到 `ShelfCardIcon`、`OwnedSlotIcon`、`CardIcon`、`BuildIcon`、`CodexIcon`、`ReplaceIcon` 全部 6 处图标；`ShelfCardIcon` 改 66×48（贴合 88:64）、`OwnedSlotIcon` 改 44×32。实机截图确认货架、合成卡（日冕辉耀）、底部装备槽（辉耀/圣者遗物）图标比例正常。
+- **测试与实机验证**：`npm test` **42/42**（新增 `tests/recipes.test.cjs` 4 项：配方/价格/池外校验、资格与多配方、货架注入替换且不重复、少卡货架；`tests/tsconfig.json` include `recipes.ts`；`package.json` test 加 `tests/recipes.test.cjs`）；`npm run build` 通过；`npx tsc --noEmit` vscripts/panorama 通过。实机（VConsole + 真实 reload）：4 件 `CreateItem` 成功且价格 6600/8900/7100/8400、modifier 全部挂上；三叉戟力量/敏捷 35/43→55/63（+20）；日冕辉耀 `OnIntervalThink` 对 550 血小兵 550→450（100 魔法）；Sange+Yasha+Kaya 入包实际合成散夜对剑+慧光，货架保底出三叉戟合成卡；满 6 格背包 3 配方卡同时注入，依次合成 30000→27500 金，背包变 3 件神装、3 张卡 `sold=true`；实际 `onExtraBuy('item_rogue_sun_radiance')` 走通扣 800 金；合成卡 UI 截图确认（金边、点击合成、组件文本）；图标修复后截图确认比例正常。
+- **文档/收口**：README（神话进阶说明、图鉴 348、自创 9、精选 121）、`docs/rules.md`（Session 66 配方/效果/自动合成坑）、`AGENTS.md` 顶部 Session 66 增量；**未上传创意工坊（仍 1.0.6）**；测试用 Dota 2 已关闭；本轮改动已提交并推送 `origin/main`（见下条提交）。

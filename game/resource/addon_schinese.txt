@@ -30,5 +30,13 @@
 		"DOTA_Tooltip_Ability_item_rogue_mjolnir_true_Description"	"<h1>被动：连锁闪电</h1>攻击力 +35，攻速 +35。攻击有 25% 概率施放连锁闪电，最多弹射 4 个目标，每次 110 点魔法伤害。"
 		"DOTA_Tooltip_Ability_item_rogue_bless_box"					"福佑礼盒"
 		"DOTA_Tooltip_Ability_item_rogue_bless_box_Description"		"<h1>消耗品：开盲盒</h1>随机获得一项永久加成：攻击 +20 / 攻速 +15 / 最大生命 +200 / 护甲 +4 / 生命回复 +2每秒，或金币 +150。加成可叠加。"
+		"DOTA_Tooltip_Ability_item_rogue_trident"					"三叉戟"
+		"DOTA_Tooltip_Ability_item_rogue_trident_Description"		"<h1>神话进阶 · 被动：三色裁决</h1>全属性 +20，攻击速度 +35，移动速度 +12%，技能伤害 +25%。每第 5 次普通攻击触发三色裁决，对目标 500 范围造成 300 物理伤害和 300 魔法伤害。"
+		"DOTA_Tooltip_Ability_item_rogue_sun_radiance"				"日冕辉耀"
+		"DOTA_Tooltip_Ability_item_rogue_sun_radiance_Description"	"<h1>神话进阶 · 被动：日蚀光环</h1>攻击力 +100，闪避 +20%。每秒对 900 范围内敌人造成 100 魔法伤害；每 8 秒进入 3 秒「日蚀」，灼烧伤害翻倍且每秒回复 2% 最大生命。"
+		"DOTA_Tooltip_Ability_item_rogue_blood_fury"				"狂战斧·血怒"
+		"DOTA_Tooltip_Ability_item_rogue_blood_fury_Description"	"<h1>神话进阶 · 被动：血怒顺劈</h1>攻击力 +85，生命回复 +15/秒。普通攻击顺劈 800 范围内敌人，造成 85% 伤害；每第 4 次普通攻击释放「血怒斩」，对 650 范围造成 180 物理伤害并回复 8% 最大生命。"
+		"DOTA_Tooltip_Ability_item_rogue_star_cannon"				"星陨巨炮"
+		"DOTA_Tooltip_Ability_item_rogue_star_cannon_Description"	"<h1>神话进阶 · 被动：陨星暴击</h1>攻击力 +120。攻击有 35% 概率造成 350% 暴击；暴击时对目标 450 范围内其他敌人造成 60% 溅射伤害。"
 	}
 }

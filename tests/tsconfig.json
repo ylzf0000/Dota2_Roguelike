@@ -22,6 +22,7 @@
     "../src/vscripts/roguelike/shop_catalog.ts",
     "../src/vscripts/roguelike/shop_meta.ts",
     "../src/vscripts/roguelike/shop_roll.ts",
+    "../src/vscripts/roguelike/recipes.ts",
     "../src/vscripts/roguelike/styles.ts",
     "../src/vscripts/roguelike/difficulty.ts",
     "../src/vscripts/roguelike/heroes.ts",

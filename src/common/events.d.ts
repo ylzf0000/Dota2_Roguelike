@@ -83,6 +83,10 @@ interface RogueShopStockItem extends RogueExtraShopItem {
     tags: string[];
     /** 1 = already bought this wave. */
     sold: number;
+    /** 1 = 神话进阶合成卡（消耗组件 + 金币合成，占 1 格）. */
+    recipe?: number;
+    /** 配方组件展示文本，例如「散夜对剑 + 慧光」. */
+    needText?: string;
 }
 
 /** An item currently in slots 0..8, shown in the shelf panel with a sell button. */

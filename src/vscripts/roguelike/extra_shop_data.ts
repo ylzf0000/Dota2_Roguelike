@@ -164,4 +164,8 @@ export const EXTRA_SHOP_ITEMS: ExtraShopItem[] = [
     { id: "item_rogue_giant_ring", cost: 2600, cat: "custom", icon: "giants_ring" },
     { id: "item_rogue_mjolnir_true", cost: 5200, cat: "custom", icon: "mjollnir" },
     { id: "item_rogue_bless_box", cost: 600, cat: "custom", icon: "crown" },
+    { id: "item_rogue_trident", cost: 6600, cat: "custom", icon: "sange_and_yasha" },
+    { id: "item_rogue_sun_radiance", cost: 8900, cat: "custom", icon: "radiance" },
+    { id: "item_rogue_blood_fury", cost: 7100, cat: "custom", icon: "bfury" },
+    { id: "item_rogue_star_cannon", cost: 8400, cat: "custom", icon: "greater_crit" },
 ];
